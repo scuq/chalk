@@ -173,6 +173,26 @@ Tests:
 - The production env and templates never contain `CHALK_REVIEW_MODE`.
 - `caddy validate` accepts the Caddyfile in three cases through a container: up, down, and with production maintenance.
 
+First real-host run (2026-11-16):
+
+- The operator ran `chalkctl review init` with the new `chalkctl` while production `chalkd` still ran v0.12.6.
+- `review init` stopped at step 5 with `ERROR: relation "review_instance" does not exist`.
+- The cause: `review init` copies the image digest that production runs. v0.12.6 has no migration 0067, so the one-shot migrate made no `review_instance` table.
+- Steps 2 to 4 had already written `review.conf`, `review.env`, the units, and the review database.
+- The fix: `explainMarkError` in `review.go` wraps the error. The text names v0.13.0 and gives the recovery. `TestMarkErrorNamesTheFixForAnOldImage` tests it.
+- The recovery: run `chalkctl update`, then `chalkctl review remove --yes`, then `chalkctl review init` again.
+- `docs/deployment.md` now says to run `chalkctl update` before `review init`.
+- Later steps of `review init` are still not verified on a real host.
+
+Second real-host failure (2026-11-16):
+
+- The operator ran `chalkctl review remove --yes`, and then `chalkctl review init`.
+- `review init` failed at `start chalk-review-postgres.service`. The journal showed `Error: unable to find network with name or ID chalk-review: network not found`. `chalk-review-network.service` was still `active (exited)`.
+- The cause: `review remove` deleted the podman network and the volumes. It did not stop the services that Quadlet generates for the network unit and the volume units. Each service runs once, so systemd did not run the network service again.
+- The fix: `reviewSetupSvcs` lists the three services. `ReviewRemove` stops them with the other services. `ReviewInit` restarts `chalk-review-network.service` before it starts Postgres. `TestReviewSetupServicesMatchTheUnits` ties the list to the unit names.
+- The recovery on a host with v0.13.0: run `systemctl stop chalk-review-network.service chalk-review-pgdata-volume.service chalk-review-blobs-volume.service`, then `chalkctl review remove --yes`, then `chalkctl review init`.
+- The fix ships in the release after v0.13.0.
+
 Not verified on a real host:
 
 - The `systemctl` and `podman` steps. Only the `--no-start` paths run in tests.
@@ -200,7 +220,7 @@ Not started.
 The operator does these after slices 139-1 to 139-3 ship. Steps 3 to 6 and the new steps 11 to 14 are the first real run of `chalkctl review`:
 
 1. Add a DNS A record for `chalk-a.abyle.org` that points to the production IP address.
-2. Cut a release and run `chalkctl update` on production. The release is a minor bump, because the server changed.
+2. Cut a release and run `chalkctl update` on production. The release is a minor bump, because the server changed. Production must run v0.13.0 or later before step 3. An older image makes `review init` fail at the mark step.
 3. Run `chalkctl review init --domain chalk-a.abyle.org`.
 4. Use the bootstrap URL to make an admin account. Do not use it for the reviewer.
 5. Create the three demo users and the reviewer account through normal signup. Signup still enrolls TOTP.

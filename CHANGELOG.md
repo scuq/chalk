@@ -10,6 +10,12 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Fixed
+- If production runs a release older than the review instance support, `chalkctl review init` now says to update production first and how to recover. Before, it showed only a database error.
+- After `chalkctl review remove`, a new `chalkctl review init` no longer fails because the review network is missing.
+
 ## v0.13.0 — 16 November 2026 — A demo server for app review, and new autumn scenes
 
 ### Added

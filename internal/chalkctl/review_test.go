@@ -1,6 +1,7 @@
 package chalkctl
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -391,5 +392,46 @@ func TestCaddyUnitTemplateReadsOnlyWhatReviewSupplies(t *testing.T) {
 		if !allowed[m[1]] {
 			t.Errorf("chalk-caddy.container.tmpl reads .%s, which `chalkctl review` does not supply", m[1])
 		}
+	}
+}
+
+func TestMarkErrorNamesTheFixForAnOldImage(t *testing.T) {
+	old := errors.New(`podman exec postgres-review psql: exit status 3
+ERROR:  relation "review_instance" does not exist`)
+	got := explainMarkError(old).Error()
+	for _, want := range []string{"chalkctl update", "chalkctl review remove --yes", "v0.13.0"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("mark error %q lacks %q", got, want)
+		}
+	}
+	if !errors.Is(explainMarkError(old), old) {
+		t.Error("the explained error does not wrap the original")
+	}
+	other := errors.New("connection refused")
+	if explainMarkError(other) != other {
+		t.Error("another error was changed")
+	}
+}
+
+// The list reviewSetupSvcs has one service for each network unit and volume
+// unit. Remove stops the services in the list.
+func TestReviewSetupServicesMatchTheUnits(t *testing.T) {
+	want := map[string]bool{}
+	for _, name := range reviewUnitTemplates {
+		base, kind, _ := strings.Cut(name, ".")
+		if kind == "network" || kind == "volume" {
+			want[base+"-"+kind+".service"] = true
+		}
+	}
+	if len(want) != len(reviewSetupSvcs) {
+		t.Fatalf("units give %v, reviewSetupSvcs is %v", want, reviewSetupSvcs)
+	}
+	for _, svc := range reviewSetupSvcs {
+		if !want[svc] {
+			t.Errorf("%s is not the service of a review unit (%v)", svc, want)
+		}
+	}
+	if reviewSetupSvcs[0] != "chalk-review-network.service" {
+		t.Error("init restarts reviewSetupSvcs[0], which must be the network service")
 	}
 }

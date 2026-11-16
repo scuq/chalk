@@ -53,6 +53,16 @@ var reviewUnitTemplates = []string{
 // reviewVolumes are the podman volumes of the review instance.
 var reviewVolumes = []string{"chalk-review-pgdata", "chalk-review-blobs"}
 
+// reviewSetupSvcs are the services that Quadlet generates from the network
+// and volume units. Each service runs once and then stays "active (exited)".
+// If the network is removed while its service is active, systemd does not
+// run the service again. Then postgres-review fails with "network not found".
+var reviewSetupSvcs = []string{
+	"chalk-review-network.service",
+	"chalk-review-pgdata-volume.service",
+	"chalk-review-blobs-volume.service",
+}
+
 // ReviewConf is the persisted state of the review instance (review.conf).
 // The zero value means that there is no review instance.
 type ReviewConf struct {
@@ -326,6 +336,11 @@ func ReviewInit(o ReviewOptions, ro ReviewInitOptions) error {
 		if _, err := Systemctl("daemon-reload"); err != nil {
 			return err
 		}
+		// Restart the network service. A restart runs the service again,
+		// so the network exists even if an earlier remove left the service active.
+		if _, err := Systemctl("restart", reviewSetupSvcs[0]); err != nil {
+			return fmt.Errorf("restart %s: %w", reviewSetupSvcs[0], err)
+		}
 		o.logf("starting %s", reviewPGSvc)
 		if _, err := Systemctl("start", reviewPGSvc); err != nil {
 			return fmt.Errorf("start %s (check `journalctl -u %s`): %w", reviewPGSvc, reviewPGSvc, err)
@@ -343,7 +358,7 @@ func ReviewInit(o ReviewOptions, ro ReviewInitOptions) error {
 		}
 		o.logf("marking the review database (review_instance)")
 		if err := markReviewDB(o.Podman); err != nil {
-			return err
+			return explainMarkError(err)
 		}
 		o.logf("starting %s", reviewChalkdSvc)
 		if _, err := Systemctl("start", reviewChalkdSvc); err != nil {
@@ -401,6 +416,22 @@ func markReviewDB(p *Podman) error {
 		return fmt.Errorf("mark the review database: %w", err)
 	}
 	return nil
+}
+
+// explainMarkError returns err with the fix added, if the mark failed because
+// the table review_instance does not exist. That happens when the image of
+// production is older than v0.13.0, because the review instance copies that
+// image and the image has no migration for the table.
+// For any other error, explainMarkError returns err unchanged.
+func explainMarkError(err error) error {
+	if !strings.Contains(err.Error(), `relation "review_instance" does not exist`) {
+		return err
+	}
+	return fmt.Errorf("%w\n\nThe review database has no review_instance table. "+
+		"The review instance uses the image of production, and that image is older than v0.13.0.\n"+
+		"Run `chalkctl update` so that production runs v0.13.0 or later. "+
+		"Then run `chalkctl review remove --yes`. "+
+		"Then run `chalkctl review init` again", err)
 }
 
 // writeReviewUnits renders the review units into dir.
@@ -606,7 +637,7 @@ func ReviewRemove(o ReviewOptions) error {
 		return fmt.Errorf("aborted: removal not confirmed")
 	}
 	if !o.NoStart {
-		for _, svc := range []string{reviewChalkdSvc, reviewPGSvc} {
+		for _, svc := range append([]string{reviewChalkdSvc, reviewPGSvc}, reviewSetupSvcs...) {
 			_, _ = Systemctl("stop", svc)
 		}
 	}

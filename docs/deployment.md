@@ -348,14 +348,37 @@ Commands:
 
 Steps:
 
-1. Add a DNS A record for the review hostname that points to the production host.
-2. Run `chalkctl review init --domain` with the review hostname. Caddy restarts once, so production connections drop for a moment.
-3. Open the admin URL that `review init` prints, and create the admin account.
-4. Make the demo accounts through normal signup. Registration is open after `review init`. Signup still enrolls TOTP.
-5. Make the friends, channels, and messages that the reviewer needs.
-6. Run `chalkctl review registration closed`.
-7. Run `chalkctl review down` outside a review, and `chalkctl review up` before the next review.
-8. Run `chalkctl review remove` when you no longer need the instance.
+1. Run `chalkctl update`, so that production runs v0.13.0 or later. Skip this step if it already does.
+2. Add a DNS A record for the review hostname that points to the production host.
+3. Run `chalkctl review init --domain` with the review hostname. Caddy restarts once, so production connections drop for a moment.
+4. Open the admin URL that `review init` prints, and create the admin account.
+5. Make the demo accounts through normal signup. Registration is open after `review init`. Signup still enrolls TOTP.
+6. Make the friends, channels, and messages that the reviewer needs.
+7. Run `chalkctl review registration closed`.
+8. Run `chalkctl review down` outside a review, and `chalkctl review up` before the next review.
+9. Run `chalkctl review remove` when you no longer need the instance.
+
+Do step 1 before step 3.
+The review instance uses the image that production runs now.
+An image older than v0.13.0 has no `review_instance` table.
+Then `review init` stops at the mark step with the error `relation "review_instance" does not exist`.
+In that case `review init` has already written the review files, the units, and the review database.
+
+To recover from a half-made instance:
+
+1. Run `chalkctl update`.
+2. Run `chalkctl review remove --yes`.
+3. Run `chalkctl review init --domain` with the review hostname again.
+
+If `review init` fails at `start chalk-review-postgres.service` with the error `network not found`, the cause is an earlier `review remove`.
+A `chalkctl` of v0.13.0 did not stop the services of the review network and volumes.
+Run this command before the recovery steps above:
+
+```
+systemctl stop chalk-review-network.service chalk-review-pgdata-volume.service chalk-review-blobs-volume.service
+```
+
+Later releases stop these services in `review remove` and do not need this command.
 
 CAUTION: `chalkctl review remove` deletes the review database, the blobs, and the env file.
 You cannot undo it.
