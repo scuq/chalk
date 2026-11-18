@@ -10331,6 +10331,12 @@ body.chalk-resizing-y .chalk-composer-resizer {
   font-size: var(--chalk-size-small);
 }
 
+/* 141-1: the host on the signed-out screens. A long host breaks anywhere. */
+.chalk-auth-server-host {
+  color: var(--chalk-fg);
+  overflow-wrap: anywhere;
+}
+
 .chalk-auth-prose {
   margin: 0;
   color: var(--chalk-fg-dim);

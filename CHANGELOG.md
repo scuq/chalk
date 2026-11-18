@@ -12,6 +12,14 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- The iOS app remembers more than one server. If it knows several, it shows them at start, most recent first. Select a server to open it, or select × to forget it. If it knows one server, it opens that server directly.
+- In the iOS app, the user menu has a new item, **switch server**. It opens the list of servers, where you can pick another server or add one.
+
+### Changed
+- The sign-in, sign-up, and recovery screens show the server that you sign in to. In the iOS app, the same line has a **switch server** link.
+- The iOS app no longer has a setting in the iOS Settings to choose the server at the next start. Use **switch server** in the user menu instead.
+
 ### Fixed
 - If production runs a release older than the review instance support, `chalkctl review init` now says to update production first and how to recover. Before, it showed only a database error.
 - After `chalkctl review remove`, a new `chalkctl review init` no longer fails because the review network is missing.

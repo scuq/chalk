@@ -3,28 +3,21 @@ import Observation
 
 @Observable
 final class AppModel {
-    private static let serverKey = "server"
-    private static let chooseKey = "choose_server"
+    private let defaults: UserDefaults
 
+    /// The server that the app shows, or nil for the server screen.
     var server: URL?
-    var lastServer: URL?
+    /// The servers that the user opened, the most recent first.
+    private(set) var servers: ServerList
     var message: String?
 
-    init() {
-        lastServer = UserDefaults.standard.url(forKey: Self.serverKey)
-        server = lastServer
-        applySettingsToggle()
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        servers = ServerList.load(defaults)
+        server = servers.startServer
     }
 
-    func applySettingsToggle() {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: Self.chooseKey) else { return }
-        defaults.set(false, forKey: Self.chooseKey)
-        server = nil
-        message = nil
-    }
-
-    // 138-1: the macOS app menu calls this. The iOS app uses the Settings toggle.
+    // 141-1: the macOS menu and the `switch server` item of the page call this. It shows the server screen.
     func chooseServer() {
         server = nil
         message = nil
@@ -35,10 +28,23 @@ final class AppModel {
             message = "That is not a server address chalk can open. Use https://host."
             return
         }
-        UserDefaults.standard.set(url, forKey: Self.serverKey)
-        lastServer = url
+        open(url)
+    }
+
+    /// Puts url first in the list, saves the list, and shows the server at url.
+    /// If `ServerAddress.normalize` rejects url, nothing changes.
+    func open(_ url: URL) {
+        guard ServerAddress.normalize(url.absoluteString) != nil else { return }
+        servers.remember(url)
+        servers.save(defaults)
         message = nil
-        server = url
+        server = servers.servers.first
+    }
+
+    /// Removes url from the list and saves the list. The server on screen stays.
+    func forget(_ url: URL) {
+        servers.forget(url)
+        servers.save(defaults)
     }
 
     func loadFailed(_ reason: String) {

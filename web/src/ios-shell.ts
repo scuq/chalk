@@ -35,3 +35,35 @@ export function installIOSPhoneCallListener(onPhoneCall: () => void): () => void
   window.addEventListener(IOS_PHONE_CALL_EVENT, handler);
   return () => window.removeEventListener(IOS_PHONE_CALL_EVENT, handler);
 }
+
+/** The name of the reply handler that the app adds for shell requests (141-1). */
+export const SHELL_HANDLER = "chalkShell";
+
+interface ReplyHandler {
+  postMessage(msg: unknown): Promise<unknown>;
+}
+
+/**
+ * nativeShellBridge returns the chalkShell reply handler of w, or null if w has
+ * none. It reads the handler by its shape. A handler exists only in an app
+ * that adds `chalkShell`.
+ */
+export function nativeShellBridge(w: unknown = typeof window === "undefined" ? undefined : window): ReplyHandler | null {
+  const h = (w as { webkit?: { messageHandlers?: Record<string, unknown> } } | undefined)?.webkit?.messageHandlers?.[
+    SHELL_HANDLER
+  ] as Partial<ReplyHandler> | undefined;
+  return h && typeof h.postMessage === "function" ? (h as ReplyHandler) : null;
+}
+
+/**
+ * requestServerSwitch asks the app to show its server screen. It returns true
+ * if the app accepted the request, and false outside the app or on a refusal.
+ */
+export async function requestServerSwitch(bridge: ReplyHandler | null = nativeShellBridge()): Promise<boolean> {
+  if (!bridge) return false;
+  try {
+    return (await bridge.postMessage({ op: "switchServer" })) === true;
+  } catch {
+    return false;
+  }
+}

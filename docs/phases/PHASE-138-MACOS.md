@@ -92,7 +92,7 @@ A document-start user script defines `window.chalkDesktop` and forwards `idle.ge
 
 - Idle and lock: `CGEventSource.secondsSinceLastEventType` for idle time, the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and the `NSWorkspace` sleep, wake, and session notifications. The values match `desktop/src/idle.ts`: a 15 s poll and a `locked` flag that the app derives on each read.
 - Menu bar item: `NSStatusItem` with Open, Switch server, Check for updates, and Quit. A close of the window hides it, as `closeToTray` does in the Electron app.
-- Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. `AppModel` gets the remembered server list that `desktop/src/config.ts` has.
+- Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. `AppModel` gets the remembered server list that `desktop/src/config.ts` has. Phase 141 built the list in `ios/Shared/ServerList.swift`. See [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md).
 - Web view host: an `NSViewRepresentable` with the navigation rules of `ChalkWebView.swift`. Camera, microphone, and screen capture go only to the home server origin.
 - Child windows: one `NSWindow` for each page pop-up, with the same navigation lock. The call pop-out of slices 104-6 and 104-7 uses this.
 - Downloads: `WKDownloadDelegate` writes to the Downloads folder.
@@ -123,7 +123,7 @@ No account blocks any slice.
 | Slice | Content | Status |
 | --- | --- | --- |
 | 138-1 | Measurement. Create the target and `ios/Shared/`. Load the home server in a bare window. Run the checklist below on the Mac. Create the phase doc, the tags line, and the index row. | written, not compiled, measurement open (waits on the Mac) |
-| 138-2 | The rest of shell parity: the server list in the picker, window position memory, and plain http to loopback in a debug build. The first macOS test target. Slice 138-1 already holds the navigation and permission rules, downloads, child windows, and the Switch Server command. | not started |
+| 138-2 | The rest of shell parity: window position memory and plain http to loopback in a debug build. The first macOS test target. The server list in the picker moved to slice 141-3 (see [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md)). Slice 138-1 already holds the navigation and permission rules, downloads, child windows, and the Switch Server command. | not started |
 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
 | 138-4 | Idle and lock detection through the `chalkDesktop` bridge. | not started |
 | 138-5 | Notification Center banners while the app runs, through `chalkNotify`. A click opens the channel. | not started |

@@ -6,6 +6,7 @@ import WebKit
 struct ChalkWebView: UIViewRepresentable {
     let server: URL
     let onFailure: (String) -> Void
+    var onSwitchServer: @MainActor () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator(server: server, onFailure: onFailure)
@@ -26,6 +27,10 @@ struct ChalkWebView: UIViewRepresentable {
         // 136-4d: the push bridge, for the main frame of the server origin only.
         config.userContentController.addScriptMessageHandler(
             PushBridge(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: PushBridge.name)
+        // 141-1: the shell bridge, for the main frame of the server origin only.
+        config.userContentController.addScriptMessageHandler(
+            ShellBridge(serverOrigin: context.coordinator.serverOrigin, onSwitchServer: onSwitchServer),
+            contentWorld: .page, name: ShellBridge.name)
         #if DEBUG
         // 140-1: the gate probe of the native call engine. The script runs in main frames only.
         // The message handler answers only the main frame of the server origin.

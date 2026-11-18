@@ -27,8 +27,11 @@ struct ServerScreen: View {
                     Text("chalk")
                         .font(.system(size: 28, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Palette.accent)
+                    if !model.servers.servers.isEmpty {
+                        serverList
+                    }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("server address")
+                        Text(model.servers.servers.isEmpty ? "server address" : "add a server")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(Palette.dim)
                         TextField("", text: $address,
@@ -93,10 +96,41 @@ struct ServerScreen: View {
             #endif
         }
         .preferredColorScheme(.dark)
-        .onAppear {
-            if address.isEmpty, let last = model.lastServer {
-                address = last.host() ?? ""
-                if let port = last.port { address += ":\(port)" }
+    }
+
+    // 141-1: one row for each remembered server. A tap opens the server, and × forgets it.
+    private var serverList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("servers")
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Palette.dim)
+            ForEach(model.servers.servers, id: \.self) { url in
+                HStack(spacing: 0) {
+                    Button { model.open(url) } label: {
+                        Text(url.serverLabel)
+                            .font(.system(size: 16, design: .monospaced))
+                            .foregroundStyle(Palette.accent)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button { model.forget(url) } label: {
+                        Text("×")
+                            .font(.system(size: 18, design: .monospaced))
+                            .foregroundStyle(Palette.dim)
+                            .frame(width: 44, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Forget \(url.serverLabel)")
+                }
+                .background(Palette.raised)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.border, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
             }
         }
     }

@@ -37,7 +37,7 @@ import {
   reconcilePush,
 } from "../notify/push";
 import { installIOSOpenListener, reconcileNativePush, setNativeBadge } from "../notify/ios-push";
-import { iosShellPresent } from "../ios-shell";
+import { iosShellPresent, nativeShellBridge, requestServerSwitch } from "../ios-shell";
 import { wakeKey, wakeSet } from "../chat/reminder-wake"; // 87-7
 import { parseOpenURL } from "../sw-logic";
 import { titleController } from "../notify/title";
@@ -6588,6 +6588,7 @@ export function App() {
           user={state.user}
           me={state.me}
           onLogout={handleLogout}
+          onSwitchServer={nativeShellBridge() ? () => void requestServerSwitch() : undefined}
           onOpenInvites={() => dispatch({ kind: "open_panel", panel: "invites" })}
         onOpenFriends={() => {
           dispatch({ kind: "open_panel", panel: "friends" });

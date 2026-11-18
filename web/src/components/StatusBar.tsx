@@ -66,6 +66,8 @@ interface Props {
   // 115-8: your nick colour, for the card over your own name. null when
   // colours are off.
   selfHue?: number | null;
+  // 141-1: set only inside an app that has a server list. The item opens that list.
+  onSwitchServer?: () => void;
 }
 
 const labels: Record<ConnectionState, string> = {
@@ -75,7 +77,7 @@ const labels: Record<ConnectionState, string> = {
   error: "error",
 };
 
-export function StatusBar({ avatars, attachmentController, state, detail, user, me, onLogout, onOpenInvites, onOpenProfile, onOpenFriends, onOpenAdmin, pendingFriendCount = 0, updateAvailable = false, onReload, onDismissUpdate, serverRestarting = false, presenceMode, effectivePresence, onPresenceModeChange, selfHue = null }: Props) {
+export function StatusBar({ avatars, attachmentController, state, detail, user, me, onLogout, onOpenInvites, onOpenProfile, onOpenFriends, onOpenAdmin, pendingFriendCount = 0, updateAvailable = false, onReload, onDismissUpdate, serverRestarting = false, presenceMode, effectivePresence, onPresenceModeChange, selfHue = null, onSwitchServer }: Props) {
   // 112-5: resolved once per render and reused by both spellings of the
   // corner (the menu trigger, and the plain label when there is no menu).
   const selfPick = user && avatars ? pickAvatar(avatars, user.id, null, avatarReady) : null;
@@ -408,6 +410,20 @@ export function StatusBar({ avatars, attachmentController, state, detail, user, 
                   data-testid="status-user-menu-admin"
                 >
                   admin
+                </button>
+              )}
+              {onSwitchServer && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="chalk-status-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSwitchServer();
+                  }}
+                  data-testid="status-user-menu-switch-server"
+                >
+                  switch server
                 </button>
               )}
               <button

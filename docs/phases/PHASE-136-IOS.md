@@ -89,7 +89,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | Slice | Content | Status |
 | --- | --- | --- |
 | 136-1 | Device test, the gate for the phase. See below. | done, 2026-11-16 |
-| 136-2 | The shell: server address screen, navigation rule, permission grant, safe areas, file download, app icon. | built, 2026-11-16. Open: the Settings toggle and the print window. See below. |
+| 136-2 | The shell: server address screen, navigation rule, permission grant, safe areas, file download, app icon. | built, 2026-11-16. Open: the print window. Phase 141 replaced the Settings toggle. See below. |
 | 136-3 | The web client knows the shell, and mutes on a phone call. See below. | built and checked on a device, 2026-11-16. Checks (d) and (e) open. |
 | 136-4 | Notifications in the shell: an APNs sender in chalkd. Four parts. See below. | 136-4a, 136-4b, and 136-4c built, 2026-11-16. 136-4d parts 1, 2, and 3 built, 2026-11-16. Part 3 is checked on a device. |
 | 136-4a | APNs sender package, provider token, config parsing. No account needed. | built, 2026-11-16 |
@@ -230,9 +230,9 @@ The development stack ran through ngrok, as in 136-1.
 
 #### What was built
 
-- Server address screen: `ios/chalk/ServerScreen.swift`, `ios/chalk/AppModel.swift`, and `ios/chalk/ContentView.swift`.
+- Server address screen: `ios/Shared/ServerScreen.swift`, `ios/Shared/AppModel.swift`, and `ios/chalk/ContentView.swift`.
   The app shows it on first use.
-- Address rule: `ios/chalk/ServerAddress.swift` ports `normalizeServerURL` (`desktop/src/config.ts:62-79`).
+- Address rule: `ios/Shared/ServerAddress.swift` ports `normalizeServerURL` (`desktop/src/config.ts:62-79`).
   - A bare host gets `https://`.
   - The rule drops the path, the query, and the fragment.
   - The rule refuses credentials.
@@ -241,7 +241,7 @@ The development stack ran through ngrok, as in 136-1.
   - The app does not probe if the address is a chalk server, as the desktop app does not.
 - If the main page fails to load, the app returns to the screen.
   The screen shows "Could not reach <host> (<reason>)", and the field holds the last server.
-- Navigation rule: `ios/chalk/LinkRule.swift` ports `classifyLink` (`desktop/src/links.ts:23-37`).
+- Navigation rule: `ios/Shared/LinkRule.swift` ports `classifyLink` (`desktop/src/links.ts:23-37`).
   - A same-origin link stays in the app.
   - Other http and https links and `mailto` links open in Safari.
   - `about:blank` opens a child window.
@@ -268,10 +268,11 @@ The development stack ran through ngrok, as in 136-1.
 - The app accepts https only.
   It refuses plain http, also for loopback hosts, and has no equivalent of the desktop `--insecure` flag.
   The session cookie is `Secure`, and a phone cannot reach a loopback development stack.
-- To change the server later, the user turns on **Choose server on next launch** in the iOS Settings (`ios/chalk/Settings.bundle`, key `choose_server`).
-  The app reads the toggle when it starts and each time it returns to the foreground.
-  If the toggle is on, the app clears it and shows the server screen.
+- To change the server later, the user turned on **Choose server on next launch** in the iOS Settings (`ios/chalk/Settings.bundle`, key `choose_server`).
+  The app read the toggle when it started and each time it returned to the foreground.
+  If the toggle was on, the app cleared it and showed the server screen.
   The owner chose this over a gesture and over a screen only after a load failure.
+  Phase 141 replaced the toggle and deleted `Settings.bundle`. See [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md).
 
 #### Tests
 
@@ -309,7 +310,7 @@ These checks passed:
 
 The owner made two changes on 16 November 2026, after the 136-2 commit.
 
-- The server screen (`ios/chalk/ServerScreen.swift`) uses the look of chalk, because the owner asked for chalk's green.
+- The server screen (`ios/Shared/ServerScreen.swift`) uses the look of chalk, because the owner asked for chalk's green.
   - The ground is `#050805`. The card is `#0a110b` with a 1 px `#24f077` border.
   - The text is monospaced. The system monospaced design stands in for Hack.
   - The label colour is `#74b08a`. The input text is `#24f077`, and its border is `#143a25`. The border turns `#24f077` on focus.
@@ -327,7 +328,7 @@ The owner has not checked these two changes on the device. Check that the server
 
 These checks are not done:
 
-- The Settings toggle brings back the server screen with the last server in the field.
+- The Settings toggle is gone. Phase 141 replaced it, and its checklist holds the server screen checks. See [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md).
   A plain http address shows a refusal message on the device.
   The Swift tests already cover the rule.
 - The recovery-phrase print window opens in the sheet and **Close** works.

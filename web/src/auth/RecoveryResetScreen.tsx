@@ -42,6 +42,7 @@ import { setKEK } from "./kek-holder";
 import { submitWhen } from "./form";
 import { fetchMe } from "./api";
 import { RecoveryScreen } from "./RecoveryScreen";
+import { ServerLine } from "./ServerLine";
 
 interface Props {
   initialUsername?: string;
@@ -428,6 +429,7 @@ export function RecoveryResetScreen({ initialUsername, onDone, onFailedAfterRese
             back to sign in
           </button>
         </p>
+        <ServerLine />
       </form>
     </div>
   );

@@ -9,6 +9,7 @@ Latest release: **v0.13.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is in progress. Slice 140-1 is written, and its device gate is open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
@@ -18,6 +19,26 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 141 — servers: IN PROGRESS, 141-1 built
+
+Several servers for each user in the native shells. One server is active, and
+the others are muted. Record in
+[phases/PHASE-141-SERVERS.md](phases/PHASE-141-SERVERS.md).
+
+- Slice 141-1 is built: the iOS server list, the list on the server screen, the
+  **switch server** item in the user menu, and the `chalkShell` bridge. The
+  iOS Settings toggle is gone. The simulator build and 41 Swift tests passed
+  on the Mac, and the web suite passed.
+- The 141-1 device checks are open: the server screen with a list, the menu
+  item in the app, the switch, and the migration of the single server of 136-2.
+  The list is in the phase doc.
+- Unknown: what a running call does when the user selects **switch server**.
+  The switch removes the web view.
+- Until 141-2 ships, a switch does not mute the old server.
+- Slices 141-2 (iOS mute), 141-3 (macOS list, switcher, and mute), and 141-4
+  (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
+  list in the picker".
 
 ## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 written
 
@@ -635,7 +656,7 @@ same space.
   (2026-11-16): the server address screen, the navigation rule, child windows,
   downloads, safe areas, and the app icon. The follow-up of 136-2 (the server screen in the look of chalk, and a web view that
   shrinks above the keyboard) is not checked on the device. Open: two 136-2 device checks (the
-  Settings toggle that brings back the server screen, and the recovery-phrase
+  Settings toggle, which phase 141 replaced, and the recovery-phrase
   print window) and one measurement (a passkey sign-in in the shell).
   Slice 136-3 is done and checked on a device (2026-11-16): the page reads the
   mark of the app, hides the call note and the Home Screen push hint there, and

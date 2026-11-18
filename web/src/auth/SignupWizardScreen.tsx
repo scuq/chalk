@@ -31,6 +31,7 @@ import { setKEK } from "./kek-holder";
 import { submitWhen } from "./form";
 import { HiddenUsername } from "./HiddenUsername";
 import { fetchAndPinServerIdentity } from "../crypto/server-pin"; // 83-6
+import { ServerLine } from "./ServerLine";
 
 interface Props {
   config: AuthConfig;
@@ -397,6 +398,7 @@ export function SignupWizardScreen({
             </button>
           </p>
         )}
+        <ServerLine />
       </div>
     </div>
   );

@@ -268,6 +268,7 @@ not yet discharged.
 already works. Tab-per-server is the supported answer, portable identity across
 instances is a property that already holds, and a unified multi-server client
 is a desktop-shell project rather than something the chalk server can grant.
+Phase 141 is that shell project: see [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md).
 
 ## What would reopen this
 

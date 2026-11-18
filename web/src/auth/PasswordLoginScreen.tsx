@@ -26,6 +26,7 @@ import { performAuthentication, WebAuthnError } from "../webauthn";
 import { deriveAuth, fromB64, toB64 } from "../crypto/authkdf";
 import { setKEK } from "./kek-holder";
 import { submitWhen } from "./form";
+import { ServerLine } from "./ServerLine";
 
 interface Props {
   onLoggedIn: (result: LoginResult) => void;
@@ -291,6 +292,7 @@ export function PasswordLoginScreen({ onLoggedIn, onGoRegister, onGoRecovery, sh
             </button>
           )}
         </p>
+        <ServerLine />
       </div>
     </div>
   );
