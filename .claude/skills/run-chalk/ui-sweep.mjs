@@ -130,7 +130,8 @@ mkdirSync(OUT, { recursive: true });
 const LOG = OUT + 'probe.log';
 const log = (...a) => appendFileSync(LOG, a.join(' ') + '\n');
 
-const BASE = 'http://localhost:8443';
+// CHALK_SWEEP_BASE points the sweep at another dev instance, for example a second chalkd with voice on.
+const BASE = process.env.CHALK_SWEEP_BASE || 'http://localhost:8443';
 const HEADED = process.env.HEADED === '1';
 const secrets = {};
 const RUN = Date.now() % 100000;

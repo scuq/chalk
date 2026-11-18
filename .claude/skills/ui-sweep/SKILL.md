@@ -62,6 +62,7 @@ Use `--users=5` to cover three or more cameras.
 The dev stack must be up. Use the start line in the `run-chalk` skill.
 For the voice flags, add `CHALK_VOICE_ENABLED=true` to that line and run the dev TURN server.
 The script needs the stack at `http://localhost:8443`.
+To use another dev instance, set `CHALK_SWEEP_BASE`, for example `CHALK_SWEEP_BASE=http://localhost:8445 node .claude/skills/run-chalk/ui-sweep.mjs --voice --sweep-voice --users=2`.
 
 Run the script from the repository root, as a single command.
 Do not add `cd`, a pipe, or `rm`. The permission allowlist matches the plain command only.

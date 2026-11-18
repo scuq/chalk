@@ -123,6 +123,8 @@ import {
   type IceSignal,
   type FingerprintContext,
 } from "./signal-crypto";
+import type { CallEngine } from "./engine";
+import { Negotiator, rtcLink } from "./negotiation";
 import { MicChain } from "./mic-chain";
 import { CameraChain } from "./camera-chain";
 import { canAdopt, closeParked, type ParkedMedia } from "./parked-media";
@@ -250,17 +252,10 @@ interface Peer {
   userID: string;
   deviceID: string;
   pc: RTCPeerConnection;
-  /** Queued remote ICE until the remote description is applied. */
-  pendingIce: RTCIceCandidateInit[];
-  hasRemoteDesc: boolean;
+  /** 140-2: perfect negotiation, fingerprint signatures, and the ICE queue of this pair. */
+  neg: Negotiator;
   /** Serializes signaling ops per peer (offer/answer/ice ordering). */
   chain: Promise<void>;
-  /** Perfect negotiation (30-7a): true while our createOffer/setLocal
-   * window is open -- an incoming offer during it is a collision. */
-  makingOffer: boolean;
-  /** Perfect negotiation: we (the impolite side) dropped the peer's last
-   * colliding offer; its trailing ICE errors are expected noise. */
-  ignoreOffer: boolean;
   /** Remote stream IDs announced as screen shares (screen_add). */
   screenStreamIDs: Set<string>;
   /** First non-screen remote stream id == the camera/mic stream. */
@@ -387,7 +382,7 @@ export interface VoiceDiagnostics {
   blur?: BlurStats;
 }
 
-export class VoiceCall {
+export class VoiceCall implements CallEngine {
   private readonly o: VoiceCallOptions;
   private readonly selfKey: string;
   private readonly peers = new Map<string, Peer>();
@@ -489,8 +484,8 @@ export class VoiceCall {
 
   /** polite: perfect-negotiation role for a pair. Deterministic: the lower
    * key is impolite (keeps its offer), the higher is polite (rolls back). */
-  private polite(peer: Peer): boolean {
-    return this.selfKey > peer.key;
+  private polite(key: string): boolean {
+    return this.selfKey > key;
   }
 
   // ---- diagnostics surface (30-4c) ----------------------------------------
@@ -1199,16 +1194,25 @@ export class VoiceCall {
       // itself too (debug drawer); it can never relax a server force_relay.
       iceTransportPolicy: iceTransportPolicyFor(this.netPrefs, this.forceRelay),
     });
+    // The deps run only after peer exists, so they can refer to it.
+    const neg = new Negotiator(rtcLink(pc), {
+      polite: this.polite(key),
+      label: key,
+      sign: (sdp) => signFingerprints(this.o.ed25519Private, this.fpContextTo(peer), extractFingerprints(sdp)),
+      verify: (sig) => this.verifySdp(peer, sig),
+      send: (kind, body) => this.sendSignal(peer, kind, body),
+      dropCandidate: (candidate) => shouldDropCandidate(candidate, this.netPrefs),
+      abort: (why) => this.abortPeer(peer, why),
+      diag: (msg) => this.diag(msg),
+      warn: (msg, err) => console.warn(msg, err),
+    });
     const peer: Peer = {
       key,
       userID,
       deviceID,
       pc,
-      pendingIce: [],
-      hasRemoteDesc: false,
+      neg,
       chain: Promise.resolve(),
-      makingOffer: false,
-      ignoreOffer: false,
       screenStreamIDs: new Set(),
       cameraStreamID: null,
       pendingStreams: new Map(),
@@ -1380,41 +1384,7 @@ export class VoiceCall {
   }
 
   private async sendOffer(peer: Peer): Promise<void> {
-    peer.makingOffer = true;
-    try {
-      const offer = await peer.pc.createOffer();
-      // A colliding offer can win while createOffer was in flight (the
-      // polite side's implicit rollback). Setting a stale local offer would
-      // throw; skip -- the pair is already renegotiating under their offer.
-      if (peer.pc.signalingState !== "stable") {
-        this.diag(`offer to ${peer.key} superseded (state=${peer.pc.signalingState})`);
-        return;
-      }
-      await peer.pc.setLocalDescription(offer);
-      const sdp = peer.pc.localDescription?.sdp ?? offer.sdp ?? "";
-      const fpSig = await signFingerprints(
-        this.o.ed25519Private,
-        this.fpContextTo(peer),
-        extractFingerprints(sdp),
-      );
-      const body: SdpSignal = { sdp, fp_sig: fpSig };
-      await this.sendSignal(peer, "offer", body);
-    } finally {
-      peer.makingOffer = false;
-    }
-  }
-
-  private async sendAnswer(peer: Peer): Promise<void> {
-    const answer = await peer.pc.createAnswer();
-    await peer.pc.setLocalDescription(answer);
-    const sdp = peer.pc.localDescription?.sdp ?? answer.sdp ?? "";
-    const fpSig = await signFingerprints(
-      this.o.ed25519Private,
-      this.fpContextTo(peer),
-      extractFingerprints(sdp),
-    );
-    const body: SdpSignal = { sdp, fp_sig: fpSig };
-    await this.sendSignal(peer, "answer", body);
+    await peer.neg.sendOffer();
   }
 
   private async sendSignal(peer: Peer, kind: string, obj: unknown): Promise<void> {
@@ -1465,10 +1435,10 @@ export class VoiceCall {
           await this.onOffer(pr, opened as SdpSignal);
           return;
         case "answer":
-          await this.onAnswer(pr, opened as SdpSignal);
+          await pr.neg.onAnswer(opened as SdpSignal);
           return;
         case "ice":
-          await this.onIce(pr, opened as IceSignal);
+          await pr.neg.onIce(opened as IceSignal);
           return;
         case "screen_add":
           this.onScreenAdd(pr, opened as ScreenSignal);
@@ -1501,80 +1471,12 @@ export class VoiceCall {
   }
 
   private async onOffer(peer: Peer, sig: SdpSignal): Promise<void> {
-    if (!(await this.verifySdp(peer, sig))) {
-      this.abortPeer(peer, "identity check failed on an incoming offer (possible MITM)");
-      return;
-    }
-    // Perfect negotiation (B2). Collision = their offer landed while ours
-    // is in flight or unresolved. Impolite (lower key) ignores theirs; the
-    // polite side's setRemoteDescription performs an implicit rollback of
-    // its own outstanding offer. A non-colliding offer on a STABLE pair is
-    // a plain renegotiation (screen add/remove) and just gets answered.
-    const collision =
-      peer.makingOffer || peer.pc.signalingState !== "stable";
-    peer.ignoreOffer = !this.polite(peer) && collision;
-    if (peer.ignoreOffer) {
-      this.diag(`ignored colliding offer from ${peer.key} (impolite)`);
-      return;
-    }
-    await peer.pc.setRemoteDescription({ type: "offer", sdp: sig.sdp });
-    this.diag(`applied remote offer from ${peer.key}${collision ? " (rolled back own)" : ""}`);
-    peer.hasRemoteDesc = true;
-    await this.drainIce(peer);
-    await this.sendAnswer(peer);
+    if ((await peer.neg.onOffer(sig)) !== "applied") return;
     // If we are sharing and this peer's pc doesn't carry the screen tracks
     // yet (e.g. it just [re]joined and offered to us first), renegotiate
     // them in now that the pair is stable. Idempotent via the sender check.
     if (this.screenStream && (await this.attachScreenTracks(peer))) {
       await this.sendOffer(peer);
-    }
-  }
-
-  private async onAnswer(peer: Peer, sig: SdpSignal): Promise<void> {
-    if (peer.pc.signalingState !== "have-local-offer") return; // stale
-    if (!(await this.verifySdp(peer, sig))) {
-      this.abortPeer(peer, "identity check failed on an incoming answer (possible MITM)");
-      return;
-    }
-    await peer.pc.setRemoteDescription({ type: "answer", sdp: sig.sdp });
-    this.diag(`applied remote answer from ${peer.key}`);
-    peer.hasRemoteDesc = true;
-    await this.drainIce(peer);
-  }
-
-  private async onIce(peer: Peer, sig: IceSignal): Promise<void> {
-    if (!sig || sig.candidate === undefined) return;
-    // Mirror the local filter onto the peer's candidates: pairing against an
-    // address this device has been told is unreachable just wastes checks.
-    if (sig.candidate && shouldDropCandidate(sig.candidate.candidate ?? "", this.netPrefs)) {
-      return;
-    }
-    if (!peer.hasRemoteDesc) {
-      if (sig.candidate !== null) peer.pendingIce.push(sig.candidate);
-      return;
-    }
-    try {
-      if (sig.candidate === null) {
-        await peer.pc.addIceCandidate();
-      } else {
-        await peer.pc.addIceCandidate(sig.candidate);
-      }
-    } catch (err) {
-      // Individual candidate failures are survivable; ICE keeps going.
-      // While we ignore a colliding offer, its trailing candidates failing
-      // is EXPECTED (perfect negotiation) -- don't even warn.
-      if (!peer.ignoreOffer) console.warn("addIceCandidate:", err);
-    }
-  }
-
-  private async drainIce(peer: Peer): Promise<void> {
-    const queued = peer.pendingIce.splice(0);
-    for (const c of queued) {
-      try {
-        await peer.pc.addIceCandidate(c);
-      } catch (err) {
-        console.warn("addIceCandidate (queued):", err);
-      }
     }
   }
 

@@ -33,6 +33,7 @@ import {
   type VoiceDiagnostics,
   type ScreenShareMode,
 } from "./call";
+import type { CallEngine } from "./engine";
 import { PARK_MS, closeParked } from "./parked-media";
 import { VoiceDiagRing, type VoiceDiagEvent } from "./diag";
 import { subscribeMicPrefs } from "./mic-prefs";
@@ -260,7 +261,7 @@ export interface JoinArgs {
 }
 
 class VoiceSessionImpl {
-  private call: VoiceCall | null = null;
+  private call: CallEngine | null = null;
   /** 135-9: the capture of the call that a connection drop ended, kept open
    * for the rejoin. null when nothing is parked. */
   private parked: CallParkedMedia | null = null;

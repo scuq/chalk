@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is next. Slices 140-2 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3 is next. Slices 140-3 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -146,7 +146,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | Slice | Content | Status |
 | --- | --- | --- |
 | 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | done. The gate passed (see "Gate decision"). |
-| 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | not started |
+| 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | built (see "140-2 record") |
 | 140-3 | Bridge and audio call: join, mesh, mute, deafen, volume for each person, speaking marks, interruptions, route. | not started |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5 | Camera, native video on the tiles, camera flip, the bitrate budget, and the diagnostics drawer. | not started |
@@ -349,6 +349,39 @@ The fallback modes `"silent"` and `"mic"` were not necessary and were not run.
 The phase continues with slice 140-2.
 Check 2 and check 4 did not pass as the procedure defines them (the page ran only when woken, and its tone was interrupted).
 They do not stop the phase. They give the two rules in "Rules from the gate".
+
+## 140-2 record
+
+Slice 140-2 changes the web client only. The behavior of the call does not change.
+
+What moved:
+
+- `web/src/voice/negotiation.ts` is new. `Negotiator` holds the state of one peer link: `makingOffer`, `ignoreOffer`, and the queue of remote ICE until the remote description is set.
+- `Negotiator` signs the fingerprints of each local SDP. It verifies the `fp_sig` of each remote SDP before `setRemote`. It applies the candidate filter.
+- The code came from `call.ts`. The lines of the diagnostics drawer keep their text, because `Negotiator` writes the peer key through `label`.
+- `Peer` in `call.ts` holds `neg: Negotiator` in place of `pendingIce`, `hasRemoteDesc`, `makingOffer`, and `ignoreOffer`.
+- `sendOffer`, `onOffer`, the answer, and the ICE handling call `Negotiator`.
+- `onOffer` in `call.ts` still adds the screen tracks and sends a new offer after `Negotiator` applied an offer.
+
+The seam:
+
+- `PeerLink` is the part of a peer connection that `Negotiator` needs. `rtcLink()` returns the `PeerLink` of a browser `RTCPeerConnection`.
+- `NegotiatorDeps` gives `Negotiator` the role (`polite`), the signing and verification functions, the send function, the candidate filter, and the abort function.
+- `web/src/voice/engine.ts` is new. `CallEngine` is the surface of a call that `session.ts` uses. `VoiceCall` implements it, and `VoiceSessionImpl.call` has the type `CallEngine | null`.
+
+Tests: `web/src/voice/negotiation.test.ts` has 10 tests.
+
+Checks:
+
+- `tsc` has no error. `node test.mjs` passes 2070 tests. The build, `go build`, `go vet`, and `gofmt` are clean.
+- Browser check: a `chalkd` with the 140-2 code ran on `127.0.0.1:8445` with voice on and a local coturn. The voice sweep ran with two users. Bob saw the camera of Alice and her screen share. The screen share needs a second negotiation round. All layout steps passed.
+- The speaking step showed no highlight, because the sweep does not unmute anyone and joins start muted. This is not a regression.
+- One click on "join voice" for Bob timed out at first (the element was not stable), but Bob was in the room.
+- The sweep reads `CHALK_SWEEP_BASE` to use another dev instance. The default is `http://localhost:8443`.
+
+Open for the native engine: the peer map, the glare fallback, and the signal dispatch are still in `call.ts`.
+`NativeVoiceCall` (140-3) uses `Negotiator` and has its own peer map.
+Slice 140-3 decides if the dispatch moves to a shared module.
 
 ## Open points
 

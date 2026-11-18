@@ -10,7 +10,7 @@ heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slice 140-1 is done, and its device gate passed.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done, and the device gate of 140-1 passed.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -40,7 +40,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 done
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -60,7 +60,12 @@ The call of the iOS app moves from the web view into Swift. Record in
 - The package `stasel/WebRTC` links into release builds too. The gate is
   decided, but the native engine stays off in release builds until the last
   slice.
-- Slices 140-2 to 140-9 are not started.
+- Slice 140-2 is built: the negotiation code moved from `call.ts` into
+  `negotiation.ts`, and `engine.ts` names the call surface. Browser check
+  done, no device needed. The peer map, the glare fallback, and the signal
+  dispatch stay in `call.ts`. Slice 140-3 decides if the dispatch moves to a
+  shared module.
+- Slices 140-3 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 
