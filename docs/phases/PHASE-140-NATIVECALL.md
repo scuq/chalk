@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is written, not compiled, and not run on a device. The device measurement is open. Slices 140-2 to 140-9 are not started.
+**Status: in progress.** Slice 140-1: package added, compiles. Device measurement open. Slices 140-2 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -131,7 +131,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 
 | Slice | Content | Status |
 | --- | --- | --- |
-| 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | written, not compiled. Device measurement open. |
+| 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | package added, compiles. Device measurement open. |
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | not started |
 | 140-3 | Bridge and audio call: join, mesh, mute, deafen, volume for each person, speaking marks, interruptions, route. | not started |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
@@ -202,11 +202,16 @@ Setup:
 
 1. In Xcode, add the Swift package `https://github.com/stasel/WebRTC` to the `chalk` target. Use the exact version 157.0.0 (WebRTC M157).
 2. Compare the binary checksum with the value in the `Package.swift` of the package: `ffb1221be2138ecc6bc92300ae4f0157e18694d652db9921e4251992ea91a328`.
-3. Record in this file how `project.xcproj` stores the package. This is unknown today.
+3. Record in this file how `project.xcproj` stores the package. The record is in "Package storage" below.
 
 CAUTION: The framework links into release builds too. Do not send a build from this tree to TestFlight before the gate is decided.
 
-Header check (gate check 5):
+CAUTION: The copy of `project.xcproj` on the Mac was older than the copy in the repository. It lacked the `chalkMac` target.
+If you copy the whole file back, you remove that target.
+Take only the package entries from a project file that Xcode changed on the Mac.
+Compare the result with git before a commit.
+
+Header check (gate check 5). Done, see the result table below:
 
 1. Search the headers of the downloaded `WebRTC.xcframework` for `RTCAudioCustomProcessingDelegate`.
 2. If it is absent, search for `RTCAudioDevice`.
@@ -290,10 +295,20 @@ Check 5, header search:
 
 | Header | Present in the xcframework |
 | --- | --- |
-| `RTCAudioCustomProcessingDelegate` | |
-| `RTCAudioDevice` | |
+| `RTCAudioCustomProcessingDelegate` | Absent |
+| `RTCAudioDevice` | Present |
 
-Package storage in `project.xcproj`: (open)
+The headers of `WebRTC.xcframework` (`ios-arm64`) include `RTCAudioDevice.h`, `RTCAudioSession.h`, `RTCAudioSessionConfiguration.h`, `RTCAudioSource.h`, and `RTCAudioTrack.h`.
+The package has no hook for the captured samples of its default audio device.
+Slice 140-4 must choose between the options in "Open points".
+
+Package storage in `project.xcproj`:
+
+- The file has a top-level `"packages"` list with one entry. Its kind is `"remote"`, its repository is `https://github.com/stasel/WebRTC`, and its version is exactly `"157.0.0"`.
+- The `chalk` target has one `"package-product-members"` entry. Its package is `"WebRTC"`, its product is `"WebRTC"`, and its build phase is `"frameworks"`. No other target links the package.
+- Xcode wrote `ios/chalk.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (format version 3). It pins the identity `"webrtc"` at version 157.0.0, revision `c6cde72c7638acf8dc2b070aaecca054e9e20720`.
+- Commit `Package.resolved` together with the project file.
+- The Debug build of the `chalk` scheme for the iOS simulator, without code signing, compiled over SSH with the package (`** BUILD SUCCEEDED **`). It has not run on a device.
 
 Gate decision: (open)
 
@@ -301,7 +316,11 @@ Gate decision: (open)
 
 - The phase doc gets the exact operation list of the bridge at 140-3.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
-- How `project.xcproj` records a Swift package is unknown. The owner adds the package in Xcode at 140-1.
+- Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:
+  - An own audio device through `RTCAudioDevice`. The app does capture and playback itself, with voice processing in `AVAudioEngine`. It gives full access to the samples and is the largest work.
+  - The microphone level from WebRTC statistics (the `media-source` audio level), polled about every 100 ms. The gate switches the track on and off. Input gain works only where iOS lets the app set the input gain. It is the smallest work, and the gate is coarser than the 20 ms gate of the web.
+  - The LiveKit package, which has the hook. The owner chose `stasel/WebRTC` over it.
+  - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
 - The export record of phase 136 needs a review, because the package contains BoringSSL.
 - `docs/threat-model.md` must name the call bridge and the data on it, at the slice that adds the bridge.
 - The voice fingerprint check reads the identity of a peer without the pin store. This is a separate finding and is not part of this phase.

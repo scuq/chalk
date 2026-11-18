@@ -134,7 +134,7 @@ final class CallProbe: NSObject, WKScriptMessageHandlerWithReply {
                 await self.ping(n)
             }
         }
-        return true
+        return nil
     }
 
     @MainActor
