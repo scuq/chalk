@@ -22,6 +22,8 @@ import {
   IconCamera,
   IconGear,
   IconHeadphones,
+  IconSpeaker,
+  routeLabel,
   IconLeave,
   IconMic,
   IconScreen,
@@ -357,6 +359,19 @@ export function PhoneCallSheet(p: Props) {
               <IconHeadphones off={snap.deafened} size={24} />
               <span>{snap.deafened ? "deafened" : "deafen"}</span>
             </button>
+            {snap.audioRoute !== null && (
+              // 140-3a: only a native call can choose its output.
+              <button
+                type="button"
+                class={"chalk-pcall-ctl" + (snap.audioRoute === "speaker" ? " chalk-pcall-ctl--on" : "")}
+                onClick={() => voiceSession.toggleSpeaker()}
+                aria-pressed={snap.audioRoute === "speaker"}
+                data-testid="phone-call-speaker"
+              >
+                <IconSpeaker loud={snap.audioRoute === "speaker"} size={24} />
+                <span>{routeLabel(snap.audioRoute)}</span>
+              </button>
+            )}
             <button
               type="button"
               class={"chalk-pcall-ctl" + (snap.camOn ? " chalk-pcall-ctl--on" : "")}

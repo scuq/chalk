@@ -1,0 +1,265 @@
+// Tests for src/voice/native-call.ts: two NativeVoiceCalls negotiate with each
+// other through a fake server and a fake app on each side. The fake app keeps
+// the signaling state of each peer connection as a real one does, and puts the
+// fingerprint of its side into each SDP. The signatures and the identity checks
+// are the real ones (node's WebCrypto has Ed25519).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { NativeVoiceCall } from "./native-call";
+import { CALL_EVENT } from "./native-bridge";
+import { bytesToBase64, type VoiceEnvelopeCrypto } from "./signal-crypto";
+import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
+import type { Frame } from "../proto";
+
+const CHANNEL = "11111111-1111-1111-1111-111111111111";
+
+interface Identity {
+  priv: CryptoKey;
+  wire: { found: true; x25519_pub: string; ed25519_pub: string; self_sig: string };
+}
+
+async function makeIdentity(): Promise<Identity> {
+  const kp = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const ed = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+  const x = crypto.getRandomValues(new Uint8Array(32));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, kp.privateKey, x));
+  return {
+    priv: kp.privateKey,
+    wire: { found: true, x25519_pub: bytesToBase64(x), ed25519_pub: bytesToBase64(ed), self_sig: bytesToBase64(sig) },
+  };
+}
+
+const plainCrypto: VoiceEnvelopeCrypto = {
+  encryptBytesForChannel: async (_c, bytes) => ({ kind: "encrypted", ciphertext: bytes, keyVersion: 1 }),
+  decryptBytesForChannel: async (_c, _v, ct) => ct,
+};
+
+// FakeApp is the Swift side of one device, as the bridge sees it.
+class FakeApp {
+  states = new Map<string, string>();
+  remote = new Map<string, string>();
+  ops: string[] = [];
+  started = false;
+
+  constructor(private readonly fingerprint: string) {}
+
+  async postMessage(raw: unknown): Promise<unknown> {
+    const m = raw as Record<string, unknown>;
+    const key = m.key as string;
+    this.ops.push(String(m.op));
+    switch (m.op) {
+      case "hello":
+        return { v: 1 };
+      case "start":
+        this.started = true;
+        return true;
+      case "stop":
+        this.started = false;
+        return true;
+      case "peer":
+        this.states.set(key, "stable");
+        return true;
+      case "offer":
+      case "answer":
+        return { sdp: `v=0\r\na=fingerprint:sha-256 ${this.fingerprint}\r\na=${m.op}\r\n`, state: this.states.get(key) };
+      case "local":
+        this.states.set(key, m.type === "offer" ? "have-local-offer" : "stable");
+        return { state: this.states.get(key), sdp: m.sdp };
+      case "remote":
+        this.states.set(key, m.type === "offer" ? "have-remote-offer" : "stable");
+        this.remote.set(key, m.sdp as string);
+        return { state: this.states.get(key), sdp: null };
+      case "candidate":
+      case "close":
+      case "muted":
+      case "deafened":
+      case "speaker":
+        return true;
+      default:
+        throw new Error(`unknown op ${String(m.op)}`);
+    }
+  }
+}
+
+interface Side {
+  user: string;
+  device: string;
+  ident: Identity;
+  app: FakeApp;
+  events: EventTarget;
+  call?: NativeVoiceCall;
+  errors: string[];
+  streams: string[];
+  speaking: string[][];
+  routes: string[];
+  requests: { type: string; payload: unknown }[];
+}
+
+async function makeSide(user: string, fingerprint: string): Promise<Side> {
+  return {
+    user,
+    device: `${user}-dev`,
+    ident: await makeIdentity(),
+    app: new FakeApp(fingerprint),
+    events: new EventTarget(),
+    errors: [],
+    streams: [],
+    speaking: [],
+    routes: [],
+    requests: [],
+  };
+}
+
+// Server routes voice_signal frames between the sides and answers requests.
+function connect(sides: Side[], roster: Map<Side, Side[]>, identities: Map<string, Identity["wire"]>) {
+  for (const side of sides) {
+    const callbacks: VoiceCallCallbacks = {
+      onPeerStream: (key) => side.streams.push(key),
+      onPeerGone: () => {},
+      onPeerState: () => {},
+      onLocalStream: () => {},
+      onLocalScreenStream: () => {},
+      onPeerScreenStream: () => {},
+      onPeerScreenGone: () => {},
+      onError: (msg) => side.errors.push(msg),
+      onSpeaking: (keys) => side.speaking.push(keys),
+      onAudioRoute: (route) => side.routes.push(route),
+    };
+    const options: VoiceCallOptions = {
+      channelID: CHANNEL,
+      selfUserID: side.user,
+      selfDeviceID: side.device,
+      crypto: plainCrypto,
+      ed25519Private: side.ident.priv,
+      startWithVideo: false,
+      callbacks,
+      transport: {
+        isOpen: () => true,
+        request: async <P, R>(type: string, payload?: P): Promise<R> => {
+          side.requests.push({ type, payload });
+          if (type === "voice_join") {
+            const others = (roster.get(side) ?? []).map((o) => ({ user_id: o.user, device_id: o.device }));
+            return { channel_id: CHANNEL, roster: others, ice_servers: [{ urls: ["turn:t"] }] } as R;
+          }
+          if (type === "fetch_identity") {
+            const id = (payload as { user_id: string }).user_id;
+            return (identities.get(id) ?? { found: false }) as R;
+          }
+          return {} as R;
+        },
+        send: (type, payload) => {
+          if (type !== "voice_signal") return;
+          const p = payload as { to_user: string; to_device: string; kind: string; payload: unknown };
+          const to = sides.find((s) => s.user === p.to_user && s.device === p.to_device);
+          const frame: Frame = {
+            type: "voice_signal",
+            payload: { channel_id: CHANNEL, from_user: side.user, from_device: side.device, kind: p.kind, payload: p.payload },
+          } as Frame;
+          queueMicrotask(() => to?.call?.handleFrame(frame));
+        },
+      },
+    };
+    side.call = new NativeVoiceCall(options, side.app, side.events);
+  }
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 2));
+}
+
+const key = (s: Side) => `${s.user}:${s.device}`;
+
+test("a joiner offers to the roster, and both sides reach stable with the signed SDP of the other", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const ids = new Map([
+    ["alice", alice.ident.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+
+  assert.deepEqual(alice.errors, []);
+  assert.deepEqual(bob.errors, []);
+  assert.equal(alice.app.states.get(key(bob)), "stable");
+  assert.equal(bob.app.states.get(key(alice)), "stable");
+  assert.match(bob.app.remote.get(key(alice))!, /fingerprint:sha-256 AA/);
+  assert.match(alice.app.remote.get(key(bob))!, /fingerprint:sha-256 BB/);
+  assert.equal(alice.requests[0].type, "voice_join");
+});
+
+test("an SDP signed by a key other than the published one is never applied", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const mallory = await makeIdentity();
+  // The server hands bob a key for alice that alice does not hold.
+  const ids = new Map([
+    ["alice", mallory.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+
+  assert.equal(bob.app.remote.has(key(alice)), false);
+  assert.match(bob.errors[0], /identity check failed on an incoming offer/);
+});
+
+test("app events become tiles, speaking marks, and sealed ICE", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const ids = new Map([
+    ["alice", alice.ident.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+
+  const fire = (detail: unknown) => alice.events.dispatchEvent(new CustomEvent(CALL_EVENT, { detail }));
+  fire({ type: "levels", levels: { [key(bob)]: 0.5, "nobody:x": 0.9 } });
+  assert.deepEqual(alice.speaking, [[key(bob)]]);
+
+  // MediaStream does not exist under node, so the tile callback stays silent; the state still passes.
+  fire({ type: "state", key: key(bob), state: "connected" });
+  assert.deepEqual(alice.errors, []);
+
+  fire({ type: "route", output: "receiver" });
+  assert.deepEqual(alice.routes, ["receiver"]);
+  alice.call!.setSpeaker(true);
+  await settle();
+  assert.ok(alice.app.ops.includes("speaker"));
+
+  fire({ type: "ice", key: key(bob), candidate: { candidate: "candidate:1 1 udp 1 192.0.2.1 5000 typ host", sdpMid: "0", sdpMLineIndex: 0 } });
+  await settle();
+  assert.ok(bob.app.ops.includes("candidate"));
+});
+
+test("mute and deafen go to the app and to the room", async () => {
+  const alice = await makeSide("alice", "AA");
+  connect([alice], new Map(), new Map());
+  await alice.call!.join();
+  alice.call!.setAudioState(true, true);
+  await settle();
+  assert.ok(alice.app.ops.includes("deafened"));
+  assert.ok(alice.app.ops.includes("muted"));
+  const state = alice.requests.find((r) => r.type === "voice_state");
+  assert.deepEqual(state?.payload, { channel_id: CHANNEL, muted: true, video_on: false, screen_on: false, deafened: true });
+  await alice.call!.leave();
+  assert.equal(alice.app.started, false);
+  assert.ok(alice.requests.some((r) => r.type === "voice_leave"));
+});
+
+test("a refused microphone stops the join before the room is entered", async () => {
+  const alice = await makeSide("alice", "AA");
+  const refuse = { postMessage: async (m: unknown) => ((m as { op: string }).op === "hello" ? { v: 1 } : (m as { op: string }).op === "start" ? "no" : true) };
+  connect([alice], new Map(), new Map());
+  const call = new NativeVoiceCall((alice.call as unknown as { o: VoiceCallOptions }).o, refuse, alice.events);
+  await assert.rejects(call.join(), /microphone/);
+  assert.equal(alice.requests.length, 0);
+});

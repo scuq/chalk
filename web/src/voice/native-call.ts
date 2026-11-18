@@ -1,0 +1,582 @@
+// 140-3a: the call engine that runs the media in the native engine of the iOS app.
+//
+// NativeVoiceCall speaks the same room protocol as VoiceCall (call.ts): the
+// same voice_* frames, the same sealed signals, the same signed fingerprints,
+// the same perfect negotiation (negotiation.ts). The difference is where the
+// media lives. Capture, the peer connections, and playback run in Swift
+// (ios/chalk/Call/), behind the chalkCall bridge (native-bridge.ts). The
+// signal crypto and the identity key stay in the page.
+//
+// 140-3a covers an audio call: join, leave, the mesh, mute, deafen, and the
+// speaking marks. Camera, screen share, the microphone settings, per-person
+// volume, and native call sounds come in later slices. Until then the methods
+// for them do nothing or report false.
+
+import {
+  TypeVoiceJoin,
+  TypeVoiceLeave,
+  TypeVoiceState,
+  TypeVoiceSignal,
+  TypeVoiceParticipantJoined,
+  TypeVoiceParticipantLeft,
+  type Frame,
+  type VoiceJoinAckPayload,
+  type VoiceSignalSendPayload,
+  type VoiceSignalPushPayload,
+  type VoiceParticipantJoinedPayload,
+  type VoiceParticipantLeftPayload,
+} from "../proto";
+import { fetchIdentity } from "../crypto/identity-sync";
+import type { CallParkedMedia, ScreenShareMode, VoiceCallOptions, VoiceDiagnostics } from "./call";
+import { VoiceDiagRing } from "./diag";
+import { closeParked } from "./parked-media";
+import type { DevicePrefs } from "./device-prefs";
+import type { CallEngine } from "./engine";
+import type { MicPrefs } from "./mic-prefs";
+import { Negotiator, type PeerLink } from "./negotiation";
+import {
+  NATIVE_CALL_VERSION,
+  NativeCallBridge,
+  listenCallEvents,
+  type NativeCallEvent,
+  type NativeCandidate,
+  type NativeIceServer,
+} from "./native-bridge";
+import { candidateTypeOf, iceTransportPolicyFor, loadNetPrefs, shouldDropCandidate, type NetPrefs } from "./net-prefs";
+import {
+  extractFingerprints,
+  openSignal,
+  sealSignal,
+  signFingerprints,
+  verifyFingerprints,
+  type FingerprintContext,
+  type IceSignal,
+  type SdpSignal,
+  type SealedSignal,
+} from "./signal-crypto";
+import { SpeakingTracker } from "./speaking";
+
+/** The wait before the lower key offers to a peer that joined at the same time (call.ts has the same value). */
+const JOIN_GLARE_FALLBACK_MS = 2000;
+
+function peerKey(userID: string, deviceID: string): string {
+  return `${userID}:${deviceID}`;
+}
+
+/** NativeLink is the PeerLink of one peer connection in Swift. It keeps a copy of the signaling state. */
+class NativeLink implements PeerLink {
+  signalingState = "stable";
+  localSdp: string | null = null;
+
+  constructor(
+    private readonly bridge: NativeCallBridge,
+    private readonly key: string,
+  ) {}
+
+  async createOffer(): Promise<string> {
+    const r = await this.bridge.offer(this.key);
+    this.signalingState = r.state;
+    return r.sdp;
+  }
+
+  async createAnswer(): Promise<string> {
+    const r = await this.bridge.answer(this.key);
+    this.signalingState = r.state;
+    return r.sdp;
+  }
+
+  async setLocal(type: "offer" | "answer", sdp: string): Promise<void> {
+    const r = await this.bridge.local(this.key, type, sdp);
+    this.signalingState = r.state;
+    this.localSdp = r.sdp ?? sdp;
+  }
+
+  async setRemote(type: "offer" | "answer", sdp: string): Promise<void> {
+    const r = await this.bridge.remote(this.key, type, sdp);
+    this.signalingState = r.state;
+  }
+
+  addCandidate(c: RTCIceCandidateInit | null): Promise<void> {
+    const native: NativeCandidate | null =
+      c === null ? null : { candidate: c.candidate ?? "", sdpMid: c.sdpMid ?? null, sdpMLineIndex: c.sdpMLineIndex ?? null };
+    return this.bridge.candidate(this.key, native);
+  }
+}
+
+interface NativePeer {
+  key: string;
+  userID: string;
+  deviceID: string;
+  link: NativeLink;
+  neg: Negotiator;
+  /** Serializes the signaling of this peer, as in call.ts. The first link is the creation in Swift. */
+  chain: Promise<void>;
+  connectionState: string;
+  /** True after the tile was announced with onPeerStream. */
+  announced: boolean;
+}
+
+/** NativeVoiceCall is one call in one voice room, with the media in the native engine of the app. */
+export class NativeVoiceCall implements CallEngine {
+  private readonly bridge: NativeCallBridge;
+  private readonly selfKey: string;
+  private readonly ring: VoiceDiagRing;
+  private readonly peers = new Map<string, NativePeer>();
+  private readonly glareTimers = new Map<string, number>();
+  private readonly identities = new Map<string, { ed25519Public: Uint8Array } | null>();
+  private readonly speakTracker = new SpeakingTracker();
+  private speakEmitted = "";
+  private iceServers: NativeIceServer[] = [];
+  private forceRelay = false;
+  private netPrefs: NetPrefs = loadNetPrefs();
+  private joined = false;
+  private closed = false;
+  private muted = false;
+  private deafened = false;
+  private unlisten: (() => void) | null = null;
+
+  constructor(
+    private readonly o: VoiceCallOptions,
+    handler: { postMessage(msg: unknown): Promise<unknown> },
+    /** Where the events of the app arrive. Tests pass their own target. */
+    private readonly events: EventTarget | undefined = typeof window === "undefined" ? undefined : window,
+  ) {
+    this.bridge = new NativeCallBridge(handler);
+    this.selfKey = peerKey(o.selfUserID, o.selfDeviceID);
+    this.ring = o.diag ?? new VoiceDiagRing();
+  }
+
+  get isJoined(): boolean {
+    return this.joined;
+  }
+  get relayOnly(): boolean {
+    return iceTransportPolicyFor(this.netPrefs, this.forceRelay) === "relay";
+  }
+  get isSharingScreen(): boolean {
+    return false;
+  }
+  get shareMode(): ScreenShareMode {
+    return "detail";
+  }
+  get joinedWithVideo(): boolean {
+    return false;
+  }
+
+  private diag(msg: string): void {
+    this.ring.push(msg);
+  }
+
+  // ---- lifecycle -----------------------------------------------------------
+
+  async join(): Promise<void> {
+    if (this.joined || this.closed) return;
+    const v = await this.bridge.version();
+    if (v !== NATIVE_CALL_VERSION) {
+      throw new Error(`the call engine of the app speaks version ${v}, this page speaks ${NATIVE_CALL_VERSION}`);
+    }
+    // A parked capture of a web call holds the devices open, and the native engine cannot use it.
+    if (this.o.adoptMedia) {
+      closeParked(this.o.adoptMedia);
+      this.o.adoptMedia = null;
+    }
+    // Media first, as in call.ts: without the microphone there is no point entering the room.
+    if (!this.events) throw new Error("native call: no event target");
+    this.unlisten = listenCallEvents((e) => this.onEvent(e), this.events);
+    try {
+      await this.bridge.start(this.muted);
+    } catch (err) {
+      this.unlisten();
+      this.unlisten = null;
+      throw new Error("chalk cannot use the microphone. Allow it in the iOS Settings for chalk.", { cause: err });
+    }
+    // The tiles and the microphone settings read the local stream. The audio is in Swift, so the stream is empty.
+    this.o.callbacks.onLocalStream(typeof MediaStream === "undefined" ? null : new MediaStream());
+
+    let ack: VoiceJoinAckPayload;
+    try {
+      ack = await this.o.transport.request<{ channel_id: string }, VoiceJoinAckPayload>(TypeVoiceJoin, {
+        channel_id: this.o.channelID,
+      });
+    } catch (err) {
+      await this.stopNative();
+      throw err;
+    }
+    this.iceServers = (ack.ice_servers ?? []).map((s) => ({
+      urls: s.urls,
+      ...(s.username ? { username: s.username } : {}),
+      ...(s.credential ? { credential: s.credential } : {}),
+    }));
+    this.forceRelay = !!ack.force_relay;
+    this.joined = true;
+    this.diag(
+      `native join ack: roster=${(ack.roster ?? []).length} ice_servers=${this.iceServers.length}` +
+        ` force_relay=${this.forceRelay}`,
+    );
+    // Glare-free: the joiner (this client) offers to exactly the ack roster.
+    for (const p of ack.roster ?? []) {
+      const key = peerKey(p.user_id, p.device_id);
+      if (key === this.selfKey) continue;
+      this.diag(`offering to existing peer ${key}`);
+      this.enqueue(this.ensurePeer(p.user_id, p.device_id), (peer) => peer.neg.sendOffer());
+    }
+  }
+
+  async leave(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    const wasJoined = this.joined;
+    this.joined = false;
+    for (const t of this.glareTimers.values()) window.clearTimeout(t);
+    this.glareTimers.clear();
+    for (const key of [...this.peers.keys()]) this.dropPeer(key, false);
+    await this.stopNative();
+    if (wasJoined && this.o.transport.isOpen()) {
+      try {
+        await this.o.transport.request(TypeVoiceLeave, { channel_id: this.o.channelID });
+      } catch {
+        // Best effort: the server also removes the participant by conn_id on disconnect.
+      }
+    }
+  }
+
+  private async stopNative(): Promise<void> {
+    this.unlisten?.();
+    this.unlisten = null;
+    try {
+      await this.bridge.stop();
+    } catch (err) {
+      console.warn("native call stop:", err);
+    }
+    this.o.callbacks.onLocalStream(null);
+  }
+
+  detachMedia(): CallParkedMedia | null {
+    return null;
+  }
+
+  // ---- frames --------------------------------------------------------------
+
+  handleFrame(f: Frame): void {
+    if (this.closed) return;
+    switch (f.type) {
+      case TypeVoiceSignal: {
+        const p = f.payload as VoiceSignalPushPayload;
+        if (!p || p.channel_id !== this.o.channelID) return;
+        if (peerKey(p.from_user, p.from_device) === this.selfKey) return;
+        this.onSignal(p);
+        return;
+      }
+      case TypeVoiceParticipantJoined: {
+        const p = f.payload as VoiceParticipantJoinedPayload;
+        if (!p || p.channel_id !== this.o.channelID || !this.joined) return;
+        const key = peerKey(p.user_id, p.device_id);
+        if (key === this.selfKey || this.peers.has(key)) return;
+        // Concurrent-join fallback, as in call.ts: after a grace period the lower key offers.
+        if (this.selfKey < key && !this.glareTimers.has(key)) {
+          const t = window.setTimeout(() => {
+            this.glareTimers.delete(key);
+            if (this.closed || !this.joined || this.peers.has(key)) return;
+            this.enqueue(this.ensurePeer(p.user_id, p.device_id), (peer) => peer.neg.sendOffer());
+          }, JOIN_GLARE_FALLBACK_MS);
+          this.glareTimers.set(key, t);
+        }
+        return;
+      }
+      case TypeVoiceParticipantLeft: {
+        const p = f.payload as VoiceParticipantLeftPayload;
+        if (!p || p.channel_id !== this.o.channelID) return;
+        const key = peerKey(p.user_id, p.device_id);
+        const t = this.glareTimers.get(key);
+        if (t !== undefined) {
+          window.clearTimeout(t);
+          this.glareTimers.delete(key);
+        }
+        if (this.peers.has(key)) this.dropPeer(key, true);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  private onSignal(p: VoiceSignalPushPayload): void {
+    const key = peerKey(p.from_user, p.from_device);
+    this.diag(`recv ${p.kind} <- ${key}`);
+    if (p.kind !== "offer" && !this.peers.has(key)) return;
+    const t = this.glareTimers.get(key);
+    if (t !== undefined) {
+      window.clearTimeout(t);
+      this.glareTimers.delete(key);
+    }
+    const peer = this.ensurePeer(p.from_user, p.from_device);
+    this.enqueue(peer, async (pr) => {
+      const opened = await openSignal(this.o.crypto, this.o.channelID, p.payload as SealedSignal);
+      if (opened === null) {
+        this.o.callbacks.onError("could not decrypt a signaling message from a peer");
+        return;
+      }
+      switch (p.kind) {
+        case "offer":
+          await pr.neg.onOffer(opened as SdpSignal);
+          return;
+        case "answer":
+          await pr.neg.onAnswer(opened as SdpSignal);
+          return;
+        case "ice":
+          await pr.neg.onIce(opened as IceSignal);
+          return;
+        default:
+          // screen_add and screen_remove: the native engine shows no screen share yet.
+          return;
+      }
+    });
+  }
+
+  // ---- peers ---------------------------------------------------------------
+
+  private ensurePeer(userID: string, deviceID: string): NativePeer {
+    const key = peerKey(userID, deviceID);
+    const existing = this.peers.get(key);
+    if (existing) return existing;
+    const link = new NativeLink(this.bridge, key);
+    // The deps run only after peer exists, so they can refer to it.
+    const neg = new Negotiator(link, {
+      polite: this.selfKey > key,
+      label: key,
+      sign: (sdp) => signFingerprints(this.o.ed25519Private, this.fpContext(peer, true), extractFingerprints(sdp)),
+      verify: (sig) => this.verifySdp(peer, sig),
+      send: (kind, body) => this.sendSignal(peer, kind, body),
+      dropCandidate: (candidate) => shouldDropCandidate(candidate, this.netPrefs),
+      abort: (why) => this.abortPeer(peer, why),
+      diag: (msg) => this.diag(msg),
+      warn: (msg, err) => console.warn(msg, err),
+    });
+    const relay = iceTransportPolicyFor(this.netPrefs, this.forceRelay) === "relay";
+    const peer: NativePeer = {
+      key,
+      userID,
+      deviceID,
+      link,
+      neg,
+      chain: this.bridge.peer(key, this.iceServers, relay),
+      connectionState: "new",
+      announced: false,
+    };
+    this.peers.set(key, peer);
+    return peer;
+  }
+
+  private dropPeer(key: string, notify: boolean): void {
+    const peer = this.peers.get(key);
+    if (!peer) return;
+    this.peers.delete(key);
+    this.bridge.close(key).catch(() => {
+      /* already closed in Swift */
+    });
+    if (notify && peer.announced) this.o.callbacks.onPeerGone(key);
+  }
+
+  /** enqueue serializes an async op on the peer's signaling chain, as in call.ts. */
+  private enqueue(peer: NativePeer, op: (p: NativePeer) => Promise<void>): void {
+    peer.chain = peer.chain
+      .then(() => (this.peers.get(peer.key) === peer ? op(peer) : undefined))
+      .catch((err) => {
+        console.error(`voice peer ${peer.key}:`, err);
+        this.o.callbacks.onError(`call setup with a peer failed: ${String(err)}`);
+      });
+  }
+
+  private abortPeer(peer: NativePeer, why: string): void {
+    this.diag(`ABORT ${peer.key}: ${why}`);
+    this.o.callbacks.onError(why);
+    this.dropPeer(peer.key, true);
+  }
+
+  private fpContext(peer: NativePeer, outbound: boolean): FingerprintContext {
+    const self = { user: this.o.selfUserID, device: this.o.selfDeviceID };
+    const other = { user: peer.userID, device: peer.deviceID };
+    const from = outbound ? self : other;
+    const to = outbound ? other : self;
+    return {
+      channelID: this.o.channelID,
+      fromUser: from.user,
+      fromDevice: from.device,
+      toUser: to.user,
+      toDevice: to.device,
+    };
+  }
+
+  /** verifySdp checks Slice F: the signature over the SDP's fingerprints, as in call.ts. */
+  private async verifySdp(peer: NativePeer, sig: SdpSignal): Promise<boolean> {
+    if (!sig || typeof sig.sdp !== "string" || typeof sig.fp_sig !== "string") return false;
+    let ident = this.identities.get(peer.userID);
+    if (ident === undefined) {
+      const fetched = await fetchIdentity(this.o.transport, peer.userID);
+      ident = fetched ? { ed25519Public: fetched.ed25519Public } : null;
+      this.identities.set(peer.userID, ident);
+    }
+    if (!ident) return false;
+    return verifyFingerprints(ident.ed25519Public, this.fpContext(peer, false), extractFingerprints(sig.sdp), sig.fp_sig);
+  }
+
+  private async sendSignal(peer: NativePeer, kind: string, obj: unknown): Promise<void> {
+    const sealed = await sealSignal(this.o.crypto, this.o.channelID, obj);
+    if (!sealed) {
+      this.o.callbacks.onError("channel key not available — cannot signal");
+      return;
+    }
+    if (!this.o.transport.isOpen()) return;
+    this.diag(`send ${kind} -> ${peer.key}`);
+    try {
+      this.o.transport.send<VoiceSignalSendPayload>(TypeVoiceSignal, {
+        channel_id: this.o.channelID,
+        to_user: peer.userID,
+        to_device: peer.deviceID,
+        kind,
+        payload: sealed,
+      });
+    } catch (err) {
+      console.warn("voice signal send:", err);
+    }
+  }
+
+  // ---- events from the app -------------------------------------------------
+
+  private onEvent(e: NativeCallEvent): void {
+    if (this.closed) return;
+    switch (e.type) {
+      case "ice": {
+        const peer = this.peers.get(e.key);
+        if (!peer) return;
+        if (e.candidate && shouldDropCandidate(e.candidate.candidate, this.netPrefs)) {
+          this.diag(`dropped local ${candidateTypeOf(e.candidate.candidate)} candidate for ${peer.key}`);
+          return;
+        }
+        // Trickle ICE: each candidate, and the null end marker, goes in a sealed signal.
+        const body: IceSignal = { candidate: e.candidate };
+        void this.sendSignal(peer, "ice", body);
+        return;
+      }
+      case "signaling": {
+        const peer = this.peers.get(e.key);
+        if (peer) peer.link.signalingState = e.state;
+        return;
+      }
+      case "state": {
+        const peer = this.peers.get(e.key);
+        if (!peer) return;
+        peer.connectionState = e.state;
+        this.diag(`conn state ${peer.key} = ${e.state}`);
+        if (e.state === "connected" && !peer.announced) {
+          // The tile appears once the peer is connected. Its audio plays in Swift, so the stream is empty.
+          peer.announced = true;
+          if (typeof MediaStream !== "undefined") {
+            this.o.callbacks.onPeerStream(peer.key, peer.userID, peer.deviceID, new MediaStream());
+          }
+        }
+        this.o.callbacks.onPeerState(peer.key, e.state);
+        // v1 reconnection policy, as in call.ts: no automatic ICE restart.
+        if (e.state === "failed" || e.state === "closed") this.dropPeer(peer.key, true);
+        return;
+      }
+      case "levels": {
+        const now = Date.now();
+        for (const [key, level] of Object.entries(e.levels)) {
+          if (this.peers.has(key)) this.speakTracker.sample(key, level, true, now);
+        }
+        const keys = this.speakTracker.current(now);
+        const joined = keys.join("\n");
+        if (joined === this.speakEmitted) return;
+        this.speakEmitted = joined;
+        this.o.callbacks.onSpeaking?.(keys);
+        return;
+      }
+      case "interrupted":
+        this.o.callbacks.onMicInterrupted?.();
+        return;
+      case "route":
+        this.o.callbacks.onAudioRoute?.(e.output);
+        return;
+    }
+  }
+
+  // ---- local controls ------------------------------------------------------
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.bridge.muted(muted).catch((err) => console.warn("native call muted:", err));
+    this.broadcastState();
+  }
+
+  setAudioState(muted: boolean, deafened: boolean): void {
+    this.deafened = deafened;
+    this.bridge.deafened(deafened).catch((err) => console.warn("native call deafened:", err));
+    this.setMuted(muted);
+  }
+
+  setSpeaker(on: boolean): void {
+    this.bridge.speaker(on).catch((err) => console.warn("native call speaker:", err));
+  }
+
+  private broadcastState(): void {
+    if (!this.joined || !this.o.transport.isOpen()) return;
+    this.o.transport
+      .request(TypeVoiceState, {
+        channel_id: this.o.channelID,
+        muted: this.muted,
+        video_on: false,
+        screen_on: false,
+        deafened: this.deafened,
+      })
+      .catch((err) => console.warn("voice_state:", err));
+  }
+
+  setKeyHeld(_held: boolean): void {
+    // Push-to-talk keys need a keyboard. The native engine has no transmit gate yet (140-4).
+  }
+
+  micLevel(): number | null {
+    return null;
+  }
+
+  setVideoEnabled(_on: boolean): boolean {
+    return false;
+  }
+
+  async enableCameraMidCall(): Promise<boolean> {
+    return false;
+  }
+
+  async applyMicPrefs(_next: MicPrefs): Promise<void> {}
+
+  async applyDevicePrefs(_next: DevicePrefs): Promise<void> {}
+
+  applyNetPrefs(next: NetPrefs): void {
+    this.netPrefs = next;
+  }
+
+  async startScreenShare(): Promise<boolean> {
+    return false;
+  }
+
+  async stopScreenShare(): Promise<void> {}
+
+  setScreenShareMode(_mode: ScreenShareMode): void {}
+
+  async diagnostics(): Promise<VoiceDiagnostics> {
+    return {
+      channelID: this.o.channelID,
+      self: this.selfKey,
+      forceRelay: this.forceRelay,
+      net: { ...this.netPrefs, effectivePolicy: iceTransportPolicyFor(this.netPrefs, this.forceRelay) },
+      iceServerURLs: this.iceServers.flatMap((s) => s.urls),
+      peers: [...this.peers.values()].map((p) => ({
+        key: p.key,
+        connectionState: p.connectionState as RTCPeerConnectionState,
+        iceConnectionState: "new" as RTCIceConnectionState,
+        iceGatheringState: "new" as RTCIceGatheringState,
+        signalingState: p.link.signalingState as RTCSignalingState,
+      })),
+    };
+  }
+}

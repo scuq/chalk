@@ -10,7 +10,7 @@ heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done, and the device gate of 140-1 passed.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done, slice 140-3a is built, and the device checks of 140-1 and 140-3a passed.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -40,7 +40,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -63,9 +63,18 @@ The call of the iOS app moves from the web view into Swift. Record in
 - Slice 140-2 is built: the negotiation code moved from `call.ts` into
   `negotiation.ts`, and `engine.ts` names the call surface. Browser check
   done, no device needed. The peer map, the glare fallback, and the signal
-  dispatch stay in `call.ts`. Slice 140-3 decides if the dispatch moves to a
-  shared module.
-- Slices 140-3 to 140-9 are not started.
+  dispatch stay in `call.ts`.
+- Slice 140-3a is built. An audio call runs in Swift behind the `chalkCall`
+  bridge, in Debug builds only. The device checks passed on 18 November 2026:
+  audio in both directions, no stutter in the background, talking with the
+  screen locked, and the microphone indicator goes off after hang-up. A
+  speaker button switches between the loudspeaker and the earpiece.
+- Decided: `NativeVoiceCall` keeps its own copy of the peer map and the signal
+  dispatch. The dispatch of `call.ts` is interwoven with media and screen
+  share, and a copy keeps the slice small.
+- `docs/threat-model.md` names the call bridge and the data on it.
+- Slice 140-3b is not started: volume for each person and native call sounds.
+  Slices 140-4 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

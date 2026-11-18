@@ -24,6 +24,8 @@ import {
   IconLeave,
   IconMic,
   IconScreen,
+  IconSpeaker,
+  routeLabel,
   toggleCamOrEnable,
 } from "./VoiceControls";
 
@@ -186,6 +188,20 @@ export function CallRail({
         >
           <IconHeadphones off={snap.deafened} size={22} />
         </button>
+        {snap.audioRoute !== null && (
+          // 140-3a: only a native call can choose its output.
+          <button
+            class="chalk-call-rail-btn"
+            type="button"
+            onClick={() => voiceSession.toggleSpeaker()}
+            title={snap.audioRoute === "speaker" ? "play on the earpiece" : "play on the speaker"}
+            aria-pressed={snap.audioRoute === "speaker"}
+            aria-label={`audio output: ${routeLabel(snap.audioRoute)}`}
+            data-testid="call-rail-speaker"
+          >
+            <IconSpeaker loud={snap.audioRoute === "speaker"} size={22} />
+          </button>
+        )}
         <button
           class={"chalk-call-rail-btn" + (snap.camOn ? "" : " is-off")}
           type="button"

@@ -1,0 +1,217 @@
+// 140-3a: the page side of the chalkCall bridge to the native call engine of
+// the iOS app.
+//
+// The page sends requests with replies through the `chalkCall` message
+// handler. The app sends events as a `chalk-ios-call` CustomEvent on window.
+// The app adds the handler only in builds that carry the native engine, so
+// its presence selects the engine (session.ts). Every reply and every event
+// is checked by its shape here; nothing from the app is trusted further.
+// The Swift side is ios/chalk/Call/.
+
+/** The version of the bridge protocol that this page speaks. */
+export const NATIVE_CALL_VERSION = 1;
+
+/** The name of the reply handler that the app adds. */
+export const CALL_HANDLER = "chalkCall";
+
+/** The name of the window event that carries the events of the app. */
+export const CALL_EVENT = "chalk-ios-call";
+
+interface ReplyHandler {
+  postMessage(msg: unknown): Promise<unknown>;
+}
+
+/** NativeIceServer is one ICE server, as the app reads it. */
+export interface NativeIceServer {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+/** NativeCandidate is one ICE candidate, in the RTCIceCandidateInit shape. */
+export interface NativeCandidate {
+  candidate: string;
+  sdpMid: string | null;
+  sdpMLineIndex: number | null;
+}
+
+/** AudioRoute is the output that a native call plays to. */
+export type AudioRoute = "speaker" | "receiver" | "headphones" | "bluetooth" | "other";
+
+const ROUTES: readonly AudioRoute[] = ["speaker", "receiver", "headphones", "bluetooth", "other"];
+
+/** NativeCallEvent is one event from the app, after the shape check. */
+export type NativeCallEvent =
+  | { type: "ice"; key: string; candidate: NativeCandidate | null }
+  | { type: "state"; key: string; state: string }
+  | { type: "signaling"; key: string; state: string }
+  | { type: "levels"; levels: Record<string, number> }
+  | { type: "interrupted" }
+  | { type: "route"; output: AudioRoute };
+
+/**
+ * nativeCallHandler returns the chalkCall reply handler of w, or null if w has
+ * none. It reads the handler by its shape.
+ */
+export function nativeCallHandler(w: unknown = typeof window === "undefined" ? undefined : window): ReplyHandler | null {
+  const h = (w as { webkit?: { messageHandlers?: Record<string, unknown> } } | undefined)?.webkit?.messageHandlers?.[
+    CALL_HANDLER
+  ] as Partial<ReplyHandler> | undefined;
+  return h && typeof h.postMessage === "function" ? (h as ReplyHandler) : null;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+
+/** parseCandidate returns the candidate in v, null for the end of candidates, or undefined for a bad shape. */
+export function parseCandidate(v: unknown): NativeCandidate | null | undefined {
+  if (v === null) return null;
+  if (!isObj(v) || !isStr(v.candidate)) return undefined;
+  const mid = v.sdpMid;
+  const idx = v.sdpMLineIndex;
+  return {
+    candidate: v.candidate,
+    sdpMid: isStr(mid) ? mid : null,
+    sdpMLineIndex: typeof idx === "number" && Number.isInteger(idx) && idx >= 0 ? idx : null,
+  };
+}
+
+/** parseCallEvent returns the event in detail, or null if detail is not an event this page knows. */
+export function parseCallEvent(detail: unknown): NativeCallEvent | null {
+  if (!isObj(detail)) return null;
+  switch (detail.type) {
+    case "ice": {
+      if (!isStr(detail.key)) return null;
+      const candidate = parseCandidate(detail.candidate);
+      return candidate === undefined ? null : { type: "ice", key: detail.key, candidate };
+    }
+    case "state":
+    case "signaling":
+      return isStr(detail.key) && isStr(detail.state)
+        ? { type: detail.type, key: detail.key, state: detail.state }
+        : null;
+    case "levels": {
+      if (!isObj(detail.levels)) return null;
+      const levels: Record<string, number> = {};
+      for (const [k, v] of Object.entries(detail.levels)) {
+        if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1) levels[k] = v;
+      }
+      return { type: "levels", levels };
+    }
+    case "interrupted":
+      return { type: "interrupted" };
+    case "route":
+      return ROUTES.includes(detail.output as AudioRoute) ? { type: "route", output: detail.output as AudioRoute } : null;
+    default:
+      return null;
+  }
+}
+
+/** SdpReply is the reply to "offer" and "answer": the new SDP and the signaling state after the request. */
+export interface SdpReply {
+  sdp: string;
+  state: string;
+}
+
+/** StateReply is the reply to "local" and "remote". sdp is the current local description, if any. */
+export interface StateReply {
+  state: string;
+  sdp: string | null;
+}
+
+/** NativeCallBridge is the typed request side of the bridge. Each method rejects on a refusal or a bad reply. */
+export class NativeCallBridge {
+  constructor(private readonly handler: ReplyHandler) {}
+
+  private async request(msg: Record<string, unknown>): Promise<unknown> {
+    return this.handler.postMessage(msg);
+  }
+
+  private async ok(msg: Record<string, unknown>): Promise<void> {
+    if ((await this.request(msg)) !== true) throw new Error(`native call: ${String(msg.op)} refused`);
+  }
+
+  /** version returns the bridge version of the app. */
+  async version(): Promise<number> {
+    const r = await this.request({ op: "hello" });
+    if (!isObj(r) || typeof r.v !== "number") throw new Error("native call: bad hello reply");
+    return r.v;
+  }
+
+  /** start opens the microphone and the audio session. */
+  start(muted: boolean): Promise<void> {
+    return this.ok({ op: "start", muted });
+  }
+
+  /** stop closes every peer connection and the microphone. */
+  stop(): Promise<void> {
+    return this.ok({ op: "stop" });
+  }
+
+  /** peer creates the peer connection for key. */
+  peer(key: string, iceServers: NativeIceServer[], relay: boolean): Promise<void> {
+    return this.ok({ op: "peer", key, iceServers, relay });
+  }
+
+  private async sdp(op: "offer" | "answer", key: string): Promise<SdpReply> {
+    const r = await this.request({ op, key });
+    if (!isObj(r) || !isStr(r.sdp) || !isStr(r.state)) throw new Error(`native call: bad ${op} reply`);
+    return { sdp: r.sdp, state: r.state };
+  }
+
+  offer(key: string): Promise<SdpReply> {
+    return this.sdp("offer", key);
+  }
+
+  answer(key: string): Promise<SdpReply> {
+    return this.sdp("answer", key);
+  }
+
+  private async describe(op: "local" | "remote", key: string, type: "offer" | "answer", sdp: string): Promise<StateReply> {
+    const r = await this.request({ op, key, type, sdp });
+    if (!isObj(r) || !isStr(r.state)) throw new Error(`native call: bad ${op} reply`);
+    return { state: r.state, sdp: isStr(r.sdp) ? r.sdp : null };
+  }
+
+  local(key: string, type: "offer" | "answer", sdp: string): Promise<StateReply> {
+    return this.describe("local", key, type, sdp);
+  }
+
+  remote(key: string, type: "offer" | "answer", sdp: string): Promise<StateReply> {
+    return this.describe("remote", key, type, sdp);
+  }
+
+  candidate(key: string, candidate: NativeCandidate | null): Promise<void> {
+    return this.ok({ op: "candidate", key, candidate });
+  }
+
+  close(key: string): Promise<void> {
+    return this.ok({ op: "close", key });
+  }
+
+  muted(muted: boolean): Promise<void> {
+    return this.ok({ op: "muted", muted });
+  }
+
+  deafened(deafened: boolean): Promise<void> {
+    return this.ok({ op: "deafened", deafened });
+  }
+
+  /** speaker sends the call to the loudspeaker (true) or the earpiece (false). */
+  speaker(on: boolean): Promise<void> {
+    return this.ok({ op: "speaker", on });
+  }
+}
+
+/**
+ * listenCallEvents calls onEvent for each event of the app that passes the
+ * shape check, and returns a function that removes the listener.
+ */
+export function listenCallEvents(onEvent: (e: NativeCallEvent) => void, target: EventTarget = window): () => void {
+  const handler = (e: Event) => {
+    const parsed = parseCallEvent((e as CustomEvent).detail);
+    if (parsed) onEvent(parsed);
+  };
+  target.addEventListener(CALL_EVENT, handler);
+  return () => target.removeEventListener(CALL_EVENT, handler);
+}

@@ -430,6 +430,29 @@ The user must trust it, in the same way as the desktop app.
 - The server pin, the session cookie, and all crypto stay in the page.
   They stay keyed to the server origin.
 
+The shell adds a call bridge in phase 140 (slice 140-3a).
+It exists in Debug builds only, until slice 140-9.
+The handler `chalkCall` is a third message handler, after `chalkPush` and `chalkShell`.
+It answers only the main frame of the server origin and refuses all other frames.
+The native engine runs the media of a voice call in the app process:
+
+- These cross from the page to Swift: the local and remote SDP, the ICE candidates, and the peer keys (user ID and device ID).
+  The ICE server list also crosses, with the TURN username and credential.
+  The SDP carries the DTLS fingerprints and the ICE candidates, so it also carries IP addresses.
+  The mute, deafen, and speaker state also cross.
+- These cross from Swift to the page: the local ICE candidates, the connection and signaling states, and the audio level of each peer.
+  Interruptions and the audio route also cross.
+- The page keeps the WebSocket, the `voice_*` frames, the space key, and the Ed25519 identity key.
+  The page also seals every signal, and it signs and checks the fingerprints.
+  Swift never gets the space key or the identity key.
+- The page checks the signature of a remote SDP before it sends the SDP to Swift (`Negotiator.onOffer` and `Negotiator.onAnswer`: verify, then `setRemote`).
+  The native engine applies no SDP that failed the check.
+- The DTLS keys and the call media are now in the app process (the WebRTC framework).
+  Before, they were in the WebKit process.
+  The media protection does not change: DTLS-SRTP, with fingerprints signed by the identity keys.
+- The shell can already read the whole page (see above).
+  The call bridge does not change this.
+
 The shell has no web push, so phase 136 adds a native push sender in chalkd.
 The sender uses the Apple Push Notification service (APNs), and it adds a second third party after web push.
 See "Third parties: APNs (phase 136)".

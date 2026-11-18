@@ -124,6 +124,7 @@ import {
   type FingerprintContext,
 } from "./signal-crypto";
 import type { CallEngine } from "./engine";
+import type { AudioRoute } from "./native-bridge";
 import { Negotiator, rtcLink } from "./negotiation";
 import { MicChain } from "./mic-chain";
 import { CameraChain } from "./camera-chain";
@@ -213,6 +214,8 @@ export interface VoiceCallCallbacks {
   /** 63-2: the set of peers currently audible changed (sorted peer keys).
    * Fires only on change, a few times a second at most. */
   onSpeaking?(keys: string[]): void;
+  /** 140-3a: the output of a native call changed. Only the native engine calls it. */
+  onAudioRoute?(route: AudioRoute): void;
 }
 
 /**

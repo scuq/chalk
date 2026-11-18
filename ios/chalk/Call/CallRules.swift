@@ -1,0 +1,152 @@
+import Foundation
+
+// 140-3a: the protocol of the chalkCall bridge, without WebRTC and without WebKit.
+// The page side is web/src/voice/native-bridge.ts.
+
+/// The constants of the bridge protocol.
+enum CallProtocol {
+    /// The version that `hello` returns. It must match `NATIVE_CALL_VERSION` in the page.
+    static let version = 1
+    /// The name of the message handler. It must match `CALL_HANDLER` in the page.
+    static let handlerName = "chalkCall"
+    /// The name of the window event for the events of the app. It must match `CALL_EVENT` in the page.
+    static let eventName = "chalk-ios-call"
+    /// The time between two `levels` events, in seconds. The event also wakes the page (gate rule 1 of 140-1).
+    static let levelSeconds = 0.25
+    /// The longest peer key that the app accepts. A key is "userID:deviceID".
+    static let maxKeyLength = 200
+}
+
+/// One ICE server, as the page sends it.
+struct IceServerSpec: Equatable {
+    var urls: [String]
+    var username: String?
+    var credential: String?
+}
+
+/// One ICE candidate, in the RTCIceCandidateInit shape.
+struct CandidateSpec: Equatable {
+    var candidate: String
+    var sdpMid: String?
+    var sdpMLineIndex: Int32
+}
+
+enum SdpKind: String {
+    case offer, answer
+}
+
+/// A request from the page.
+enum CallRequest: Equatable {
+    case hello
+    case start(muted: Bool)
+    case stop
+    case peer(key: String, iceServers: [IceServerSpec], relay: Bool)
+    case offer(key: String)
+    case answer(key: String)
+    case local(key: String, kind: SdpKind, sdp: String)
+    case remote(key: String, kind: SdpKind, sdp: String)
+    /// A nil candidate is the end of the candidates.
+    case candidate(key: String, candidate: CandidateSpec?)
+    case close(key: String)
+    case muted(Bool)
+    case deafened(Bool)
+    /// True sends the call to the loudspeaker, false to the earpiece. A headset takes over in both cases.
+    case speaker(Bool)
+
+    /// Returns the request in body, or nil if body is not a request with a valid shape.
+    init?(_ body: Any) {
+        guard let b = body as? [String: Any], let op = b["op"] as? String else { return nil }
+        func key() -> String? {
+            guard let k = b["key"] as? String, !k.isEmpty, k.count <= CallProtocol.maxKeyLength else { return nil }
+            return k
+        }
+        func flag(_ name: String) -> Bool? { b[name] as? Bool }
+        func description() -> (String, SdpKind, String)? {
+            guard let k = key(), let t = b["type"] as? String, let kind = SdpKind(rawValue: t),
+                  let sdp = b["sdp"] as? String else { return nil }
+            return (k, kind, sdp)
+        }
+        switch op {
+        case "hello": self = .hello
+        case "start":
+            guard let m = flag("muted") else { return nil }
+            self = .start(muted: m)
+        case "stop": self = .stop
+        case "peer":
+            guard let k = key(), let relay = flag("relay"), let list = b["iceServers"] as? [Any] else { return nil }
+            var servers: [IceServerSpec] = []
+            for item in list {
+                guard let s = item as? [String: Any], let urls = s["urls"] as? [String], !urls.isEmpty else { return nil }
+                servers.append(IceServerSpec(urls: urls, username: s["username"] as? String,
+                                             credential: s["credential"] as? String))
+            }
+            self = .peer(key: k, iceServers: servers, relay: relay)
+        case "offer":
+            guard let k = key() else { return nil }
+            self = .offer(key: k)
+        case "answer":
+            guard let k = key() else { return nil }
+            self = .answer(key: k)
+        case "local":
+            guard let (k, kind, sdp) = description() else { return nil }
+            self = .local(key: k, kind: kind, sdp: sdp)
+        case "remote":
+            guard let (k, kind, sdp) = description() else { return nil }
+            self = .remote(key: k, kind: kind, sdp: sdp)
+        case "candidate":
+            guard let k = key() else { return nil }
+            if b["candidate"] is NSNull || b["candidate"] == nil {
+                self = .candidate(key: k, candidate: nil)
+            } else {
+                guard let c = b["candidate"] as? [String: Any], let line = c["candidate"] as? String else { return nil }
+                let index = (c["sdpMLineIndex"] as? Int).map { Int32(clamping: $0) } ?? 0
+                self = .candidate(key: k, candidate: CandidateSpec(candidate: line, sdpMid: c["sdpMid"] as? String,
+                                                                   sdpMLineIndex: index))
+            }
+        case "close":
+            guard let k = key() else { return nil }
+            self = .close(key: k)
+        case "muted":
+            guard let m = flag("muted") else { return nil }
+            self = .muted(m)
+        case "deafened":
+            guard let d = flag("deafened") else { return nil }
+            self = .deafened(d)
+        case "speaker":
+            guard let on = flag("on") else { return nil }
+            self = .speaker(on)
+        default:
+            return nil
+        }
+    }
+}
+
+/// The events that the app sends to the page, as the detail of the window event.
+enum CallEvent {
+    static func ice(key: String, candidate: CandidateSpec?) -> [String: Any] {
+        guard let c = candidate else { return ["type": "ice", "key": key, "candidate": NSNull()] }
+        return ["type": "ice", "key": key,
+                "candidate": ["candidate": c.candidate, "sdpMid": c.sdpMid as Any? ?? NSNull(),
+                              "sdpMLineIndex": Int(c.sdpMLineIndex)]]
+    }
+
+    static func state(key: String, state: String) -> [String: Any] {
+        ["type": "state", "key": key, "state": state]
+    }
+
+    static func signaling(key: String, state: String) -> [String: Any] {
+        ["type": "signaling", "key": key, "state": state]
+    }
+
+    /// Levels are clamped to 0...1, the range that the page accepts.
+    static func levels(_ levels: [String: Double]) -> [String: Any] {
+        ["type": "levels", "levels": levels.mapValues { min(max($0, 0), 1) }]
+    }
+
+    static let interrupted: [String: Any] = ["type": "interrupted"]
+
+    /// The output that the call plays to: "speaker", "receiver", "headphones", "bluetooth", or "other".
+    static func route(_ output: String) -> [String: Any] {
+        ["type": "route", "output": output]
+    }
+}

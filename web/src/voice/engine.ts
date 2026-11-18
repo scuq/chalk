@@ -39,4 +39,7 @@ export interface CallEngine {
   setScreenShareMode(mode: ScreenShareMode): void;
 
   diagnostics(): Promise<VoiceDiagnostics>;
+
+  /** 140-3a: the loudspeaker (true) or the earpiece (false). Only an engine that reports onAudioRoute has it. */
+  setSpeaker?(on: boolean): void;
 }

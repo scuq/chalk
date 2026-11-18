@@ -40,6 +40,13 @@ struct ChalkWebView: UIViewRepresentable {
             forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(
             CallProbe(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: CallProbe.name)
+        // 140-3a: the native call engine. Debug builds only until slice 140-9.
+        // The handler answers only the main frame of the server origin.
+        let engine = NativeCallEngine()
+        context.coordinator.callEngine = engine
+        config.userContentController.addScriptMessageHandler(
+            CallBridge(serverOrigin: context.coordinator.serverOrigin, engine: engine),
+            contentWorld: .page, name: CallProtocol.handlerName)
         #endif
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
@@ -56,6 +63,8 @@ struct ChalkWebView: UIViewRepresentable {
         let onFailure: (String) -> Void
         private let isChild: Bool
         private weak var main: WKWebView?
+        /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page stops it.
+        var callEngine: NativeCallEngine?
         private var children: [Coordinator] = []
         private var downloads: [ObjectIdentifier: URL] = [:]
         // 136-3: observes phone calls and does not provide them, so it does not conflict with the web call.
@@ -133,6 +142,11 @@ struct ChalkWebView: UIViewRepresentable {
             return navigationResponse.canShowMIMEType ? .allow : .download
         }
 
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            // 140-3a: the page that drove the call is going away, so the call must not continue without it.
+            if !isChild { callEngine?.stop() }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // 136-4d: the page can take a tap target now. A child window does not count.
             if !isChild { PushOpenRouter.shared.pageLoaded() }
@@ -151,6 +165,7 @@ struct ChalkWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            if !isChild { callEngine?.stop() }
             webView.reload()
         }
 

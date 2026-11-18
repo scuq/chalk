@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3 is next. Slices 140-3 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slices 140-3b to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -63,7 +63,7 @@ The first version sends the screen video only, not the program audio.
 `session.ts` makes the call object at one place (`new VoiceCall`).
 A new interface `CallEngine` in `web/src/voice/engine.ts` names the public surface that `session.ts` uses.
 `VoiceCall` implements it, and a new class `NativeVoiceCall` in `web/src/voice/native-call.ts` implements it.
-A factory selects `NativeVoiceCall` only when `window.chalkIOS.calls` holds a protocol version that the page knows.
+`session.ts` selects `NativeVoiceCall` only when the `chalkCall` message handler exists (`nativeCallHandler()`). `NativeVoiceCall` then checks the protocol version with `hello`. See "140-3a record".
 
 The negotiation code moves out of `call.ts` into `web/src/voice/negotiation.ts`.
 It works on a small `PeerLink` interface: create offer, create answer, set local, set remote, add candidate, and the signaling state.
@@ -84,7 +84,7 @@ Operation groups: call start and stop, peer operations, local media, playback, s
 The sound operation plays a sound file in Swift (rule 2 in "Rules from the gate").
 Swift sends a wake-up event to the page at least every 1 s to 2 s during a call (rule 1).
 Events: local candidate, track added, track removed, connection state, levels, gate, interruption, camera lost, and screen share state.
-The exact operation list comes at slice 140-3.
+The exact operation list is in "140-3a record".
 
 ### The fingerprint rule
 
@@ -147,7 +147,8 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | --- | --- | --- |
 | 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | done. The gate passed (see "Gate decision"). |
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | built (see "140-2 record") |
-| 140-3 | Bridge and audio call: join, mesh, mute, deafen, volume for each person, speaking marks, interruptions, route. | not started |
+| 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
+| 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | not started |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5 | Camera, native video on the tiles, camera flip, the bitrate budget, and the diagnostics drawer. | not started |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
@@ -156,7 +157,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
 
 The native engine stays off in release builds until the last slice.
-Only a DEBUG build sets `window.chalkIOS.calls`.
+Only a DEBUG build adds the `chalkCall` message handler.
 The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
 
 ## 140-1 gate
@@ -380,14 +381,108 @@ Checks:
 - The sweep reads `CHALK_SWEEP_BASE` to use another dev instance. The default is `http://localhost:8443`.
 
 Open for the native engine: the peer map, the glare fallback, and the signal dispatch are still in `call.ts`.
-`NativeVoiceCall` (140-3) uses `Negotiator` and has its own peer map.
-Slice 140-3 decides if the dispatch moves to a shared module.
+`NativeVoiceCall` (140-3a) uses `Negotiator` and has its own peer map.
+Slice 140-3a decided the dispatch (see "140-3a record").
+
+## 140-3a record
+
+Slice 140-3a runs an audio call in Swift. It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+
+The page keeps the WebSocket, the `voice_*` frames, the sealed signals, and the identity key.
+It also keeps the fingerprint signatures and checks (through `Negotiator` of 140-2), the glare fallback, and the peer map.
+Swift runs the microphone, one `RTCPeerConnection` for each peer, playback, and the audio session.
+
+Files:
+
+- Page: `web/src/voice/native-bridge.ts` (the bridge) and `web/src/voice/native-call.ts` (`NativeVoiceCall`, which implements `CallEngine`).
+- Swift: `ios/chalk/Call/CallRules.swift` (protocol constants, the `CallRequest` parser, and the `CallEvent` builders), `CallEngine.swift` (`NativeCallEngine`), and `CallBridge.swift` (the handler).
+- `ChalkWebView.swift` adds the engine and the handler in the DEBUG block. The engine stops on a new main-frame navigation and when the web content process ends.
+
+### Bridge protocol, version 1
+
+The page sends a request through the `chalkCall` message handler and gets a reply.
+The handler answers only the main frame of the server origin.
+A reply is `true`, or an object, or an error string.
+The page checks each reply by its shape.
+
+Requests:
+
+| Request | Meaning |
+| --- | --- |
+| `hello` | Returns the protocol version in `v`. `NativeVoiceCall` refuses to join if the version differs. |
+| `start` | Asks for the microphone, starts the audio session, and starts the levels timer. |
+| `stop` | Closes every peer connection and the microphone. |
+| `peer` | Creates the peer connection for a peer key, with the ICE servers and the relay flag. |
+| `offer`, `answer` | Create the SDP. The reply holds the SDP and the signaling state. |
+| `local`, `remote` | Set a description. The reply holds the signaling state and the local SDP. |
+| `candidate` | Adds a remote candidate. `null` is the end of the candidates. |
+| `close` | Closes one peer connection. |
+| `muted`, `deafened` | Switch the microphone track and the received tracks. |
+| `speaker` | Selects the loudspeaker (true) or the earpiece (false). |
+
+Events reach the page as the window event `chalk-ios-call`:
+
+| Event | Meaning |
+| --- | --- |
+| `ice` | A local candidate, or `null` at the end. |
+| `state` | The connection state of a peer. |
+| `signaling` | The signaling state of a peer. |
+| `levels` | The audio level of each peer, every 0.25 s. The event goes out also when no level exists, because it wakes the page (rule 1 of the gate). |
+| `interrupted` | The audio session was interrupted. |
+| `route` | The output: `speaker`, `receiver`, `headphones`, `bluetooth`, or `other`. |
+
+The tiles and the local stream get empty `MediaStream` objects, because the audio plays in Swift.
+A tile appears when the peer is connected.
+
+### Speaker switch
+
+The call starts on the loudspeaker (`defaultToSpeaker`).
+The button switches to the earpiece and back.
+A headset or a Bluetooth device takes over.
+The page shows the output as speaker, earpiece, headset, bluetooth, or audio.
+The button appears only when `audioRoute` of the session is not `null`, so a web call has no button.
+
+Reason: in the first device run the phone played the call on the earpiece.
+This is the iOS default for voice chat mode, so the call seemed silent.
+The audio output picker of the web client uses `setSinkId`, which WebKit lacks, so the app had no way to choose.
+
+### Decision: a copy of the dispatch
+
+`NativeVoiceCall` has its own peer map and signal dispatch, about 100 lines with the same rules as `call.ts`.
+The owner decided not to move them to a shared module.
+Reason: the dispatch in `call.ts` is interwoven with media and screen share, and a copy keeps 140-3a small.
+
+### Not in 140-3a
+
+- Camera and screen share.
+- Microphone settings: gain and the voice-activity gate (140-4).
+- Volume for each person, and native call sounds (140-3b).
+- The parked capture across a WebSocket drop (140-9).
+
+### Tests
+
+- `native-bridge.test.ts` has 5 tests, and `native-call.test.ts` has 5 tests.
+- The `native-call` tests run two `NativeVoiceCall` objects against each other with real Ed25519 signatures. They reach the stable state and refuse an SDP signed by a key other than the published one.
+- `node test.mjs` passes 2080 tests. `tsc`, the build, `go build`, `go vet`, and `gofmt` are clean.
+- `xcodebuild test` on the simulator passes 47 tests in 10 suites. `CallRulesTests.swift` covers the request parser and the event builders.
+
+### Device run
+
+The run was on 18 November 2026.
+It used the owner's iPhone with a Debug build, the dev stack through a tunnel, and a second account in a browser on the Mac.
+
+- First run: the phone did not play the browser audio, because it used the earpiece (see "Speaker switch").
+- After the speaker switch: audio in both directions, and the speaker button switches.
+- App in the background: no stutter on the microphone. The original problem of this phase is gone.
+- Screen locked: talking works.
+- After hang-up, the orange microphone indicator goes off.
+
+Open: the 30 min run of 140-1 is still not measured.
 
 ## Open points
 
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
-- The phase doc gets the exact operation list of the bridge at 140-3.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:
   - An own audio device through `RTCAudioDevice`. The app does capture and playback itself, with voice processing in `AVAudioEngine`. It gives full access to the samples and is the largest work.
@@ -395,5 +490,5 @@ Slice 140-3 decides if the dispatch moves to a shared module.
   - The LiveKit package, which has the hook. The owner chose `stasel/WebRTC` over it.
   - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
 - The export record of phase 136 needs a review, because the package contains BoringSSL.
-- `docs/threat-model.md` must name the call bridge and the data on it, at the slice that adds the bridge.
+- `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and the entry is written in the section "The iOS shell (phase 136)".
 - The voice fingerprint check reads the identity of a peer without the pin store. This is a separate finding and is not part of this phase.

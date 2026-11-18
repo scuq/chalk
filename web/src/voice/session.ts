@@ -29,11 +29,14 @@ import { notifySounds } from "../notify";
 import { voiceBus } from "./bus";
 import {
   VoiceCall,
+  type VoiceCallOptions,
   type CallParkedMedia,
   type VoiceDiagnostics,
   type ScreenShareMode,
 } from "./call";
 import type { CallEngine } from "./engine";
+import { nativeCallHandler, type AudioRoute } from "./native-bridge";
+import { NativeVoiceCall } from "./native-call";
 import { PARK_MS, closeParked } from "./parked-media";
 import { VoiceDiagRing, type VoiceDiagEvent } from "./diag";
 import { subscribeMicPrefs } from "./mic-prefs";
@@ -226,6 +229,8 @@ export interface VoiceSessionSnap {
    * call rail shows a "click to enable audio" nudge, and the phone call bar
    * and call view say "tap anywhere to turn on the sound". Any click resumes it. */
   audioBlocked: boolean;
+  /** 140-3a: the output of a native call. null for a web call, which has no route control. */
+  audioRoute: AudioRoute | null;
   /** 41-5 (A4): deafened -- every remote sink silenced, and us muted with it. */
   deafened: boolean;
   /** 41-5: the transmit gate is passing audio right now. Drives the live dot. */
@@ -297,6 +302,7 @@ class VoiceSessionImpl {
     peerAudio: {},
     rejoinHint: null,
     audioBlocked: false,
+    audioRoute: null,
     deafened: false,
     micOpen: true,
     speaking: {},
@@ -420,7 +426,7 @@ class VoiceSessionImpl {
     try {
       const ident = await loadIdentity(a.selfUserID);
       if (!ident) throw new Error("no local identity — complete identity setup first");
-      const call = new VoiceCall({
+      const options: VoiceCallOptions = {
         channelID: a.channelID,
         selfUserID: a.selfUserID,
         selfDeviceID: a.selfDeviceID,
@@ -519,8 +525,13 @@ class VoiceSessionImpl {
           onCameraLost: () => this.setGlobal({ camOn: false }),
           onSpeaking: (keys) =>
             this.set({ speaking: Object.fromEntries(keys.map((k) => [k, true])) }),
+          onAudioRoute: (route) => this.set({ audioRoute: route }),
         },
-      });
+      };
+      // 140-3a: inside an app with a native call engine, the media runs in the app.
+      const handler = nativeCallHandler();
+      const call: CallEngine = handler ? new NativeVoiceCall(options, handler) : new VoiceCall(options);
+      this.diagRing.push(`session: ${handler ? "native" : "web"} call engine`);
       this.call = call;
       // 41-4: follow the profile panel for as long as this call lives, so a
       // gain drag or a device swap lands on the running call instead of
@@ -676,6 +687,7 @@ class VoiceSessionImpl {
       joinedAt: null,
       peerAudio: {},
       audioBlocked: false,
+      audioRoute: null,
       micOpen: true,
       speaking: {},
       // 44-2: mute, deafen and the camera survive the call -- they are the
@@ -776,6 +788,12 @@ class VoiceSessionImpl {
    * purely so the room can see that talking to you right now goes nowhere --
    * the mute alone said "their mic is off", which is a different fact.
    */
+  /** toggleSpeaker (140-3a) switches a native call between the loudspeaker and the earpiece. */
+  toggleSpeaker(): void {
+    if (this.s.audioRoute === null) return;
+    this.call?.setSpeaker?.(this.s.audioRoute !== "speaker");
+  }
+
   toggleDeafen(): void {
     const next = !this.s.deafened;
     if (next) {

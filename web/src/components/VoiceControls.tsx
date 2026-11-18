@@ -11,6 +11,7 @@
 
 import type { ComponentChildren } from "preact";
 import { voiceSession } from "../voice/session";
+import type { AudioRoute } from "../voice/native-bridge";
 
 // Stroked with currentColor at 18px by default, so they inherit the button's colour --
 // and therefore the theme and the muted/off state -- with no per-theme rules.
@@ -67,6 +68,32 @@ export function IconHeadphones({ off, size }: { off?: boolean; size?: number }) 
       {off && SLASH}
     </Glyph>
   );
+}
+
+/** 140-3a: the speaker of a native call. Waves show the loudspeaker; none show the earpiece. */
+export function IconSpeaker({ loud, size }: { loud?: boolean; size?: number }) {
+  return (
+    <Glyph size={size}>
+      <path d="M3 9v6h4l5 4V5L7 9z" />
+      {loud && <path d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13" />}
+    </Glyph>
+  );
+}
+
+/** routeLabel names the output of a native call for the speaker button. */
+export function routeLabel(route: AudioRoute): string {
+  switch (route) {
+    case "speaker":
+      return "speaker";
+    case "receiver":
+      return "earpiece";
+    case "headphones":
+      return "headset";
+    case "bluetooth":
+      return "bluetooth";
+    default:
+      return "audio";
+  }
 }
 
 export function IconCamera({ off, size }: { off?: boolean; size?: number }) {
