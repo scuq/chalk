@@ -9,6 +9,7 @@ Latest release: **v0.13.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 140 is in progress. Slice 140-1 is written, and its device gate is open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -17,6 +18,24 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 written
+
+The call of the iOS app moves from the web view into Swift. Record in
+[phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
+
+- Slice 140-1 is written: a DEBUG probe, not compiled and not run on a device.
+  The tree has no Swift toolchain, so the owner compiles it on the Mac.
+- The 140-1 gate is open. On a device, with the app in the background and again
+  with the screen locked, the probe must show four things. The page WebSocket
+  stays open. The page timer continues. The page answers each ping. The page
+  tone plays. If no probe mode passes, the phase stops.
+- The header search for `RTCAudioCustomProcessingDelegate`, and then for
+  `RTCAudioDevice`, is open. Slice 140-4 depends on it.
+- The package `stasel/WebRTC` is not yet in the Xcode project. It links into
+  release builds too, so no build from this tree goes to TestFlight before the
+  gate is decided.
+- Slices 140-2 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

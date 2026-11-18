@@ -60,7 +60,7 @@ The app is a thin shell on the pattern of the desktop app (phase 104, [PHASE-104
   The desktop config accepts plain http only for loopback hosts, or when the caller allows it.
   The iOS app has no such flag and refuses plain http, because the session cookie is `Secure`.
 - A new directory `ios/` holds the Xcode project.
-  The code is Swift, with no third-party package.
+  The code is Swift, with one third-party package: the WebRTC package of phase 140 ([PHASE-140-NATIVECALL.md](PHASE-140-NATIVECALL.md)).
 
 ## Rejected
 
@@ -72,6 +72,8 @@ The app is a thin shell on the pattern of the desktop app (phase 104, [PHASE-104
   Reports say that iOS requires each VoIP push to report an incoming call.
 - Native WebRTC in Swift.
   It duplicates `web/src/voice/` and moves key handling out of the page.
+  Phase 140 retired this rejection: the negotiation becomes one shared TypeScript module, and no key leaves the page.
+  See [PHASE-140-NATIVECALL.md](PHASE-140-NATIVECALL.md).
 - A bundled copy of the web client.
   It splits the trust model, because today the home server serves the client.
 - A public App Store listing.

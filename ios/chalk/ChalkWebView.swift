@@ -26,6 +26,16 @@ struct ChalkWebView: UIViewRepresentable {
         // 136-4d: the push bridge, for the main frame of the server origin only.
         config.userContentController.addScriptMessageHandler(
             PushBridge(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: PushBridge.name)
+        #if DEBUG
+        // 140-1: the gate probe of the native call engine. The script runs in main frames only.
+        // The message handler answers only the main frame of the server origin.
+        config.userContentController.addUserScript(WKUserScript(
+            source: CallProbe.pageScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true))
+        config.userContentController.addScriptMessageHandler(
+            CallProbe(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: CallProbe.name)
+        #endif
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         // 136-4d: a notification tap goes to this web view.

@@ -1,0 +1,307 @@
+# Phase 140 — nativecall: a native call engine for the iOS app
+
+A plan to move the call of the iOS app from the web view into Swift.
+The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
+The design was written on 18 November 2026.
+
+**Status: in progress.** Slice 140-1 is written, not compiled, and not run on a device. The device measurement is open. Slices 140-2 to 140-9 are not started.
+**Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
+
+Decisions from the owner:
+
+- Swift owns capture, the peer connections, the audio session, playback, the video views, and PiP.
+- Native video views lie on top of the web call tiles. The web call UI stays the only call UI.
+- The WebRTC library is the prebuilt Swift package `stasel/WebRTC`, at the current stable version, with its checksum.
+- No web-only fix for the stutter comes first.
+- Voice-activity mode, background blur, and screen share are part of the first version.
+- CallKit and PushKit stay rejected, because chalk has no ring.
+- The macOS app and all other clients keep the web engine.
+
+---
+
+## Problem
+
+In the iOS app, the microphone audio stutters for the other people in a call when the app is in the background.
+The app also has no PiP for video.
+The cause is the design: the whole call runs in the web view, and WebKit controls what a page can do in the background.
+
+The owner decided to move the call into Swift.
+Chat, crypto, and all other UI stay in the web view.
+
+## Design
+
+### What stays in the page
+
+- The WebSocket, the `voice_*` frames, and the session cookie.
+- `sealSignal` and `openSignal`, and the fingerprint functions in `web/src/voice/signal-crypto.ts`.
+- The Ed25519 identity key. It is not extractable, so Swift cannot get it.
+- Perfect negotiation, the glare timer, and the ICE queue.
+- The candidate filters in `net-prefs.ts`, the plan logic in `adaptive.ts`, and `SpeakingTracker` in `speaking.ts`.
+- The session store in `session.ts` and all call components.
+
+The server does not change.
+
+### What moves to Swift
+
+New folder `ios/chalk/Call/` (iOS target only):
+
+- `CallEngine.swift`: the peer map, the peer connection factory, and the operations of the bridge.
+- `CallAudio.swift`: the audio session (`playAndRecord`, voice chat mode), interruptions, and route changes.
+- `CallMic.swift`: input gain, the voice-activity gate, and the microphone level, on the captured samples.
+- `CallCamera.swift`: the camera capturer, front and back, and camera access in the background.
+- `CallBlur.swift`: person segmentation with the Vision framework, between the capturer and the video source.
+- `CallVideoViews.swift`: one Metal video view for each tile, above the web view.
+- `CallPiP.swift`: `AVPictureInPictureController` with the video-call view controller and a sample buffer layer.
+- `CallBridge.swift`: the `chalkCall` message handler.
+- `CallRules.swift`: Foundation-only types for the operation parser, the gate, and the event names. The tests cover this file.
+
+New target `chalkBroadcast`: a ReplayKit broadcast extension that sends the screen frames to the app through an app group.
+The first version sends the screen video only, not the program audio.
+
+### The seam
+
+`session.ts` makes the call object at one place (`new VoiceCall`).
+A new interface `CallEngine` in `web/src/voice/engine.ts` names the public surface that `session.ts` uses.
+`VoiceCall` implements it, and a new class `NativeVoiceCall` in `web/src/voice/native-call.ts` implements it.
+A factory selects `NativeVoiceCall` only when `window.chalkIOS.calls` holds a protocol version that the page knows.
+
+The negotiation code moves out of `call.ts` into `web/src/voice/negotiation.ts`.
+It works on a small `PeerLink` interface: create offer, create answer, set local, set remote, add candidate, and the signaling state.
+The web engine gives it an adapter for `RTCPeerConnection`.
+The native engine gives it a proxy that calls Swift.
+Each proxy reply carries the new signaling state, so the page keeps a current copy for the collision test.
+
+### The bridge
+
+The bridge follows the pattern of `PushBridge` in `ios/chalk/PushRegistrar.swift` and `web/src/notify/ios-push.ts`:
+
+- Page to Swift: `window.webkit.messageHandlers.chalkCall.postMessage({op, ...})` with a reply.
+  The handler answers only the main frame of the server origin.
+- Swift to page: `callAsyncJavaScript` with arguments, which dispatches a `chalk-ios-call` event. No data goes into script text.
+- The page side is `web/src/voice/native-bridge.ts`. It finds the handler by shape and checks each reply strictly.
+
+Operation groups: call start and stop, peer operations, local media, playback, video slots, PiP, and statistics.
+Events: local candidate, track added, track removed, connection state, levels, gate, interruption, camera lost, and screen share state.
+The exact operation list comes at slice 140-3.
+
+### The fingerprint rule
+
+The threat model says that media must not flow before the page verifies the signed fingerprints of the peer.
+The native flow keeps this rule:
+
+1. Swift creates the offer or answer and returns the SDP to the page.
+2. The page extracts the fingerprints, signs them, seals the signal, and sends it.
+3. For a remote SDP, the page opens the signal and verifies the signature first.
+4. Only then does the page send the SDP to Swift.
+
+Swift gets the ICE servers and the TURN credentials from the page.
+This is new data on the bridge, and the threat model must say so.
+
+### Video on the tiles
+
+The tile types get a second stream form: a native reference `{native: true, id, kind}` in place of a `MediaStream`.
+For a native reference, `VideoSurface`, `RailVideo`, and `TileVideo` render an empty slot.
+A new module `web/src/voice/native-slot.ts` reports the rectangle, the visibility, the fit, and the mirror flag of each slot to Swift.
+`VoiceSinks` skips native tiles, because Swift plays the audio.
+Volume, mute, and deafen go through the bridge.
+
+Known limit: a web menu or toast that opens above a tile is behind the native video.
+
+### Page lifetime
+
+When the web content process stops, or the page loads again, the Swift engine closes the call.
+The page then shows the existing rejoin hint.
+The parked media of a dropped WebSocket stays in Swift for the same 30 s that `parked-media.ts` uses.
+
+## Rejected
+
+- A web-only fix for the stutter first. The owner rejected it. The cause is the web view design, and the owner wants the native engine.
+- A native SwiftUI call screen. Native video views over the web tiles keep one call UI, and the web components stay the only call UI.
+- A self-built WebRTC framework. The prebuilt package `stasel/WebRTC` is the choice.
+- The LiveKit package. The prebuilt package is the choice.
+- CallKit and PushKit. chalk has no ring, and the reasons of phase 136 stay (see [PHASE-136-IOS.md](PHASE-136-IOS.md)).
+- Dropping voice-activity mode, background blur, or screen share on iOS. All three are in the first version.
+
+This phase retires the rejection "Native WebRTC in Swift" of phase 136.
+That rejection gave two reasons: a copy of `web/src/voice/`, and key handling outside the page.
+Both reasons end here.
+The negotiation becomes one shared TypeScript module that both engines use, and no key leaves the page.
+
+## Slices
+
+| Slice | Content | Status |
+| --- | --- | --- |
+| 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | written, not compiled. Device measurement open. |
+| 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | not started |
+| 140-3 | Bridge and audio call: join, mesh, mute, deafen, volume for each person, speaking marks, interruptions, route. | not started |
+| 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
+| 140-5 | Camera, native video on the tiles, camera flip, the bitrate budget, and the diagnostics drawer. | not started |
+| 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
+| 140-7 | Background blur. | not started |
+| 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
+| 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
+
+The native engine stays off in release builds until the last slice.
+Only a DEBUG build sets `window.chalkIOS.calls`.
+The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
+
+## 140-1 gate
+
+The page holds the WebSocket.
+Today the page stays alive in the background because it holds the microphone.
+The gate measures what happens when Swift holds the microphone.
+If the gate fails, the phase stops and this file records the result.
+
+### The checks
+
+Each check runs for 5 min with the app in the background, and again with the screen locked.
+
+1. The WebSocket of the page stays open, and the user stays in the room roster on a second client.
+2. A page timer continues. The probe records the largest gap between two ticks.
+3. An event from Swift gets a reply from the page.
+4. A notification sound of the page plays while the native audio session is active.
+5. The package gives a hook for captured samples. Slice 140-4 depends on it.
+
+If check 1 or 3 fails, the probe measures two fallbacks.
+The first is a silent audio element in the page.
+The second is an unused microphone track in the page.
+If no fallback passes, the phase stops.
+
+### The probe
+
+The probe exists in DEBUG builds only.
+It is in `ios/chalk/Call/CallProbe.swift`, and `makeUIView` in `ios/chalk/ChalkWebView.swift` installs it in a DEBUG block.
+The block adds a user script at document start in the main frame, and the message handler `chalkCallProbe`.
+The handler answers only the main frame of the server origin.
+
+The page script defines `window.chalkProbe` with `start(mode)`, `stop()`, and `report()`.
+The modes are:
+
+- `"none"`: the page holds no media. This is the default.
+- `"silent"`: the page plays a silent audio element.
+- `"mic"`: the page holds a microphone track.
+
+`start` asks the app to start a loopback call.
+The loopback call is two peer connections in the app process.
+One sends the microphone to the other, and the receiving side disables the received audio track.
+The probe does not set the audio session category. The report shows the category and the mode that exist.
+
+While the probe runs:
+
+- The page ticks a timer each second and records the largest gap.
+- The page plays a 440 Hz tone each 60 s and records the state of its audio context.
+- The page records each WebSocket that it opens, with the open time, the close time, and the time of the last message.
+- The app sends a ping to the page each 10 s.
+  The page answers, and the app records the time of the reply and the audio packets that the loopback call sent.
+
+### Manual checklist
+
+The person with the Mac and the phone does these steps.
+
+Setup:
+
+1. In Xcode, add the Swift package `https://github.com/stasel/WebRTC` to the `chalk` target. Use the exact version 157.0.0 (WebRTC M157).
+2. Compare the binary checksum with the value in the `Package.swift` of the package: `ffb1221be2138ecc6bc92300ae4f0157e18694d652db9921e4251992ea91a328`.
+3. Record in this file how `project.xcproj` stores the package. This is unknown today.
+
+CAUTION: The framework links into release builds too. Do not send a build from this tree to TestFlight before the gate is decided.
+
+Header check (gate check 5):
+
+1. Search the headers of the downloaded `WebRTC.xcframework` for `RTCAudioCustomProcessingDelegate`.
+2. If it is absent, search for `RTCAudioDevice`.
+3. Record which one exists. Slice 140-4 needs one of them for the captured samples.
+
+Run, for the app in the background:
+
+1. Start the Debug build on a phone from Xcode.
+2. Open Web Inspector from Safari on the Mac.
+3. Sign in. Do not join a voice room.
+4. In the console, run `await chalkProbe.start()`.
+   If the call does not start, the error is "no microphone" (the user refused the microphone) or "no peer connection" (WebRTC could not make one). The page then stops the probe.
+5. Listen to the phone. The phone must not play the microphone back (no loopback echo). If it does, run `await chalkProbe.stop()`, stop the test, and report it.
+6. Put the app in the background for 5 min.
+7. In minute 4, send a chat message from a second client to a channel that the user is in.
+8. Return to the app, and run `await chalkProbe.report()`.
+9. Save the output in this file.
+10. Run `await chalkProbe.stop()`.
+
+Then do the run again with the screen locked for 5 min.
+
+### How to read the report
+
+`report()` returns an object with the keys `page`, `sockets`, and `app`.
+Times in `page` and `sockets` are in ms since the page loaded.
+The field `atMs` of each ping in `app.pings` is in ms since the start call.
+Add `page.startedMs` to it to get the page time.
+
+Check 1, the page socket:
+
+- Find the entry in `sockets` of the page socket.
+- Its `closedMs` must be `null`.
+- Its `lastMessageMs` must lie in the background period.
+  The entries of `page.visibility` give the start and the end of the period (`state` is `"hidden"` or `"visible"`).
+  The chat message of minute 4 gives a message time in the period.
+- The probe joins no room, so the room roster of a second client does not show the roster part of the check. The state of the socket is the measurement.
+
+Check 2, the page timer:
+
+- `page.maxGapMs` is the largest gap between two ticks. The tick interval is 1000 ms.
+- `page.lateTicks` counts the gaps above 2000 ms.
+
+Check 3, the reply of the page:
+
+- Each entry in `app.pings` has `replyMs`.
+- Every ping that was made in the background must have a `replyMs` that is not -1.
+  The field `appState` shows the state of the app for each ping: 0 is active, 1 is inactive, and 2 is background.
+- Microphone capture continued if `packetsSent` rises from one ping to the next.
+
+Check 4, the tone:
+
+- A 440 Hz tone must sound each minute.
+- Each entry in `page.beeps` must have `state` equal to `"running"`.
+
+Also record `app.interruptions`, `app.iceState`, `app.category`, and `app.mode`.
+
+### Fallbacks
+
+If check 1 or 3 fails, do the same procedure with each fallback:
+
+1. `await chalkProbe.start("silent")`
+2. `await chalkProbe.start("mic")`
+
+If no mode passes, the phase stops.
+Record this in the table below and in the status header.
+
+### Results
+
+Do not fill a cell without a measurement.
+
+| Mode | Run | Check 1: socket | Check 2: `maxGapMs` and `lateTicks` | Check 3: replies and `packetsSent` | Check 4: tone | Interruptions |
+| --- | --- | --- | --- | --- | --- | --- |
+| `none` | background | | | | | |
+| `none` | locked | | | | | |
+| `silent` | background | | | | | |
+| `silent` | locked | | | | | |
+| `mic` | background | | | | | |
+| `mic` | locked | | | | | |
+
+Check 5, header search:
+
+| Header | Present in the xcframework |
+| --- | --- |
+| `RTCAudioCustomProcessingDelegate` | |
+| `RTCAudioDevice` | |
+
+Package storage in `project.xcproj`: (open)
+
+Gate decision: (open)
+
+## Open points
+
+- The phase doc gets the exact operation list of the bridge at 140-3.
+- Camera access in the background needs a device check on iOS 17, the lowest supported version.
+- How `project.xcproj` records a Swift package is unknown. The owner adds the package in Xcode at 140-1.
+- The export record of phase 136 needs a review, because the package contains BoringSSL.
+- `docs/threat-model.md` must name the call bridge and the data on it, at the slice that adds the bridge.
+- The voice fingerprint check reads the identity of a peer without the pin store. This is a separate finding and is not part of this phase.
