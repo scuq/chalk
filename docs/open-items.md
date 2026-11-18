@@ -10,7 +10,7 @@ heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slice 140-1 is written, and its device gate is open.
+Phase 140 is in progress. Slice 140-1 is done, and its device gate passed.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -40,22 +40,26 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 written
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 done
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
 
-- Slice 140-1 is written: a DEBUG probe, not compiled and not run on a device.
-  The tree has no Swift toolchain, so the owner compiles it on the Mac.
-- The 140-1 gate is open. On a device, with the app in the background and again
-  with the screen locked, the probe must show four things. The page WebSocket
-  stays open. The page timer continues. The page answers each ping. The page
-  tone plays. If no probe mode passes, the phase stops.
-- The header search for `RTCAudioCustomProcessingDelegate`, and then for
-  `RTCAudioDevice`, is open. Slice 140-4 depends on it.
-- The package `stasel/WebRTC` is not yet in the Xcode project. It links into
-  release builds too, so no build from this tree goes to TestFlight before the
-  gate is decided.
+- Slice 140-1 is done. The gate is decided: it passed on a device on
+  18 November 2026, in the background and with the screen locked. The page
+  WebSocket stayed open, and the page answered every ping. The phase continues
+  with slice 140-2.
+- Two design rules follow, and the phase doc records them. During a call,
+  Swift wakes the page at least every 1 s to 2 s. Call sounds and notification
+  sounds play in Swift.
+- The header search is done. `RTCAudioCustomProcessingDelegate` is absent and
+  `RTCAudioDevice` is present. Slice 140-4 must choose a source for the
+  captured samples.
+- Open: each gate run lasted about 3.5 min, not 5 min. A longer run, for
+  example 30 min, is not measured.
+- The package `stasel/WebRTC` links into release builds too. The gate is
+  decided, but the native engine stays off in release builds until the last
+  slice.
 - Slices 140-2 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built

@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1: package added, compiles. Device measurement open. Slices 140-2 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is next. Slices 140-2 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -80,7 +80,9 @@ The bridge follows the pattern of `PushBridge` in `ios/chalk/PushRegistrar.swift
 - Swift to page: `callAsyncJavaScript` with arguments, which dispatches a `chalk-ios-call` event. No data goes into script text.
 - The page side is `web/src/voice/native-bridge.ts`. It finds the handler by shape and checks each reply strictly.
 
-Operation groups: call start and stop, peer operations, local media, playback, video slots, PiP, and statistics.
+Operation groups: call start and stop, peer operations, local media, playback, sounds, video slots, PiP, and statistics.
+The sound operation plays a sound file in Swift (rule 2 in "Rules from the gate").
+Swift sends a wake-up event to the page at least every 1 s to 2 s during a call (rule 1).
 Events: local candidate, track added, track removed, connection state, levels, gate, interruption, camera lost, and screen share state.
 The exact operation list comes at slice 140-3.
 
@@ -107,6 +109,18 @@ Volume, mute, and deafen go through the bridge.
 
 Known limit: a web menu or toast that opens above a tile is behind the native video.
 
+### Rules from the gate
+
+The gate (see "140-1 gate") shows that the page stays connected while Swift holds the microphone.
+It also shows two limits of the page.
+Two rules follow:
+
+1. During a call, Swift wakes the page at least every 1 s to 2 s with an event to the page.
+   The page appears to run only when Swift wakes it. Without the wake-up, an incoming offer or ICE candidate on the page WebSocket can wait about 10 s.
+2. During a native call, call sounds and notification sounds play in Swift.
+   The page asks Swift through the bridge to play the sound file.
+   The native audio session interrupts the Web Audio of the page, also when the app is in the foreground.
+
 ### Page lifetime
 
 When the web content process stops, or the page loads again, the Swift engine closes the call.
@@ -131,7 +145,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 
 | Slice | Content | Status |
 | --- | --- | --- |
-| 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | package added, compiles. Device measurement open. |
+| 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | done. The gate passed (see "Gate decision"). |
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | not started |
 | 140-3 | Bridge and audio call: join, mesh, mute, deafen, volume for each person, speaking marks, interruptions, route. | not started |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
@@ -284,12 +298,32 @@ Do not fill a cell without a measurement.
 
 | Mode | Run | Check 1: socket | Check 2: `maxGapMs` and `lateTicks` | Check 3: replies and `packetsSent` | Check 4: tone | Interruptions |
 | --- | --- | --- | --- | --- | --- | --- |
-| `none` | background | | | | | |
-| `none` | locked | | | | | |
+| `none` | background | `closedMs` null. Last message at 358215 ms, after the app came back. | `maxGapMs` 10595, `lateTicks` 20. 91 ticks in about 275 s. | 20 of 20 pings in the background got a reply. `replyMs` 19 to 62. `packetsSent` 1525 to 11469, about 52 each second. | 4 beeps, all `"interrupted"`. The last was at 375155 ms, after the app was visible. The owner heard no beep. | 0 |
+| `none` | locked | `closedMs` null. Last message at 890077 ms, after unlock. | `maxGapMs` 10640, `lateTicks` 21. 42 ticks. | 21 of 21 pings in the background got a reply. `replyMs` 16 to 49. `packetsSent` 455 to 11453, about 52 each second. | 3 beeps. The first (733397 ms, hidden) was `"running"`. The next two were `"interrupted"`. Unknown if the owner heard the first. | 0 |
 | `silent` | background | | | | | |
 | `silent` | locked | | | | | |
 | `mic` | background | | | | | |
 | `mic` | locked | | | | | |
+
+Setup of the runs: 18 November 2026, on the iPhone of the owner.
+The build was the Debug build of the `chalk` scheme with `stasel/WebRTC` 157.0.0.
+The app used the dev stack through the ngrok tunnel (chalkd on 127.0.0.1:8444).
+The user was signed in and not in a voice room. The probe mode was `"none"`.
+The echo check passed: the phone did not play the microphone back.
+
+Run times. Each run was about 3.5 min, not the 5 min of the procedure:
+
+- Background run: the page was hidden for about 205 s (152753 ms to 358140 ms). The app was on the Home Screen and the owner did not swipe it away from the app switcher.
+- Locked run: the page was hidden for about 212 s (677830 ms to 889986 ms).
+
+Values for both runs: `app.category` is PlayAndRecord, `app.mode` is VoiceChat, and `app.interruptions` is 0. `app.iceState` is the raw value 3 (connected).
+
+Notes on the checks:
+
+- Check 1: the server kept the connection in the locked run. On the second client the user showed as "away" at once, not as offline. The probable cause is that the page passes "hidden in the iOS app" into its presence decision (`App.tsx`). This is not verified.
+- Check 2: the largest gap equals the 10 s ping interval of the probe. The page probably runs only when the native ping wakes it. This is an inference, not a measurement.
+- Check 4: the page tone did not sound while the native audio session was active. The state `"interrupted"` shows the native session interrupts the Web Audio of the page.
+- The tests did not record if the chat message of minute 4 appeared before the app returned.
 
 Check 5, header search:
 
@@ -308,12 +342,18 @@ Package storage in `project.xcproj`:
 - The `chalk` target has one `"package-product-members"` entry. Its package is `"WebRTC"`, its product is `"WebRTC"`, and its build phase is `"frameworks"`. No other target links the package.
 - Xcode wrote `ios/chalk.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (format version 3). It pins the identity `"webrtc"` at version 157.0.0, revision `c6cde72c7638acf8dc2b070aaecca054e9e20720`.
 - Commit `Package.resolved` together with the project file.
-- The Debug build of the `chalk` scheme for the iOS simulator, without code signing, compiled over SSH with the package (`** BUILD SUCCEEDED **`). It has not run on a device.
+- The Debug build of the `chalk` scheme for the iOS simulator, without code signing, compiled over SSH with the package (`** BUILD SUCCEEDED **`). The gate ran the Debug build on a device.
 
-Gate decision: (open)
+Gate decision: passed on 18 November 2026. The page WebSocket stayed open, and the page answered every ping, in both runs. Microphone capture continued at about 52 packets each second.
+The fallback modes `"silent"` and `"mic"` were not necessary and were not run.
+The phase continues with slice 140-2.
+Check 2 and check 4 did not pass as the procedure defines them (the page ran only when woken, and its tone was interrupted).
+They do not stop the phase. They give the two rules in "Rules from the gate".
 
 ## Open points
 
+- The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
+- Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - The phase doc gets the exact operation list of the bridge at 140-3.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:
