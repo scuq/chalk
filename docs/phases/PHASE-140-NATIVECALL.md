@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built, and a live run in an iPhone simulator passed. Its checks on a device are open (see "140-4 record"). Slices 140-7, 140-8, and 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slices 140-7, 140-8, and 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -152,7 +152,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | built (see "140-2 record") |
 | 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
 | 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
-| 140-4 | The transmit gate (all four modes), the hold button, and the level meter. The gate is a port of `nextGate` in `vad.ts` with the same test cases. Input gain is not possible (see "140-4 record"). | built, live run in a simulator passed, device checks open (see "140-4 record") |
+| 140-4 | The transmit gate (all four modes), the hold button, and the level meter. The gate is a port of `nextGate` in `vad.ts` with the same test cases. Input gain is not possible (see "140-4 record"). | built, device run on an iPhone passed, an iPad, VoiceOver, and another microphone still open (see "140-4 record") |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
@@ -1092,14 +1092,27 @@ Decision of the owner, 29 November 2026: the gate uses the statistics of WebRTC 
 
 The mute button light came after this run. It has unit tests only.
 
+### Device run
+
+The owner ran the checklist on an iPhone on 29 November 2026. The other side was a desktop browser. All eleven steps passed:
+
+1. Always on: the call transmits, as before.
+2. The meter in the settings during a call moves with the voice. The thresholds can be set, so the estimated factor 2 fits the voice of the owner on this phone.
+3. "When i speak": the mute button lights, and the browser hears speech only.
+4. The start of words: the cut is acceptable to the owner. So the statistics gate stays, and the own audio device is not necessary.
+5. "When i speak" in the background: the browser hears the voice.
+6. Push to talk: the call is silent until the owner holds the button.
+7. Push to talk, the finger slides off the button and lets go: the call is silent.
+8. Push to talk, the owner holds the button and swipes Home: the call is silent.
+9. Muted and held: the call is silent.
+10. Push to mute: the call works as the mode says.
+11. A mode change during the call takes effect at once.
+
 ### Still open on a device
 
-- How well the factor 2 fits a real voice.
-- The cut at the start of a word.
-- The hold button with real fingers and with a system gesture.
-- The meter in the settings during a call.
 - An iPad.
 - VoiceOver.
+- Another phone model, or a headset microphone. The factor 2 is tested with one voice and one phone. The behavior with a headset is unknown.
 
 ## Parity check
 

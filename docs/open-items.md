@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-4, 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -250,11 +250,14 @@ The call of the iOS app moves from the web view into Swift. Record in
   and looks every 50 ms, so the start of a word can be cut. A missing level
   counts as silence, and mute wins over the gate. An older app without the
   gate always transmits. The tests are 2130 web tests and 89 Swift tests. A
-  live run in an iPhone simulator passed. Open on a device: how well the
-  level estimate fits a real voice, the cut at word starts, the hold button
-  with real fingers and with a system gesture, the meter in the settings
-  during a call, an iPad, and VoiceOver. The mute button light has unit tests
-  only. The record and a parity check are in the phase doc.
+  live run in an iPhone simulator passed. The device run on an iPhone passed
+  all eleven checks on 29 November 2026: the level estimate fits the voice of
+  the owner, the cut at word starts is acceptable, the hold button works with
+  real fingers and with a system gesture, and the meter in the settings moves
+  during a call. So the statistics gate stays, and the own audio device is
+  not necessary. Open on a device: an iPad, VoiceOver, and another phone
+  model or a headset microphone. The factor 2 is tested with one voice and
+  one phone, and the behavior with a headset is unknown. The record and a parity check are in the phase doc.
 - The parity check before slice 140-9 (a reading of the code) found these
   differences from the web engine: background blur, the choice of the
   microphone and of other camera devices, a live change of the relay-only
