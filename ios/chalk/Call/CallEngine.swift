@@ -67,6 +67,10 @@ final class NativeCallEngine {
     private var cameraWanted = false
     /// Runs when a video starts or stops. The call screen then looks again.
     var onVideoChange: () -> Void = {}
+    /// 140-6: runs with the audio levels of the peers after each statistics read.
+    var onLevels: ([String: Double]) -> Void = { _ in }
+    /// 140-6: runs when the call ends.
+    var onEnd: () -> Void = {}
     private var budget: (audio: Int, camera: Int)?
     private var appObservers: [NSObjectProtocol] = []
     /// The loudspeaker is the default, so a phone away from the ear plays the call.
@@ -230,6 +234,7 @@ final class NativeCallEngine {
         cameraWanted = false
         cameraWish += 1
         onVideoChange()
+        onEnd()
         budget = nil
         for entry in peers.values { entry.pc.close() }
         for key in peers.keys { forget(key) }
@@ -455,6 +460,21 @@ final class NativeCallEngine {
         // The event goes out even with no level: it is the wake-up of the page.
         emit(CallEvent.levels(levels))
         for key in peers.keys { reportVideos(key) }
+        // The call can end while the statistics are read.
+        if factory != nil { onLevels(levels) }
+    }
+
+    /// Returns the received videos that have a picture. A still screen share counts from its first frame on.
+    func pipVideos() -> [PipVideo] {
+        let now = ProcessInfo.processInfo.systemUptime
+        return videos.sorted { $0.key < $1.key }.flatMap { key, streams in
+            streams.sorted { $0.key < $1.key }.compactMap { stream, video in
+                let state = video.watcher.state(id: stream, now: now)
+                let screen = screenAudio[key]?.streams.contains(stream) ?? false
+                guard screen ? state.seen : state.fresh else { return nil }
+                return PipVideo(source: VideoSource.name(key: key, stream: stream), key: key, screen: screen)
+            }
+        }
     }
 
     private func isScreenAudio(_ trackID: String, key: String) -> Bool {

@@ -19,10 +19,12 @@ struct ContentView: View {
             .accessibilityHidden(call.model != nil)
             .overlay {
                 if let screen = call.model {
-                    CallScreen(model: screen, faces: call.faces, video: call.video, videoRevision: call.videoRevision) { call.send($0) }
+                    CallScreen(model: screen, faces: call.faces, video: call.video, videoRevision: call.videoRevision, pip: call.pip) { call.send($0) }
                         .transition(.move(edge: .bottom))
                 }
             }
+            // 140-6: the window must also start while the user reads the chat, so the anchor is not part of the call screen.
+            .overlay { PipAnchor(pip: call.pip).allowsHitTesting(false).accessibilityHidden(true) }
             .animation(.easeOut(duration: 0.16), value: call.model == nil)
             .onChange(of: call.model == nil) { _, hidden in
                 // The keyboard of the page must not stay above the call screen.

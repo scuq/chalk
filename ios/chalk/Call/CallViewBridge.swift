@@ -13,6 +13,8 @@ final class CallScreenState {
     private(set) var faces: [String: UIImage] = [:]
     /// Goes up when a video starts or stops. The screen reads it, so it looks for its videos again.
     var videoRevision = 0
+    /// 140-6: the picture-in-picture window of the call.
+    @ObservationIgnored let pip = CallPip()
     @ObservationIgnored weak var webView: WKWebView?
     /// Stops the call. It is the way out if the page does not react to the leave button.
     @ObservationIgnored var stopCall: () -> Void = {}
@@ -30,6 +32,7 @@ final class CallScreenState {
         switch request {
         case .show(let m): 
             model = m
+            pip.note(m)
             if m.mode == "lobby" { leaveTask?.cancel() }
         case .hide: hide()
         case .face(let id, let jpeg):

@@ -524,3 +524,32 @@ test("two quick taps at the first opening open the camera only one time", async 
   await settle();
   assert.deepEqual([both, alice.app.cameras, offers()], [[true, false], ["true true"], 2]);
 });
+
+// Lets bob call enableCameraMidCall of alice, with a key lookup at bob that answers with next.
+async function secondOffer(next: (real: () => Promise<Uint8Array | null>, n: number) => Promise<Uint8Array | null>) {
+  const p = await pair(true);
+  const inner = p.bob.call as unknown as { peerKey: (id: string) => Promise<Uint8Array | null> };
+  const real = inner.peerKey;
+  let n = 0;
+  inner.peerKey = (id) => next(() => real(id), ++n);
+  await p.alice.call!.enableCameraMidCall();
+  for (let i = 0; i < 25; i++) await settle();
+  return { ...p, lookups: () => n };
+}
+
+test("a key lookup that throws is tried again, and the offer is answered", async () => {
+  const { bob, offers, lookups } = await secondOffer((real, n) => (n < 3 ? Promise.reject(new Error("transaction aborted")) : real()));
+  assert.deepEqual([lookups(), offers(), bob.errors], [3, 2, []]);
+});
+
+test("a key lookup that throws each time refuses the offer", async () => {
+  const { bob, offers, lookups } = await secondOffer(() => Promise.reject(new Error("transaction aborted")));
+  assert.deepEqual([lookups(), offers()], [5, 1]);
+  assert.match(bob.errors[0], /transaction aborted/);
+});
+
+test("a missing identity is not tried again", async () => {
+  const { bob, offers, lookups } = await secondOffer(() => Promise.resolve(null));
+  assert.deepEqual([lookups(), offers()], [1, 1]);
+  assert.match(bob.errors[0], /identity check failed/);
+});

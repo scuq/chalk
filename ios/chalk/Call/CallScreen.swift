@@ -7,6 +7,7 @@ struct CallScreen: View {
     let faces: [String: UIImage]
     var video: (String) -> RTCVideoTrack? = { _ in nil }
     var videoRevision = 0
+    var pip: CallPip?
     let send: (CallUIAction) -> Void
     @State private var drag: CGFloat = 0
     // The volume that the slider shows while the finger moves it.
@@ -120,6 +121,10 @@ struct CallScreen: View {
                 if model.canFlip == true {
                     pill("flip", "arrow.triangle.2.circlepath") { send(.flip) }
                         .accessibilityLabel("switch between the front and the back camera")
+                }
+                if let pip, pip.possible, model.mode != "lobby" {
+                    pill("pip", pip.active ? "pip.exit" : "pip.enter") { pip.toggle() }
+                        .accessibilityLabel(pip.active ? "close picture in picture" : "open picture in picture")
                 }
             }
             if !model.controls.isEmpty {

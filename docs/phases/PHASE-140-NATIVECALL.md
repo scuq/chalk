@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slices 140-4 and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built and checked on an iPad simulator, and nothing ran on an iPhone (see "140-6 record"). Slices 140-4, 140-7, 140-8, and 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -52,7 +52,7 @@ New folder `ios/chalk/Call/` (iOS target only):
 - `CallBlur.swift`: person segmentation with the Vision framework, between the capturer and the video source.
 - `CallScreen.swift`, `CallViewModel.swift`, and `CallViewBridge.swift`: the call screen (slice 140-5a, see "140-5a record").
 - `CallVideoViews.swift`: one Metal video view for each video tile, inside the call screen (slice 140-5b).
-- `CallPiP.swift`: `AVPictureInPictureController` with the video-call view controller and a sample buffer layer.
+- `CallPip.swift` and `PipChoice.swift`: the PiP window (slice 140-6). `AVPictureInPictureController` with an active video-call content source, drawn through a sample buffer layer. `PipChoice` chooses the video (see "140-6 record").
 - `CallBridge.swift`: the `chalkCall` message handler.
 - `CallRules.swift`: Foundation-only types for the operation parser, the gate, and the event names. The tests cover this file.
 
@@ -156,7 +156,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
 | 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
-| 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
+| 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, checked on an iPad simulator, nothing on an iPhone (see "140-6 record") |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
 | 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
@@ -950,6 +950,71 @@ The cause of the first failure is still not proven. The checks show that the ind
 ### Still open on a device
 
 Not run: a call with three or more people, the pages (swipe, dots, speaker button, and the move of a speaker), a new share, and the choice of everybody.
+
+## 140-6 record
+
+### Design
+
+The window is the system video-call PiP: `AVPictureInPictureController` with an active video-call content source.
+It draws through a sample buffer layer, because iOS does not let Metal draw in the background.
+The background mode `audio` is enough. The slice adds no permission, no entitlement, and no dependency.
+The server and the bridge do not change.
+
+When the window opens:
+
+- It opens by itself when the app leaves the screen while the video of another person arrives. This includes the case that the user reads the chat, because the anchor view is not part of the call screen.
+- The pip button on the call screen opens it by hand. Then it floats over the chat too, and it stays when the user comes back.
+- A window that opened by itself closes when the app comes back.
+- An open window ends with the call.
+
+Which video the window shows:
+
+- The app chooses the video in Swift (`PipChoice`), so the choice works while the page hides the call screen.
+- First the large tile, then a screen share that the user did not hide, then the person with a camera who speaks for 1.5 s. Silence keeps the picture.
+- If no video arrives, the window shows the letter of the last person and stays open.
+- The name is at the bottom left. The window has the shape of the picture.
+
+Without a video and without an open window, the app drops the controller.
+In the simulator, iOS opened the window in spite of `canStartPictureInPictureAutomaticallyFromInline = false`, with a stale letter while the user was alone in the room. The drop fixes this.
+
+### Rejected
+
+The own camera during PiP.
+On an iPhone it needs the `voip` background mode or an Apple entitlement (`AVCaptureSession.h`, `multitaskingCameraAccessSupported`).
+Developers report that App Review refuses `voip` without VoIP pushes, and PushKit is rejected for chalk.
+So the own camera pauses outside the app, as in 140-5c. The owner can revisit this.
+
+### Second fault, in the live run
+
+The live run showed "call setup with a peer failed: transaction aborted".
+An IndexedDB transaction of the page was aborted around the change to the background.
+The database access in that path is the key lookup of the fingerprint check. That this lookup caused the error is concluded from reading the code and was not observed directly.
+The check failed closed, but the signal was lost.
+Now `trustedKey` in `native-call.ts` runs a lookup that throws up to 5 times, with short pauses.
+A missing or changed identity is an answer, and the lookup does not run again.
+A lookup that keeps throwing still refuses the signal. The check stays fail-closed.
+
+### Tests
+
+- 3 new Swift tests (79 in total), on the iPhone and the iPad simulator.
+- 3 new web tests (2124 in total).
+- Debug and Release device builds succeed.
+- Live run on an iPad simulator, with a browser as the other side. Passed: the window opens on Home, the picture keeps moving, the window closes on return, the button, the window floats over the chat, it stays with Home and return, and it closes on leave.
+- Live run, during PiP. Passed: camera off, camera on, share start, share stop, and the other side leaves.
+- Live run, alone in the room: no window and no button.
+- The iPhone simulator reports that PiP is not supported, so nothing ran on an iPhone.
+
+### Still open on a device
+
+- Everything on the phone.
+- Hardware H.264 decoding in the background.
+- A rotated (upright) phone camera of another person.
+- Sound and microphone while PiP is open.
+- Heat and battery.
+- The lock screen.
+- A phone call during PiP.
+- A speaker change with real voices.
+- The own camera: it pauses and comes back.
 
 ## Open points
 

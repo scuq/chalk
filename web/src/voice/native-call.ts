@@ -63,6 +63,9 @@ const JOIN_GLARE_FALLBACK_MS = 2000;
 
 /** The most that the camera of a phone sends to one peer, in bit/s. */
 const MAX_CAMERA_BPS = 1_500_000;
+/** The most tries of a key lookup that throws, and the pause in milliseconds before the second try. */
+const KEY_ATTEMPTS = 5;
+const KEY_RETRY_MS = 100;
 
 function peerKey(userID: string, deviceID: string): string {
   return `${userID}:${deviceID}`;
@@ -469,11 +472,29 @@ export class NativeVoiceCall implements CallEngine {
     };
   }
 
+  /**
+   * trustedKey looks up the key of a person. iOS can abort a database transaction of
+   * the page when the app goes to the background. If the lookup throws, trustedKey runs it again,
+   * up to KEY_ATTEMPTS times, because the signal would be lost. A missing or changed identity
+   * is an answer and no error, so trustedKey does not run the lookup again.
+   */
+  private async trustedKey(userID: string): Promise<Uint8Array | null> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.peerKey(userID);
+      } catch (err) {
+        if (attempt === KEY_ATTEMPTS || this.closed) throw err;
+        this.diag(`key lookup failed, attempt ${attempt}: ${String(err)}`);
+        await new Promise((r) => setTimeout(r, KEY_RETRY_MS * attempt));
+      }
+    }
+  }
+
   /** verifySdp checks Slice F: the signature over the SDP's fingerprints, as in call.ts. */
   private async verifySdp(peer: NativePeer, sig: SdpSignal): Promise<boolean> {
     if (!sig || typeof sig.sdp !== "string" || typeof sig.fp_sig !== "string") return false;
     // 142-4: asked for each description, so a confirm in the members panel takes effect in the call.
-    const key = await this.peerKey(peer.userID);
+    const key = await this.trustedKey(peer.userID);
     if (!key) return false; // no identity that this device can trust
     return verifyFingerprints(key, this.fpContext(peer, false), extractFingerprints(sig.sdp), sig.fp_sig);
   }
