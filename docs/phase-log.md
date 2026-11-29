@@ -130,6 +130,7 @@ as-built rather than a contemporaneous plan.
 | 136 | ios: a wrapper app keeps a call running in the background *(in progress, 136-1, 136-2, 136-3, 136-4a, 136-4b, 136-4c, 136-5a, and 136-4d parts 1 and 2 built; device checklist open)* | [PHASE-136-IOS.md](phases/PHASE-136-IOS.md) |
 | 137 | phone polish — a full-width composer, grouped messages, taller rows, one-row headers, a slide between the list and a chat, friend chips in up to two lines beside a count button, and a filter bar with kind chips, and icon buttons in the list head for the parking lot, threads, filter, add a friend, and new channel, and the status dot in place of the "@" on a direct conversation *(device checklist open)* | [PHASE-137-POLISH.md](phases/PHASE-137-POLISH.md) |
 | 138 | macos: a native Swift app to replace the Electron build on macOS *(in progress, 138-1 written and not compiled, measurement open)* | [PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md) |
+| 142 | pins — the owner of a device id or an identity never changes, and a channel key or a call goes only to a pinned identity *(shipped, v0.13.1)* | [PHASE-142-PINS.md](phases/PHASE-142-PINS.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

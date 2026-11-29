@@ -77,12 +77,14 @@ once and referenced below rather than hedged in every section.
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **Voice and video** ship (phase 30) and are E2E encrypted by WebRTC's DTLS,
   with the peer fingerprints signed by each side's Ed25519 identity key and
-  verified before media flows (`web/src/voice/signal-crypto.ts`). The check
-  reads the identity of the peer from the server and does not use the pin store
-  (`fetchIdentity`). A peer whose identity replaced the pinned one therefore
-  passes the check. A test shows this for the native engine. The web engine is
-  read in the code and not run. Slice 142-4 changes the check to use the pin
-  store, and it is not built.
+  verified before media flows (`web/src/voice/signal-crypto.ts`). Since 142-4 the
+  check of a member uses the pin store (`web/src/voice/peer-key.ts`). A peer
+  whose identity replaced the pinned one fails the check until the user
+  confirms the new key in the members panel. The check asks for the key for
+  each description, so a confirm works in a running call. A guest has no pins
+  and trusts the first key of each person in the session. Unit tests cover both
+  engines, and a browser test covers the web engine. The native engine in the
+  iOS app was not run with a replaced identity.
 - **Transport** is TLS 1.3; the SPA is served with a restrictive CSP
   (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
 - **Every message, edit and reaction is a signed sealed envelope**

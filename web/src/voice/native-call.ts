@@ -26,7 +26,6 @@ import {
   type VoiceParticipantJoinedPayload,
   type VoiceParticipantLeftPayload,
 } from "../proto";
-import { fetchIdentity } from "../crypto/identity-sync";
 import type { CallParkedMedia, ScreenShareMode, VoiceCallOptions, VoiceDiagnostics } from "./call";
 import { VoiceDiagRing } from "./diag";
 import { closeParked } from "./parked-media";
@@ -42,6 +41,7 @@ import {
   type NativeCandidate,
   type NativeIceServer,
 } from "./native-bridge";
+import { pinnedPeerKey, type PeerKeyResolver } from "./peer-key";
 import { candidateTypeOf, iceTransportPolicyFor, loadNetPrefs, shouldDropCandidate, type NetPrefs } from "./net-prefs";
 import {
   extractFingerprints,
@@ -128,7 +128,7 @@ export class NativeVoiceCall implements CallEngine {
   private readonly ring: VoiceDiagRing;
   private readonly peers = new Map<string, NativePeer>();
   private readonly glareTimers = new Map<string, number>();
-  private readonly identities = new Map<string, { ed25519Public: Uint8Array } | null>();
+  private readonly peerKey: PeerKeyResolver;
   private readonly speakTracker = new SpeakingTracker();
   private speakEmitted = "";
   private iceServers: NativeIceServer[] = [];
@@ -151,6 +151,7 @@ export class NativeVoiceCall implements CallEngine {
   ) {
     this.bridge = new NativeCallBridge(handler);
     this.selfKey = peerKey(o.selfUserID, o.selfDeviceID);
+    this.peerKey = o.peerKey ?? pinnedPeerKey(o.transport);
     this.ring = o.diag ?? new VoiceDiagRing();
   }
 
@@ -420,14 +421,10 @@ export class NativeVoiceCall implements CallEngine {
   /** verifySdp checks Slice F: the signature over the SDP's fingerprints, as in call.ts. */
   private async verifySdp(peer: NativePeer, sig: SdpSignal): Promise<boolean> {
     if (!sig || typeof sig.sdp !== "string" || typeof sig.fp_sig !== "string") return false;
-    let ident = this.identities.get(peer.userID);
-    if (ident === undefined) {
-      const fetched = await fetchIdentity(this.o.transport, peer.userID);
-      ident = fetched ? { ed25519Public: fetched.ed25519Public } : null;
-      this.identities.set(peer.userID, ident);
-    }
-    if (!ident) return false;
-    return verifyFingerprints(ident.ed25519Public, this.fpContext(peer, false), extractFingerprints(sig.sdp), sig.fp_sig);
+    // 142-4: asked for each description, so a confirm in the members panel takes effect in the call.
+    const key = await this.peerKey(peer.userID);
+    if (!key) return false; // no identity that this device can trust
+    return verifyFingerprints(key, this.fpContext(peer, false), extractFingerprints(sig.sdp), sig.fp_sig);
   }
 
   /** sendDescription sends an offer or an answer, and then the candidates that waited for it. */

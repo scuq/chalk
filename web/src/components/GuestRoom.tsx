@@ -44,6 +44,7 @@ import type { VerifyStatus } from "../crypto/envelope";
 import { openGuestBody, guestSignerResolver, type GuestSignerResolve } from "../crypto/guest-envelope"; // 80-17
 import { verifyLabel, verifyTitle } from "../chat/verify";
 import { VoiceCall, describeMediaError } from "../voice/call";
+import { sessionPeerKey, type PeerKeyResolver } from "../voice/peer-key";
 
 /** Everything JoinScreen resolved for this guest session. */
 export interface GuestContext {
@@ -112,6 +113,7 @@ export function GuestRoom({ ctx }: { ctx: GuestContext }) {
 
   const clientRef = useRef<WSClient | null>(null);
   const callRef = useRef<VoiceCall | null>(null);
+  const peerKeyRef = useRef<PeerKeyResolver | null>(null);
   const resolverRef = useRef<GuestSignerResolve | null>(null); // 80-17: trust answers for senders
   const deviceID = useRef(guestDeviceID(ctx.guestUserID)).current;
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -234,6 +236,7 @@ export function GuestRoom({ ctx }: { ctx: GuestContext }) {
       },
     });
     clientRef.current = client;
+    peerKeyRef.current = sessionPeerKey(client); // 142-4
     resolverRef.current = guestSignerResolver(client); // 80-17: one identity fetch for each sender
     client.start();
     return () => {
@@ -317,6 +320,7 @@ export function GuestRoom({ ctx }: { ctx: GuestContext }) {
             : null,
       },
       ed25519Private: ctx.identity.ed25519Private,
+      peerKey: peerKeyRef.current ?? undefined, // 142-4: a guest has no pins
       startWithVideo: false,
       callbacks: {
         onPeerStream: (key, userID, _deviceID, stream) => {

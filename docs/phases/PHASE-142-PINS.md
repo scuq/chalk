@@ -5,10 +5,10 @@ It started from a report that phase 140 recorded.
 The report said that the voice fingerprint check does not use the pin store.
 The search that followed found three more defects, and this document records all four.
 
-**Status: in progress.** Slices 142-1, 142-2, 142-3, and 142-5 are built and are not committed. Slice 142-4 is not started.
+**Status: shipped.** All five slices are built. They ship in v0.13.1 (29 November 2026).
 **Tag:** `#signedwrap` → `tools/where.sh -g signedwrap` (this file, `internal/server/ws.go`, `internal/store/identity_keys.go`, `internal/store/attachments.go`, `internal/store/rotation.go`, `web/src/crypto/channel-crypto.ts`, `web/src/chat/roster-observe.ts`, and `web/src/ws-client.ts`).
 
-This document is local until the fix is released. It describes the defects in full, so do not publish it before the release.
+The fix ships in v0.13.1. This document describes the defects in full.
 
 Decisions from the owner (29 November 2026):
 
@@ -57,11 +57,11 @@ Demonstrated by a test (142-1).
 
 ### D4: the voice fingerprint check accepts a replaced identity
 
-Demonstrated for the native engine. Read in the code for the web engine.
+Demonstrated for the native engine by a test (142-1), and for the web engine in a browser (142-4).
 
 - `native-call.ts` and `call.ts` read the identity of a peer with `fetchIdentity`. They do not use the pin store.
-- A test in `native-call.test.ts` shows that the native engine applies an offer that the served key signed, after that key replaced the pinned key. The test is marked `todo` for slice 142-4, so the suite stays green.
-- Slice 142-4 is open.
+- A test in `native-call.test.ts` showed that the native engine applied an offer that the served key signed, after that key replaced the pinned key. The test was marked `todo` until slice 142-4 landed.
+- Slice 142-4 closed D4.
 
 ### Unknown
 
@@ -102,9 +102,14 @@ A device id never changes its owner.
 
 ### Voice (142-4)
 
-Not started. The voice fingerprint check must read the identity through the pin store, as the wrap code does.
-The slice must also give a rule for guests. That rule is not written yet.
-The `todo` test in `native-call.test.ts` becomes a normal test when the slice lands.
+Both call engines get the key of a peer from `web/src/voice/peer-key.ts` through `VoiceCallOptions.peerKey`.
+If the option is absent, the engine uses `pinnedPeerKey`.
+
+- `pinnedPeerKey` is the rule of a member. It reads the pin store. If the identity changed, it returns null until the user confirms it, and `verifySdp` then returns false.
+- `sessionPeerKey` is the rule of a guest. A guest has no pins, so it holds the first key of each person for the session and writes no pin. If a person has no identity, it asks again at the next description. `GuestRoom.tsx` passes it.
+- `verifySdp` asks for the key for each description. A confirm in the members panel therefore takes effect in the running call.
+
+The `todo` test in `native-call.test.ts` is now a normal test.
 
 ## Limits
 
@@ -113,6 +118,7 @@ The `todo` test in `native-call.test.ts` becomes a normal test when the slice la
 - If another account already took a device row, the row stays with that account. The real owner gets a new device id.
 - No flow exists for a user who lost the encryption phrase.
 - No flow replaces an identity. The server refuses every replacement.
+- A guest trusts the first key of each person in the session. A replaced identity that the guest sees first is trusted.
 
 ## Check for a replaced identity
 
@@ -148,10 +154,13 @@ Limits of the query:
 | 142-1 | Tests first: the cross-account test, the identity overwrite test, the pin tests for the wrap paths, and the `todo` voice test. | built |
 | 142-2 | The wrap policy: `wrapTarget`, the `omitted` list, the refusal notice, and the handout after a confirm. The server rule: `wraps` and `omitted` are the roster. | built |
 | 142-3 | Identities are write-once over the socket. The error is `identity_exists`. | built |
-| 142-4 | Voice reads the pin store. A rule for guests. | not started |
+| 142-4 | Voice reads the pin store. A rule for guests. | built |
 | 142-5 | A device id never changes its owner. `connUser` is the only caller lookup. The client makes a new id and reloads. | built |
 
-Release plan: slices 142-1, 142-2, 142-3, and 142-5 go in one release. Slice 142-4 goes in the next release.
+Release plan: the owner decided on 29 November 2026 what v0.13.1 has.
+It has all of phase 142 (slices 142-1 to 142-5).
+It also has phase 140 as built (slices 140-1 to 140-3b).
+Slices 140-4 to 140-9 come later.
 
 ## Slice record
 
@@ -163,21 +172,29 @@ Release plan: slices 142-1, 142-2, 142-3, and 142-5 go in one release. Slice 142
 - `web/src/crypto/identity-pin.test.ts`: a handout and a rotation give no key to a replaced identity. A control test shows that a pinned member with an unchanged identity gets the key. A confirmed new identity gets the key after `reshareKey`. A failed lookup gives no key.
 - `web/src/chat/roster-observe.test.ts`: `noteRefusal` adds one notice, keeps the baseline, and can add the notice again after a dismiss.
 - `web/src/ws-client.test.ts`: `onDeviceRefused` fires once for 1008 with "device unavailable", and not for another reason or code.
-- `web/src/voice/native-call.test.ts`: a control test for the pinned key, and the `todo` test for slice 142-4.
+- `web/src/voice/native-call.test.ts`: a control test for the pinned key, and the test for slice 142-4, which is no longer `todo`.
+- `web/src/voice/peer-key.test.ts`: `pinnedPeerKey` and `sessionPeerKey`, with both call engines.
+- `internal/server/caller_guard_test.go` (`TestCallerIsNeverTakenFromTheDevice`): it reads the source of the package. It fails if a function outside a short list calls `lookupUserForDevice` or queries the devices table for a user. A second test (`TestCallerGuardSeesAViolation`) shows that the scan finds a violation.
 - `.claude/skills/run-chalk/identity-pins.mjs`: a Playwright test with two browsers. It starts its own chalkd and its own database, and it removes both at the end. It needs the `chalk-dev-pg` container and a built `bin/chalkd`, and it uses port 8446. See the checklist for what it covers.
 
 ### Verification
 
-- Web: 2095 tests pass, and 1 is `todo` (slice 142-4). `tsc` and the build are clean.
+- Web: 2100 tests pass, and 0 are `todo`. `tsc` and the build are clean.
 - Go: `go build`, `go vet`, `gofmt`, and `go test` are clean. The store tests and the server tests pass on a real database.
 - The integration suite ran on a fresh database with `-race`, in two runs. 106 tests pass, 0 fail, and 13 are skipped. No data race.
 - Six old integration tests failed before this change. They connected without a session, sent plaintext to the default channel, expected an eviction that phase 09a removed, or used a hyphen in a username. The same change set fixes them (`test/integration/ws_test.go`, `innerchan_test.go`, and `store_test.go`). They now test the present behavior.
 - Two integration tests are new: a connection without a session is refused, and plaintext and a non-member cannot send.
 - Six deliberate breakages of a copy of the server were each caught.
-- `identity-pins.mjs` on the present code: 48 of 48 checks, in six complete runs. It runs the key-changed warning, the identity wall, and the confirm button. The key goes to the member only after the confirm. It also runs the single reload with a new device id and two accounts in one browser. It also runs a voice join, connect, and leave. It also runs messages, edit, delete, reaction, upload, thread reply, remove, rotate, and add again.
+- Two more deliberate breakages of a copy (`voiceCallerFor` and `handleMarkRead`) were caught by `caller_guard_test.go`.
+- `identity-pins.mjs` on the present code: 51 of 51 checks, in two runs. The 48 checks before section 4b passed in six earlier complete runs. The script runs the key-changed warning, the identity wall, and the confirm button. The key goes to the member only after the confirm. It also runs the single reload with a new device id and two accounts in one browser. It also runs a voice join, connect, and leave. Section 4b runs a voice call with a replaced identity: ann refuses the call, and with the right pin the same call connects. It also runs messages, edit, delete, reaction, upload, thread reply, remove, rotate, and add again.
 - `identity-pins.mjs` on the code before phase 142 (server and client built from the last commit): the same test fails. A raw connection with the device id of another account was accepted. An upload that named it was accepted. The device row changed its owner. The stored messages of the first account then had the second account as author. A replaced identity got the rotated key, and no key-changed warning appeared.
+- `identity-pins.mjs` on the code before 142-4 (the last commit): 50 of 51 checks. The one failure is "ann refuses the call of the replaced identity", because the call connected. D4 is therefore shown in a browser for the web engine.
 - Two earlier runs did not complete. One stopped at the message menu after an image arrived. The message menu closes on any scroll (read in the code), so this is the probable cause. The test now opens the menu again and prints a `NOTE`. No `NOTE` appeared in four runs. The other run lost a thread reply because the test typed before the composer cleared its draft. This is a probable cause and was not caught. The test now waits for the focus.
-- Not run: the same checks on a phone and in the iOS app, and the web voice engine with a replaced identity (slice 142-4).
+- Phone check (29 November 2026): the owner used an iPhone, the iOS app (Debug build, native call engine), and the fixed server. A second account was in a desktop browser. After a close and reopen, the same account was signed in, and the messages had the right author. Messages went both ways, and a picture upload worked. A profile picture set on the phone showed in the browser. A voice call connected, and both sides heard each other. All of these passed.
+- Not run on the phone:
+  - Two accounts in one app.
+  - The key-changed warning and the confirm button.
+  - One call on the native engine after 142-4.
 
 ## Manual checklist
 
@@ -193,23 +210,30 @@ The test covers these actions:
 - Messages, edit, delete, reaction, upload, and thread reply
 - Remove, rotate, and add again of a member
 - A voice join, connect, and leave
+- A voice call with a replaced identity, which the web engine refuses, and with the right pin connects
 - Two users in one browser
 - A device id of another account, which makes one reload and then works
 - The confirm in the members panel, which gives the key to the member that the rotation left out
 
-The test does not set a channel avatar. Do that check by hand.
+The test does not set a channel avatar. The owner counts the profile picture check on the phone as this item.
 
-The checks that remain are a short look on a phone and in the iOS app:
+The owner checked these on the phone in the iOS app on 29 November 2026, and all passed:
 
-1. Sign in, send a message, and join a voice call.
-2. Sign out, and sign in as another user in the same app. The user must connect with no error.
-3. In a channel with a member whose identity changed, the channel shows the key-changed warning. Confirm the member in the members panel.
+- Close and reopen the app. The same account is signed in, and the messages have the right author.
+- Send messages both ways, and upload a picture.
+- Set a profile picture on the phone. It shows in the browser.
+- Join a voice call. It connects, and both sides hear each other.
+
+These checks remain on the phone:
+
+1. Sign out, and sign in as another user in the same app. The user must connect with no error.
+2. In a channel with a member whose identity changed, the channel shows the key-changed warning. Confirm the member in the members panel.
+3. Join a call with a person whose identity changed. The app must refuse the call until you confirm the person.
 
 ## Open points
 
 - 12 of the 13 skipped integration tests need running servers (`CHALK_TEST_HTTP_1` and `CHALK_TEST_HTTP_2`). The ones that were read connect without a session, so they would fail. The other skipped test needs `pg_dump`.
 - The integration job of CI runs only by hand. It does not create the schema or the fixtures.
-- `connUser` has 33 uses. Two of them are tested directly.
-- Slice 142-4 is not started. Until it ships, the voice fingerprint check accepts a replaced identity.
+- `connUser` has 33 uses. Two of them are tested directly. `TestCallerIsNeverTakenFromTheDevice` covers the rest in one way: it fails if a function outside a short list takes the caller from the device. It does not run the handlers.
 - A flow to replace an identity does not exist. It must ask for the password and a TOTP code, and the peers must confirm the key.
 - The server does not log a device move that happened before this fix, so the use of D1 is unknown.

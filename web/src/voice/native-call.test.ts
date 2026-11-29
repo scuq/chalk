@@ -101,6 +101,8 @@ interface Side {
 }
 
 async function makeSide(user: string, fingerprint: string): Promise<Side> {
+  await clearVerification("alice");
+  await clearVerification("bob");
   return {
     user,
     device: `${user}-dev`,
@@ -331,7 +333,7 @@ for (const swapped of [false, true]) {
   const name = swapped
     ? "an offer signed by the served key is refused when that key replaced the pinned one"
     : "control: an offer signed by the pinned key is applied";
-  test(name, swapped ? { todo: "142-4" } : {}, async () => {
+  test(name, async () => {
     const bob = await makeSide("bob", "BB");
     const alice = await makeSide("alice", "AA");
     const pinned = swapped ? (await makeIdentity()).wire : alice.ident.wire;
@@ -346,6 +348,7 @@ for (const swapped of [false, true]) {
       await alice.call!.join();
       await settle();
       assert.equal(bob.app.remote.has(key(alice)), !swapped, "VOICE ACCEPTED");
+      if (swapped) assert.match(bob.errors[0], /identity check failed on an incoming offer/);
     } finally {
       await clearVerification("alice");
     }

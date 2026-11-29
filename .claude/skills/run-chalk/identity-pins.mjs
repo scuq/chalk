@@ -339,6 +339,51 @@ try {
   await A.locator(t('call-rail-leave')).first().click();
   await A.waitForTimeout(500);
 
+  console.log('# 4b voice with a replaced identity');
+  // The pin that ann holds for bob becomes another key. For ann, the key that
+  // the server serves for bob is then a replacement, and bob signs with it.
+  const pin = (value) => A.evaluate(([id, v]) => new Promise((done, fail) => {
+    const open = indexedDB.open('chalk');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const db = open.result, store = db.transaction('verifications', 'readwrite').objectStore('verifications'), get = store.get(id);
+      get.onsuccess = () => {
+        const old = get.result?.ed25519PubB64 ?? null;
+        if (old === null) { db.close(); done(null); return; }
+        const put = store.put({ ...get.result, ed25519PubB64: v ?? old });
+        put.onsuccess = () => { db.close(); done(old); };
+        put.onerror = () => fail(put.error);
+      };
+      get.onerror = () => fail(get.error);
+    };
+  }), [bob.id, value]);
+  const realPin = await pin(null);
+  check('control: ann pinned bob', realPin === q(`select replace(encode(ed25519_pub,'base64'), E'\\n', '') from identity_keys where user_id='${bob.id}'`), realPin);
+  const consoleOf = (n) => readFileSync(OUT + `console-${n}.log`, 'utf8');
+  const enter = async (p) => {
+    await p.locator(t('sidebar-item'), { hasText: 'lounge' }).first().click();
+    await p.locator(t('voice-join')).dispatchEvent('click', undefined, { timeout: 2500 }).catch(() => {});
+    await p.locator(t('call-rail-leave')).waitFor();
+  };
+  const talk = async () => {
+    const mark = consoleOf('A').length;
+    await enter(A);
+    await enter(B);
+    const here = await until(() => q(`select count(*) from voice_participants where channel_id='${room}'`) === '2');
+    const log = () => consoleOf('A').slice(mark);
+    const outcome = await until(() => (/ABORT .*identity check failed/.test(log()) ? 'refused' : /conn state .* = connected/.test(log()) ? 'connected' : false), 25000);
+    await A.screenshot({ path: OUT + `voice-${outcome}.png` });
+    for (const p of [B, A]) await p.locator(t('call-rail-leave')).click();
+    await until(() => q(`select count(*) from voice_participants where channel_id='${room}'`) === '0');
+    return here ? outcome : 'not in the room';
+  };
+  await pin(randomBytes(32).toString('base64'));
+  const refusedCall = await talk();
+  check('ann refuses the call of the replaced identity', refusedCall === 'refused', refusedCall);
+  await pin(realPin);
+  const goodCall = await talk();
+  check('control: with the right pin the same call connects', goodCall === 'connected', goodCall);
+
   console.log('# 5 a replaced identity');
   await open(A, 'alpha');
   await open(B, 'alpha');

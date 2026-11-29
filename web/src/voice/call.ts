@@ -98,7 +98,6 @@ import {
   type VoiceParticipantLeftPayload,
   type ICEServerWire,
 } from "../proto";
-import { fetchIdentity } from "../crypto/identity-sync";
 import {
   DEFAULT_ADAPTIVE,
   FALLBACK_UPLINK_BPS,
@@ -125,6 +124,7 @@ import {
 } from "./signal-crypto";
 import type { CallEngine } from "./engine";
 import type { AudioRoute } from "./native-bridge";
+import { pinnedPeerKey, type PeerKeyResolver } from "./peer-key";
 import { Negotiator, rtcLink } from "./negotiation";
 import { MicChain } from "./mic-chain";
 import { CameraChain } from "./camera-chain";
@@ -234,6 +234,8 @@ export interface VoiceCallOptions {
   crypto: VoiceEnvelopeCrypto;
   /** Ed25519 identity private key (phase 22) -- signs DTLS fingerprints. */
   ed25519Private: CryptoKey;
+  /** 142-4: how to get the key of a peer. If it is absent, the engine uses the pin store. A guest passes its own. */
+  peerKey?: PeerKeyResolver;
   /** 66-2: whether to open the camera at all for this join. False leaves the
    * device untouched (indicator dark); the camera button then acquires one
    * mid-call through enableCameraMidCall. */
@@ -455,8 +457,7 @@ export class VoiceCall implements CallEngine {
    * DTX-frozen source that stopped sending. */
   private readonly speakPrevTs = new WeakMap<RTCRtpReceiver, number>();
   private speakEmitted = "";
-  /** Verified peer identities by userID; null = looked up, unusable. */
-  private readonly identities = new Map<string, { ed25519Public: Uint8Array } | null>();
+  private readonly peerKey: PeerKeyResolver;
   /** Concurrent-join fallback timers by peer key. */
   private readonly glareTimers = new Map<string, number>();
   /** 30-4c/97-1: the bounded diagnostics event ring -- the session's when one
@@ -466,6 +467,7 @@ export class VoiceCall implements CallEngine {
   constructor(o: VoiceCallOptions) {
     this.o = o;
     this.selfKey = peerKey(o.selfUserID, o.selfDeviceID);
+    this.peerKey = o.peerKey ?? pinnedPeerKey(o.transport);
     this.ring = o.diag ?? new VoiceDiagRing();
   }
 
@@ -1458,15 +1460,11 @@ export class VoiceCall implements CallEngine {
   /** verifySdp checks Slice F: signature over the SDP's fingerprints. */
   private async verifySdp(peer: Peer, sig: SdpSignal): Promise<boolean> {
     if (!sig || typeof sig.sdp !== "string" || typeof sig.fp_sig !== "string") return false;
-    let ident = this.identities.get(peer.userID);
-    if (ident === undefined) {
-      const fetched = await fetchIdentity(this.o.transport, peer.userID);
-      ident = fetched ? { ed25519Public: fetched.ed25519Public } : null;
-      this.identities.set(peer.userID, ident);
-    }
-    if (!ident) return false; // no published/verifiable identity -> unusable
+    // 142-4: asked for each description, so a confirm in the members panel takes effect in the call.
+    const key = await this.peerKey(peer.userID);
+    if (!key) return false; // no identity that this device can trust
     return verifyFingerprints(
-      ident.ed25519Public,
+      key,
       this.fpContextFrom(peer),
       extractFingerprints(sig.sdp),
       sig.fp_sig,
