@@ -5,10 +5,10 @@ It started from a report that phase 140 recorded.
 The report said that the voice fingerprint check does not use the pin store.
 The search that followed found three more defects, and this document records all four.
 
-**Status: shipped.** All five slices are built. They ship in v0.13.1 (29 November 2026).
+**Status: shipped.** All six slices are built. Slices 142-1 to 142-5 shipped in v0.13.1. Slice 142-6 shipped in v0.14.0 (29 November 2026).
 **Tag:** `#signedwrap` → `tools/where.sh -g signedwrap` (this file, `internal/server/ws.go`, `internal/store/identity_keys.go`, `internal/store/attachments.go`, `internal/store/rotation.go`, `web/src/crypto/channel-crypto.ts`, `web/src/chat/roster-observe.ts`, and `web/src/ws-client.ts`).
 
-Slice 142-6 is built and not released. A quick check on an iPhone on 29 November 2026 showed no warning about the server in normal use (see "Verification").
+Slice 142-6 shipped in v0.14.0. A quick check on an iPhone on 29 November 2026 showed no warning about the server in normal use (see "Verification").
 
 The fix ships in v0.13.1. This document describes the defects in full.
 
@@ -168,7 +168,7 @@ Limits of the query:
 | 142-3 | Identities are write-once over the socket. The error is `identity_exists`. | built |
 | 142-4 | Voice reads the pin store. A rule for guests. | built |
 | 142-5 | A device id never changes its owner. `connUser` is the only caller lookup. The client makes a new id and reloads. | built |
-| 142-6 | A pin that cannot be read is not a first contact. The dial ends before the hello and starts again after the backoff. | built, not released, quick phone check passed |
+| 142-6 | A pin that cannot be read is not a first contact. The dial ends before the hello and starts again after the backoff. | shipped in v0.14.0, quick phone check passed |
 
 Release plan: the owner decided on 29 November 2026 what v0.13.1 has.
 It has all of phase 142 (slices 142-1 to 142-5).

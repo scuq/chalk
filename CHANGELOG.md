@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.0 — 29 November 2026 — Calls in the iOS app, and a stricter connection to your server
 
 ### Added
 - In the voice settings, under "calls", you can now copy a call report, also on a phone. Before, only the call panel of the desktop layout had the report.
