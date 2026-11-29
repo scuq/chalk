@@ -8,9 +8,10 @@
 // signal crypto and the identity key stay in the page.
 //
 // The engine sends audio, and it receives audio, cameras, and screen shares
-// (140-5b). It sends its own camera (140-5c). The own screen share and the
-// microphone settings come in later slices. Until then the methods for them do
-// nothing or report false.
+// (140-5b). It sends its own camera (140-5c). The microphone follows the
+// transmit mode (140-4). The gain and the processing belong to iOS in a native
+// call. The own screen share comes in a later slice. Until then the methods for
+// it do nothing or report false.
 
 import {
   TypeVoiceJoin,
@@ -32,7 +33,7 @@ import { VoiceDiagRing } from "./diag";
 import { closeParked } from "./parked-media";
 import { DEFAULT_DEVICE_PREFS, loadDevicePrefs, type DevicePrefs } from "./device-prefs";
 import type { CallEngine, EnginePeerAudio } from "./engine";
-import type { MicPrefs } from "./mic-prefs";
+import { gateConfig, loadMicPrefs, type MicPrefs } from "./mic-prefs";
 import { Negotiator, type PeerLink } from "./negotiation";
 import {
   NATIVE_CALL_VERSION,
@@ -66,6 +67,8 @@ const MAX_CAMERA_BPS = 1_500_000;
 /** The most tries of a key lookup that throws, and the pause in milliseconds before the second try. */
 const KEY_ATTEMPTS = 5;
 const KEY_RETRY_MS = 100;
+/** The level events of the own microphone stop after this many milliseconds without a request. */
+const METER_IDLE_MS = 1000;
 
 function peerKey(userID: string, deviceID: string): string {
   return `${userID}:${deviceID}`;
@@ -153,6 +156,13 @@ export class NativeVoiceCall implements CallEngine {
   private deafened = false;
   /** 140-5c: the app can send a camera. An older app cannot. */
   canCamera = false;
+  /** 140-4: the app has a transmit gate. An older app always transmits. */
+  canGate = false;
+  private micPrefs: MicPrefs;
+  private micSent = "";
+  private ownLevel = 0;
+  private metering = false;
+  private meterTimer: ReturnType<typeof setTimeout> | null = null;
   /** The camera line is negotiated. It stays when the camera goes off. */
   private hasVideo = false;
   private videoOn = false;
@@ -176,6 +186,7 @@ export class NativeVoiceCall implements CallEngine {
     private readonly events: EventTarget | undefined = typeof window === "undefined" ? undefined : window,
   ) {
     this.bridge = new NativeCallBridge(handler);
+    this.micPrefs = loadMicPrefs();
     this.selfKey = peerKey(o.selfUserID, o.selfDeviceID);
     this.peerKey = o.peerKey ?? pinnedPeerKey(o.transport);
     this.ring = o.diag ?? new VoiceDiagRing();
@@ -205,8 +216,9 @@ export class NativeVoiceCall implements CallEngine {
 
   async join(): Promise<void> {
     if (this.joined || this.closed) return;
-    const { v, camera } = await this.bridge.hello();
+    const { v, camera, mic } = await this.bridge.hello();
     this.canCamera = camera;
+    this.canGate = mic;
     if (v !== NATIVE_CALL_VERSION) {
       throw new Error(`the call engine of the app speaks version ${v}, this page speaks ${NATIVE_CALL_VERSION}`);
     }
@@ -224,6 +236,13 @@ export class NativeVoiceCall implements CallEngine {
       this.unlisten();
       this.unlisten = null;
       throw new Error("chalk cannot use the microphone. Allow it in the iOS Settings for chalk.", { cause: err });
+    }
+    // Before the room hears anything. A gate that the app refuses must not become an open microphone.
+    try {
+      await this.sendGate();
+    } catch (err) {
+      await this.stopNative();
+      throw err;
     }
     // A camera that does not open does not stop the join. The call is then without it.
     if (this.o.startWithVideo && this.canCamera) this.hasVideo = await this.openCamera();
@@ -246,6 +265,8 @@ export class NativeVoiceCall implements CallEngine {
     }));
     this.forceRelay = !!ack.force_relay;
     this.joined = true;
+    // The settings can change while the join runs.
+    void this.applyMicPrefs(this.micPrefs);
     this.diag(
       `native join ack: roster=${(ack.roster ?? []).length} ice_servers=${this.iceServers.length}` +
         ` force_relay=${this.forceRelay}`,
@@ -592,6 +613,12 @@ export class NativeVoiceCall implements CallEngine {
         this.diag(`camera ${e.running ? "runs again" : "taken by the system"}`);
         this.broadcastState();
         return;
+      case "gate":
+        this.o.callbacks.onMicGate?.(e.open);
+        return;
+      case "mic":
+        this.ownLevel = e.level;
+        return;
       case "interrupted":
         this.o.callbacks.onMicInterrupted?.();
         return;
@@ -682,12 +709,39 @@ export class NativeVoiceCall implements CallEngine {
       .catch((err) => console.warn("voice_state:", err));
   }
 
-  setKeyHeld(_held: boolean): void {
-    // Push-to-talk keys need a keyboard. The native engine has no transmit gate yet (140-4).
+  setKeyHeld(held: boolean): void {
+    if (this.joined && this.canGate) this.bridge.key(held).catch((err) => console.warn("native call key:", err));
   }
 
+  /**
+   * micLevel returns the level of the own microphone. The app sends levels only while something
+   * asks: a question starts them, and METER_IDLE_MS without one stops them. An app without levels
+   * gives 0 and not null, because null makes the settings open the microphone a second time.
+   */
   micLevel(): number | null {
-    return null;
+    if (!this.joined || this.closed) return null;
+    if (!this.canGate) return 0;
+    if (this.meterTimer !== null) clearTimeout(this.meterTimer);
+    this.meterTimer = setTimeout(() => this.meter(false), METER_IDLE_MS);
+    this.meter(true);
+    return this.ownLevel;
+  }
+
+  private meter(on: boolean): void {
+    if (this.metering === on) return;
+    this.metering = on;
+    if (!on) this.ownLevel = 0;
+    if (!this.closed) this.bridge.meter(on).catch((err) => console.warn("native call meter:", err));
+  }
+
+  /** sendGate sends the transmit gate to the app, if it changed. */
+  private async sendGate(): Promise<void> {
+    if (!this.canGate) return;
+    const gate = gateConfig(this.micPrefs);
+    const sig = JSON.stringify(gate);
+    if (sig === this.micSent) return;
+    await this.bridge.mic(gate);
+    this.micSent = sig;
   }
 
   /** openCamera opens the camera in the app. A failure goes to onError and returns false. */
@@ -756,7 +810,16 @@ export class NativeVoiceCall implements CallEngine {
     this.bridge.budget(audio, camera).catch((err) => console.warn("native call budget:", err));
   }
 
-  async applyMicPrefs(_next: MicPrefs): Promise<void> {}
+  /** applyMicPrefs sends a changed transmit gate. The gain cannot be set in a native call, and iOS does the processing. */
+  async applyMicPrefs(next: MicPrefs): Promise<void> {
+    this.micPrefs = next;
+    // Before the join has started the app, join itself sends the newest values.
+    if (!this.joined || this.closed) return;
+    await this.sendGate().catch((err) => {
+      this.diag(`gate: ${String(err)}`);
+      this.o.callbacks.onError("chalk could not change the microphone mode of the call.");
+    });
+  }
 
   /** applyDevicePrefs turns to the other camera if the camera is on. The native engine has no other device settings. */
   async applyDevicePrefs(next: DevicePrefs): Promise<void> {

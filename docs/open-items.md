@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -92,7 +92,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 built
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -105,8 +105,8 @@ The call of the iOS app moves from the web view into Swift. Record in
   Swift wakes the page at least every 1 s to 2 s. Call sounds and notification
   sounds play in Swift.
 - The header search is done. `RTCAudioCustomProcessingDelegate` is absent and
-  `RTCAudioDevice` is present. Slice 140-4 must choose a source for the
-  captured samples.
+  `RTCAudioDevice` is present. Slice 140-4 chose WebRTC statistics for the
+  level and not captured samples.
 - Open: each gate run lasted about 3.5 min, not 5 min. A longer run, for
   example 30 min, is not measured.
 - The package `stasel/WebRTC` links into release builds too. The gate is
@@ -240,7 +240,30 @@ The call of the iOS app moves from the web view into Swift. Record in
   long PiP, a speaker change with real voices, a physical iPad, and other
   browsers as the other side. Hardware H.264 decoding is not confirmed,
   because the run did not record the codec. The record is in the phase doc.
-- Slices 140-4, 140-7, 140-8, and 140-9 are not started. Decision of the owner, 29 November 2026: slice 140-9 (the switch for release builds) comes before 140-7 (background blur) and 140-8 (screen share from the phone). Slice 140-4 stays before 140-9. Background blur and screen share from the phone are not part of the first release of the native engine. Before the switch, a parity check must show what the native engine cannot do.
+- Slice 140-4 is built, in Debug builds only: the transmit gate of a native
+  call, with all four modes. Decision of the owner, 29 November 2026: the gate
+  uses the statistics of WebRTC and not an own audio device, and push to talk
+  and push to mute get a hold button on the call screen. In the simulator, the
+  audio level keeps updating while the track is off, and the input gain cannot
+  be set. So the settings hide the gain slider, echo cancellation, noise
+  suppression, and automatic gain control in the app. The gate runs in Swift
+  and looks every 50 ms, so the start of a word can be cut. A missing level
+  counts as silence, and mute wins over the gate. An older app without the
+  gate always transmits. The tests are 2130 web tests and 89 Swift tests. A
+  live run in an iPhone simulator passed. Open on a device: how well the
+  level estimate fits a real voice, the cut at word starts, the hold button
+  with real fingers and with a system gesture, the meter in the settings
+  during a call, an iPad, and VoiceOver. The mute button light has unit tests
+  only. The record and a parity check are in the phase doc.
+- The parity check before slice 140-9 (a reading of the code) found these
+  differences from the web engine: background blur, the choice of the
+  microphone and of other camera devices, a live change of the relay-only
+  setting, the iPad pop-outs, parked media after a dropped WebSocket, and the
+  full diagnostics drawer. If the bridge versions of page and app differ, the
+  join fails and does not fall back to the web engine. Slice 140-9 must add
+  the fallback. Not clear: if the iPad desktop layout shows the web call panel
+  and the native screen at the same time.
+- Slices 140-7, 140-8, and 140-9 are not started. Decision of the owner, 29 November 2026: slice 140-9 (the switch for release builds) comes before 140-7 (background blur) and 140-8 (screen share from the phone). Slice 140-4 stays before 140-9. Background blur and screen share from the phone are not part of the first release of the native engine. Before the switch, a parity check must show what the native engine cannot do.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

@@ -490,8 +490,11 @@ The native engine runs the media of a voice call in the app process:
   The mute, deafen, and speaker state also cross.
   Since slice 140-3b, the volume and the mute flag of each person cross.
   A sound request also crosses, with a sound URL and a volume.
+  Since slice 140-4, the settings of the transmit gate also cross: the mode, the two levels, and the hold time.
+  The state of the push-to-talk key crosses too, and so does the request for microphone levels.
 - These cross from Swift to the page: the local ICE candidates, the connection and signaling states, and the audio level of each peer.
   Interruptions and the audio route also cross.
+  Since slice 140-4, the state of the transmit gate and the level of the own microphone also cross.
 - Slice 140-5b adds received video. The app decodes and draws each received video in the app process.
   The bridge also carries the stream IDs of the received videos, and for each video, if pictures arrive.
   The page also sends the stream IDs of the screen shares, with the volume and the mute flag of their audio.

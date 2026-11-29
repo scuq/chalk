@@ -8,6 +8,7 @@ struct CallScreen: View {
     var video: (String) -> RTCVideoTrack? = { _ in nil }
     var videoRevision = 0
     var pip: CallPip?
+    var hold: (Bool) -> Void = { _ in }
     let send: (CallUIAction) -> Void
     @State private var drag: CGFloat = 0
     // The volume that the slider shows while the finger moves it.
@@ -126,6 +127,9 @@ struct CallScreen: View {
                     pill("pip", pip.active ? "pip.exit" : "pip.enter") { pip.toggle() }
                         .accessibilityLabel(pip.active ? "close picture in picture" : "open picture in picture")
                 }
+            }
+            if let talk = model.talk, !talk.isEmpty, model.mode != "lobby" {
+                CallHold(toTalk: talk == "ptt", muted: model.controls.contains { $0.id == "mute" && $0.pressed }, look: look, low: low, hold: hold)
             }
             if !model.controls.isEmpty {
                 HStack(spacing: 8) { ForEach(model.controls) { control($0) } }
@@ -275,5 +279,41 @@ struct CallRing: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius).strokeBorder(on ? look.accent : look.border, lineWidth: on ? 2 : 1)
+    }
+}
+
+/// The button of push to talk and push to mute (140-4). It counts only while a finger is on it, or after a VoiceOver double tap.
+struct CallHold: View {
+    let toTalk: Bool
+    let muted: Bool
+    let look: CallLook
+    let low: Bool
+    let hold: (Bool) -> Void
+    // A gesture state goes back by itself when the system cancels the touch.
+    @GestureState private var finger = false
+    // VoiceOver cannot hold, so a double tap switches.
+    @State private var switched = false
+    @Environment(\.scenePhase) private var phase
+
+    private var held: Bool { finger || switched }
+    private var text: String { toTalk ? (held ? "talking" : "hold to talk") : (held ? "silent" : "hold to mute") }
+
+    var body: some View {
+        let on = held && !muted
+        Label(muted ? "muted" : text, systemImage: toTalk == held ? "mic.fill" : "mic.slash.fill")
+            .font(look.font(15)).foregroundStyle(on ? look.bg : look.fg)
+            .frame(maxWidth: .infinity, minHeight: low ? 44 : 56)
+            .background(on ? (toTalk ? look.accent : look.warn) : look.bg, in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(look.border) }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($finger) { _, state, _ in state = true })
+            .onChange(of: held) { hold(held) }
+            .onChange(of: phase) { if phase != .active { switched = false; hold(false) } }
+            .onDisappear { hold(false) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(toTalk ? "push to talk" : "push to mute")
+            .accessibilityValue(held ? "on" : "off")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { switched.toggle() }
     }
 }

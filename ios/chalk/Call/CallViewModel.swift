@@ -94,6 +94,8 @@ struct CallViewModel: Codable, Equatable {
     /// All tiles in their order, and the key of the one to show large (140-5d).
     var tiles: [CallTile]?
     var focus: String?
+    /// `ptt` or `ptm` shows the hold button of push to talk or push to mute (140-4). nil or "" shows none.
+    var talk: String?
     var theme: CallTheme
 
     /// The tiles of the call. A page from before 140-5d sends them in three parts.
@@ -107,6 +109,7 @@ struct CallViewModel: Codable, Equatable {
               (0...4).contains(m.columns), (0...4).contains(m.rows), m.stage.count <= 32, m.strip.count <= 32,
               Set((m.stage + m.strip).map(\.key)).count == m.stage.count + m.strip.count,
               m.tiles.map({ $0.count <= 64 && Set($0.map(\.key)).count == $0.count }) ?? true,
+              ["", "ptt", "ptm"].contains(m.talk ?? ""),
               m.theme.scale.isFinite, m.theme.scale > 0.4, m.theme.scale < 3, m.joinedAt.isFinite,
               [m.theme.bg, m.theme.elev, m.theme.fg, m.theme.dim, m.theme.bright, m.theme.deco, m.theme.border,
                m.theme.accent, m.theme.warn, m.theme.error, m.theme.unread].allSatisfy({ CallTheme.rgb($0) != nil })

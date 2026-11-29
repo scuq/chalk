@@ -9,6 +9,7 @@ import { callLayout, cardColumns, stageGrid } from "./phone-call";
 import type { NativeVideo } from "./call";
 import type { RailTile } from "./rail-tiles";
 import type { AudioRoute } from "./native-bridge";
+import type { TransmitMode } from "./vad";
 
 /** The version of the description. The app refuses another version. */
 export const CALL_VIEW_VERSION = 1;
@@ -66,6 +67,8 @@ export interface CallViewModel {
   /** 140-5d: all tiles in their order, and the key of the one to show large, or "". The app arranges them. */
   tiles: CallViewTile[];
   focus: string;
+  /** 140-4: the hold button of push to talk or push to mute, or "". */
+  talk: "" | "ptt" | "ptm";
   theme: CallTheme;
 }
 
@@ -109,6 +112,8 @@ export interface CallViewInput {
   camOn: boolean;
   /** The engine can send a camera. */
   canCamera: boolean;
+  /** 140-4: the transmit mode, or "" for an engine without a gate. */
+  micMode: TransmitMode | "";
   audioRoute: AudioRoute | null;
   routeLabel: (r: AudioRoute) => string;
   keyReady: boolean;
@@ -212,7 +217,9 @@ export function callViewModel(i: CallViewInput): CallViewModel {
 
   const controls: CallViewControl[] = [];
   if (inCall) {
-    controls.push({ id: "mute", label: i.muted ? "muted" : "mute", look: i.muted ? "off" : "normal", pressed: i.muted });
+    // 140-4: with two people there is no own tile, so the button shows that the gate is open.
+    const heard = i.micMode === "vad" && i.micOpen;
+    controls.push({ id: "mute", label: i.muted ? "muted" : "mute", look: i.muted ? "off" : heard ? "on" : "normal", pressed: i.muted });
     controls.push({ id: "deafen", label: i.deafened ? "deafened" : "deafen", look: i.deafened ? "off" : "normal", pressed: i.deafened });
     if (i.audioRoute !== null) {
       const on = i.audioRoute === "speaker";
@@ -258,6 +265,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     // Your own screen share is not shown back to you.
     tiles: inCall ? i.tiles.filter((t) => !(t.isSelf && t.isScreen)).map(tile) : [],
     focus,
+    talk: inCall && (i.micMode === "ptt" || i.micMode === "ptm") ? i.micMode : "",
     theme: i.theme,
   };
 }

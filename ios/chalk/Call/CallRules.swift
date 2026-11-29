@@ -67,6 +67,10 @@ enum CallRequest: Equatable {
     case budget(audio: Int, camera: Int)
     /// 140-3b: one sound file to play, at volume 0...1. The parser accepts an https url only. The bridge checks that url has the server origin.
     case sound(url: URL, volume: Double)
+    /// 140-4: the settings of the transmit gate, the key of push to talk, and the level events for the meter.
+    case mic(MicConfig)
+    case key(held: Bool)
+    case meter(Bool)
 
     /// Returns the request in body, or nil if body is not a request with a valid shape.
     init?(_ body: Any) {
@@ -147,6 +151,18 @@ enum CallRequest: Equatable {
             guard let s = b["url"] as? String, s.count <= 2048, let url = URL(string: s), url.scheme == "https",
                   let v = b["volume"] as? Double, v.isFinite else { return nil }
             self = .sound(url: url, volume: min(max(v, 0), 1))
+        case "mic":
+            guard let name = b["mode"] as? String, let mode = MicMode(rawValue: name),
+                  let open = b["open"] as? Double, let close = b["close"] as? Double, let hold = b["hold"] as? Double,
+                  open.isFinite, close.isFinite, hold.isFinite else { return nil }
+            let top = min(max(open, 0), 1)
+            self = .mic(MicConfig(mode: mode, open: top, close: min(max(close, 0), top), hold: min(max(hold, 0), 2000) / 1000))
+        case "key":
+            guard let held = flag("held") else { return nil }
+            self = .key(held: held)
+        case "meter":
+            guard let on = flag("on") else { return nil }
+            self = .meter(on)
         default:
             return nil
         }
@@ -183,6 +199,16 @@ enum CallEvent {
     /// 140-5c: the system took the camera away (false), or gave it back (true).
     static func camera(running: Bool) -> [String: Any] {
         ["type": "camera", "running": running]
+    }
+
+    /// 140-4: the gate opened or closed.
+    static func gate(open: Bool) -> [String: Any] {
+        ["type": "gate", "open": open]
+    }
+
+    /// 140-4: the level of the own microphone, for the meter.
+    static func mic(level: Double) -> [String: Any] {
+        ["type": "mic", "level": min(max(level, 0), 1)]
     }
 
     static let interrupted: [String: Any] = ["type": "interrupted"]

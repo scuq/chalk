@@ -9,6 +9,7 @@ import type { ChannelSummary, VoiceParticipant } from "../state/types";
 import { callViewModel, focusOf, withNativeVideo, type CallTheme } from "../voice/call-view";
 import { colorHex, fontKind, isDark, listenUIActions, nativeViewHandler, type CallUIAction } from "../voice/native-view";
 import { flippedFacing, useDevicePrefs } from "../voice/device-prefs";
+import { useMicPrefs } from "../voice/mic-prefs";
 import { railTiles } from "../voice/rail-tiles";
 import { voiceSession } from "../voice/session";
 import { occupantName } from "./Sidebar";
@@ -111,6 +112,7 @@ function Face({ channelID, id, controller, sent }: { channelID: string; id: stri
 export function NativeCallView(p: Props) {
   const snap = useVoiceSession();
   const [dev, setDev] = useDevicePrefs();
+  const [mic] = useMicPrefs();
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [personKey, setPersonKey] = useState<string | null>(null);
   const [covered, setCovered] = useState(() => document.querySelector(COVER) !== null);
@@ -159,6 +161,7 @@ export function NativeCallView(p: Props) {
     deafened: snap.deafened,
     camOn: snap.camOn,
     canCamera: voiceSession.canCamera,
+    micMode: voiceSession.canGate ? mic.mode : "",
     audioRoute: snap.audioRoute,
     routeLabel,
     keyReady: p.keyReady,

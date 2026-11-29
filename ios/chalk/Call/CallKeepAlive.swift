@@ -45,6 +45,16 @@ final class CallKeepAlive {
         }
     }
 
+    /// Returns the peak of the microphone in the last 100 ms, from 0 to 1, or nil if the statistics have no level. It also moves while the track is off (140-4).
+    func microphonePeak() async -> Double? {
+        guard let source = sender.senders.first else { return nil }
+        let report: RTCStatisticsReport = await withCheckedContinuation { done in
+            sender.statistics(for: source) { done.resume(returning: $0) }
+        }
+        return report.statistics.values.first { $0.type == "media-source" }
+            .flatMap { ($0.values["audioLevel"] as? NSNumber)?.doubleValue }
+    }
+
     func close() {
         sender.close()
         receiver.close()

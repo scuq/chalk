@@ -17,6 +17,8 @@ export const CALL_HANDLER = "chalkCall";
 /** The name of the window event that carries the events of the app. */
 export const CALL_EVENT = "chalk-ios-call";
 
+import type { GateConfig } from "./vad";
+
 interface ReplyHandler {
   postMessage(msg: unknown): Promise<unknown>;
 }
@@ -55,6 +57,8 @@ export type NativeCallEvent =
   | { type: "levels"; levels: Record<string, number> }
   | { type: "videos"; key: string; videos: NativeVideoState[] }
   | { type: "camera"; running: boolean }
+  | { type: "gate"; open: boolean }
+  | { type: "mic"; level: number }
   | { type: "interrupted" }
   | { type: "route"; output: AudioRoute };
 
@@ -118,6 +122,10 @@ export function parseCallEvent(detail: unknown): NativeCallEvent | null {
     }
     case "camera":
       return typeof detail.running === "boolean" ? { type: "camera", running: detail.running } : null;
+    case "gate":
+      return typeof detail.open === "boolean" ? { type: "gate", open: detail.open } : null;
+    case "mic":
+      return typeof detail.level === "number" && detail.level >= 0 && detail.level <= 1 ? { type: "mic", level: detail.level } : null;
     case "interrupted":
       return { type: "interrupted" };
     case "route":
@@ -151,11 +159,11 @@ export class NativeCallBridge {
     if ((await this.request(msg)) !== true) throw new Error(`native call: ${String(msg.op)} refused`);
   }
 
-  /** hello returns the bridge version of the app, and whether it can send a camera. */
-  async hello(): Promise<{ v: number; camera: boolean }> {
+  /** hello returns the bridge version of the app, whether it can send a camera, and whether it has a transmit gate (140-4). */
+  async hello(): Promise<{ v: number; camera: boolean; mic: boolean }> {
     const r = await this.request({ op: "hello" });
     if (!isObj(r) || typeof r.v !== "number") throw new Error("native call: bad hello reply");
-    return { v: r.v, camera: r.camera === true };
+    return { v: r.v, camera: r.camera === true, mic: r.mic === true };
   }
 
   /** start opens the microphone and the audio session. */
@@ -235,6 +243,21 @@ export class NativeCallBridge {
   /** budget sets the highest bit rates of the own microphone and camera for each peer, in bit/s. */
   budget(audio: number, camera: number): Promise<void> {
     return this.ok({ op: "budget", audio, camera });
+  }
+
+  /** mic sets the transmit gate (140-4). holdMs is in milliseconds. */
+  mic(gate: GateConfig): Promise<void> {
+    return this.ok({ op: "mic", mode: gate.mode, open: gate.vadOpen, close: gate.vadClose, hold: gate.holdMs });
+  }
+
+  /** key reports the key of push to talk and push to mute. */
+  key(held: boolean): Promise<void> {
+    return this.ok({ op: "key", held });
+  }
+
+  /** meter turns the level events of the own microphone on and off. */
+  meter(on: boolean): Promise<void> {
+    return this.ok({ op: "meter", on });
   }
 
   /** sound plays one sound file of the server origin at volume 0..1. */

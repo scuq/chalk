@@ -53,6 +53,7 @@ struct ChalkWebView: UIViewRepresentable {
         if let callScreen {
             context.coordinator.callScreen = callScreen
             callScreen.stopCall = { [weak engine] in engine?.stop() }
+            callScreen.hold = { [weak engine] in engine?.setButton(held: $0) }
             engine.onVideoChange = { [weak callScreen] in callScreen?.videoRevision += 1 }
             callScreen.video = { [weak engine] in engine?.video($0) }
             engine.onLevels = { [weak engine, weak callScreen] levels in

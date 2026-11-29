@@ -13,6 +13,8 @@ final class CallScreenState {
     private(set) var faces: [String: UIImage] = [:]
     /// Goes up when a video starts or stops. The screen reads it, so it looks for its videos again.
     var videoRevision = 0
+    /// 140-4: receives the state of the hold button. True means held.
+    @ObservationIgnored var hold: (Bool) -> Void = { _ in }
     /// 140-6: the picture-in-picture window of the call.
     @ObservationIgnored let pip = CallPip()
     @ObservationIgnored weak var webView: WKWebView?
@@ -49,6 +51,7 @@ final class CallScreenState {
     func hide() {
         leaveTask?.cancel()
         model = nil
+        hold(false)
     }
 
     /// Forgets everything of the page, for example at a page load or a crash.

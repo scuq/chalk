@@ -72,6 +72,17 @@ final class NativeCallEngine {
     /// 140-6: runs when the call ends.
     var onEnd: () -> Void = {}
     private var budget: (audio: Int, camera: Int)?
+    /// 140-4: the transmit gate. The page sends the settings before it joins the room, so nobody hears more than the user wants.
+    private var micConfig = MicConfig()
+    private var gate = MicGate(open: true)
+    private var micMuted = false
+    /// True while the keyboard key (reported by the page) or the hold button of the call screen is down.
+    private var keyHeld = false
+    private var buttonHeld = false
+    private var metering = false
+    private var micTask: Task<Void, Never>?
+    /// The time between two looks at the microphone level, in seconds. The start of a word can be cut before the gate looks.
+    private static let micSeconds = 0.05
     private var appObservers: [NSObjectProtocol] = []
     /// The loudspeaker is the default, so a phone away from the ear plays the call.
     private var speakerOn = true
@@ -85,7 +96,7 @@ final class NativeCallEngine {
     func handle(_ request: CallRequest) async throws -> Any {
         switch request {
         case .hello:
-            return ["v": CallProtocol.version, "camera": true]
+            return ["v": CallProtocol.version, "camera": true, "mic": true]
         case .start(let muted):
             try await start(muted: muted)
             return true
@@ -125,7 +136,8 @@ final class NativeCallEngine {
             peerAudio.removeValue(forKey: key)
             return true
         case .muted(let muted):
-            track?.isEnabled = !muted
+            micMuted = muted
+            applyGate()
             return true
         case .deafened(let deafened):
             self.deafened = deafened
@@ -145,6 +157,21 @@ final class NativeCallEngine {
         case .budget(let audio, let camera):
             budget = (audio, camera)
             for entry in peers.values { applyBudget(entry.pc) }
+            return true
+        case .mic(let config):
+            micConfig = config
+            gate = MicGate.closed.next(config, level: 0, held: keyHeld || buttonHeld, now: ProcessInfo.processInfo.systemUptime)
+            applyGate()
+            emit(CallEvent.gate(open: gate.open))
+            runMic()
+            return true
+        case .key(let held):
+            keyHeld = held
+            stepGate(level: nil)
+            return true
+        case .meter(let on):
+            metering = on
+            runMic()
             return true
         case .sound(let url, let volume):
             try await playSound(url, volume: volume)
@@ -168,6 +195,7 @@ final class NativeCallEngine {
         let source = factory.audioSource(with: Self.noConstraints)
         let track = factory.audioTrack(with: source, trackId: "chalk-mic")
         track.isEnabled = !muted
+        micMuted = muted
         self.factory = factory
         self.track = track
         deafened = false
@@ -219,6 +247,13 @@ final class NativeCallEngine {
 
     /// Closes every peer connection and the microphone. A second call does nothing.
     func stop() {
+        micTask?.cancel()
+        micTask = nil
+        micConfig = MicConfig()
+        gate = MicGate(open: true)
+        keyHeld = false
+        buttonHeld = false
+        metering = false
         levelTask?.cancel()
         levelTask = nil
         if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
@@ -480,6 +515,64 @@ final class NativeCallEngine {
     private func isScreenAudio(_ trackID: String, key: String) -> Bool {
         guard let stream = audioStreams[key]?[trackID] else { return false }
         return screenAudio[key]?.streams.contains(stream) ?? false
+    }
+
+    // MARK: transmit gate
+
+    /// The hold button of the call screen.
+    func setButton(held: Bool) {
+        guard factory != nil, held != buttonHeld else { return }
+        buttonHeld = held
+        stepGate(level: nil)
+    }
+
+    private func applyGate() {
+        track?.isEnabled = !micMuted && gate.open
+    }
+
+    /// Decides again. Without a level, only the key and the time count.
+    private func stepGate(level: Double?) {
+        // A key says nothing about the level, so it must not move a gate that follows the level.
+        if micConfig.mode == .vad, level == nil { return }
+        let next = gate.next(
+            micConfig, level: level ?? 0, held: keyHeld || buttonHeld, now: ProcessInfo.processInfo.systemUptime)
+        let changed = next.open != gate.open
+        gate = next
+        guard changed else { return }
+        applyGate()
+        emit(CallEvent.gate(open: gate.open))
+    }
+
+    /// Looks at the microphone while the gate or the meter needs it.
+    private func runMic() {
+        let needed = metering || micConfig.mode == .vad || micConfig.mode == .ptt
+        guard needed else {
+            micTask?.cancel()
+            micTask = nil
+            return
+        }
+        guard micTask == nil, factory != nil else { return }
+        micTask = Task { @MainActor [weak self] in
+            var last = 0.0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.micSeconds))
+                guard !Task.isCancelled, let self else { return }
+                var level: Double?
+                if self.metering || self.micConfig.mode == .vad {
+                    let peak = await self.keepAlive?.microphonePeak()
+                    // The call can end while the statistics are read.
+                    guard !Task.isCancelled else { return }
+                    // Without a level the gate must close, so a failure counts as silence.
+                    level = self.micMuted ? 0 : MicGate.level(peak: peak ?? 0)
+                }
+                self.stepGate(level: level)
+                let now = ProcessInfo.processInfo.systemUptime
+                if self.metering, let level, now - last >= 0.09 {
+                    last = now
+                    self.emit(CallEvent.mic(level: level))
+                }
+            }
+        }
     }
 
     // MARK: audio route

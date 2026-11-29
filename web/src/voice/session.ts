@@ -937,6 +937,11 @@ class VoiceSessionImpl {
     return this.call !== null && this.call.canCamera !== false;
   }
 
+  /** canGate reports whether a native call runs whose microphone follows the transmit mode (140-4). */
+  get canGate(): boolean {
+    return this.call?.canGate === true;
+  }
+
   clearError(): void {
     if (this.s.error !== null) this.set({ error: null });
   }

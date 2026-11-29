@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { NativeVoiceCall } from "./native-call";
 import { CALL_EVENT } from "./native-bridge";
 import { bytesToBase64, sealSignal, type VoiceEnvelopeCrypto } from "./signal-crypto";
+import { DEFAULT_MIC_PREFS } from "./mic-prefs";
 import { DEFAULT_DEVICE_PREFS } from "./device-prefs";
 import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
 import type { Frame } from "../proto";
@@ -47,6 +48,9 @@ class FakeApp {
   /** null is an app without a camera engine, false one whose camera does not open. */
   camera: boolean | null = null;
   cameras: string[] = [];
+  /** null is an app without a transmit gate. false is an app that refuses it. */
+  mic: boolean | null = null;
+  gates: string[] = [];
   budgets: string[] = [];
 
   constructor(private readonly fingerprint: string) {}
@@ -57,7 +61,15 @@ class FakeApp {
     this.ops.push(String(m.op));
     switch (m.op) {
       case "hello":
-        return this.camera === null ? { v: 1 } : { v: 1, camera: true };
+        return { v: 1, ...(this.camera === null ? {} : { camera: true }), ...(this.mic === null ? {} : { mic: true }) };
+      case "mic":
+        if (this.mic === false) throw new Error("refused");
+        this.gates.push(`${m.mode} ${m.open} ${m.close} ${m.hold}`);
+        return true;
+      case "key":
+      case "meter":
+        this.gates.push(`${m.op} ${m.held ?? m.on}`);
+        return true;
       case "camera":
         this.cameras.push(`${m.on} ${m.front}`);
         if (this.camera === false && m.on) throw new Error("no camera");
@@ -552,4 +564,67 @@ test("a missing identity is not tried again", async () => {
   const { bob, offers, lookups } = await secondOffer(() => Promise.resolve(null));
   assert.deepEqual([lookups(), offers()], [1, 1]);
   assert.match(bob.errors[0], /identity check failed/);
+});
+
+async function gateSide(mic: boolean | null) {
+  const n = ++pairs;
+  const bob = await makeSide(`bob${n}`, "BB");
+  const alice = await makeSide(`alice${n}`, "AA");
+  alice.app.mic = mic;
+  connect([alice, bob], new Map([[alice, [bob]]]), new Map([[alice.user, alice.ident.wire], [bob.user, bob.ident.wire]]));
+  const open: boolean[] = [];
+  (alice.call as unknown as { o: VoiceCallOptions }).o.callbacks.onMicGate = (o) => open.push(o);
+  await bob.call!.join();
+  return { alice, open, fire: (detail: unknown) => alice.events.dispatchEvent(new CustomEvent(CALL_EVENT, { detail })) };
+}
+const VAD = { ...DEFAULT_MIC_PREFS, mode: "vad" as const };
+
+test("the transmit gate reaches the app before the room and before any peer", async () => {
+  const { alice } = await gateSide(true);
+  await alice.call!.applyMicPrefs(VAD);
+  assert.deepEqual(alice.app.gates, [], "nothing before the start");
+  await alice.call!.join();
+  await settle();
+  assert.deepEqual(alice.app.gates, ["vad 0.2 0.08 300"]);
+  const ops = alice.app.ops;
+  assert.ok(ops.indexOf("start") < ops.indexOf("mic") && ops.indexOf("mic") < ops.indexOf("peer"), ops.join(" "));
+  await alice.call!.applyMicPrefs(VAD);
+  await alice.call!.applyMicPrefs({ ...VAD, gain: 2 });
+  assert.equal(alice.app.gates.length, 1, "only a changed gate is sent");
+  await alice.call!.applyMicPrefs({ ...VAD, mode: "ptt", holdMs: 100 });
+  alice.call!.setKeyHeld(true);
+  assert.deepEqual(alice.app.gates.slice(1), ["ptt 0.2 0.08 100", "key true"]);
+});
+
+test("a gate that the app refuses stops the join and the microphone", async () => {
+  const { alice } = await gateSide(false);
+  await assert.rejects(alice.call!.join(), /refused/);
+  assert.equal(alice.app.started, false);
+  assert.equal(alice.requests.some((r) => r.type === "voice_join"), false);
+});
+
+test("an app without a gate gets no gate request and no second microphone", async () => {
+  const { alice } = await gateSide(null);
+  assert.equal(alice.call!.micLevel(), null, "no call yet");
+  await alice.call!.join();
+  alice.call!.setKeyHeld(true);
+  assert.deepEqual([alice.call!.canGate, alice.call!.micLevel(), alice.app.gates], [false, 0, []]);
+});
+
+test("the gate and the level of the app reach the session, and the levels stop when nobody asks", async () => {
+  const { alice, open, fire } = await gateSide(true);
+  await alice.call!.join();
+  fire({ type: "gate", open: false });
+  fire({ type: "gate", open: "x" });
+  fire({ type: "gate", open: true });
+  assert.deepEqual(open, [false, true]);
+  assert.equal(alice.call!.micLevel(), 0);
+  alice.call!.micLevel();
+  fire({ type: "mic", level: 0.4 });
+  fire({ type: "mic", level: 7 });
+  assert.equal(alice.call!.micLevel(), 0.4);
+  const meter = () => alice.app.gates.filter((g) => g.startsWith("meter"));
+  assert.deepEqual(meter(), ["meter true"]);
+  await new Promise((r) => setTimeout(r, 1300));
+  assert.deepEqual(meter(), ["meter true", "meter false"]);
 });

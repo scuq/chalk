@@ -12,7 +12,7 @@ const base = (over: Partial<CallViewInput> = {}): CallViewInput => ({
   room: "r", title: "lounge", phase: "in-call", sessionRoom: "r", sessionName: "lounge", joinedAt: 1000,
   tiles: [tile("me:a", { isSelf: true }), tile("bob:b", { part: { muted: true } as RailTile["part"] })],
   focusKey: null, personKey: null, nameOf: (u) => (u === "me" ? "you" : u), faces: { bob: "pic" }, roster: [],
-  speaking: {}, micOpen: true, muted: false, deafened: false, camOn: false, canCamera: false, audioRoute: "speaker",
+  speaking: {}, micOpen: true, muted: false, deafened: false, camOn: false, canCamera: false, micMode: "", audioRoute: "speaker",
   routeLabel: (r) => (r === "receiver" ? "earpiece" : r), keyReady: true, error: "", chatUnread: false,
   audioFor: () => ({ volume: 0.5, muted: true, screenVolume: 1.5, screenMuted: false }), theme, ...over,
 });
@@ -103,4 +103,19 @@ test("a screen share is large until the user chooses", () => {
   const m = callViewModel(base({ tiles, personKey: "bob:b:screen" }));
   assert.deepEqual([m.focus, m.person?.large, m.tiles.map((t) => t.key)], ["bob:b:screen", "show everybody", ["me:a", "bob:b", "bob:b:screen"]]);
   assert.deepEqual([callViewModel(base({ tiles, phase: "idle" })).focus, callViewModel(base({ tiles, phase: "idle" })).tiles], ["", []]);
+});
+
+test("the hold button is for push to talk and push to mute in a call only", () => {
+  const talk = (o: Partial<CallViewInput>) => callViewModel(base(o)).talk;
+  assert.deepEqual([talk({ micMode: "ptt" }), talk({ micMode: "ptm" })], ["ptt", "ptm"]);
+  assert.deepEqual([talk({ micMode: "vad" }), talk({ micMode: "continuous" }), talk({ micMode: "" })], ["", "", ""]);
+  assert.equal(talk({ micMode: "ptt", phase: "idle", sessionRoom: null }), "");
+});
+
+test("the mute button lights while the voice gate is open", () => {
+  const look = (o: Partial<CallViewInput>) => callViewModel(base(o)).controls.find((c) => c.id === "mute")?.look;
+  assert.equal(look({ micMode: "vad", micOpen: true }), "on");
+  assert.equal(look({ micMode: "vad", micOpen: false }), "normal");
+  assert.equal(look({ micMode: "vad", micOpen: true, muted: true }), "off");
+  assert.equal(look({ micMode: "continuous", micOpen: true }), "normal");
 });

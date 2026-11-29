@@ -21,6 +21,7 @@ import { MAX_GAIN, MAX_HOLD_MS, MIN_GAIN, useMicPrefs, type MicPrefs } from "../
 import { MicChain } from "../voice/mic-chain";
 import { resolveDeviceId } from "../voice/device-resolve";
 import { describeMediaError } from "../voice/call";
+import { nativeCallHandler } from "../voice/native-bridge";
 import { voiceSession } from "../voice/session";
 import { TRANSMIT_LABELS, TRANSMIT_MODES, isTransmitMode } from "../voice/vad";
 import { isTypingTarget, keyLabel } from "../voice/hotkeys";
@@ -633,6 +634,7 @@ interface MicSettingsProps {
 
 export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettingsProps) {
   const [mic, setMic] = useMicPrefs();
+  const nativeMic = nativeCallHandler() !== null;
   const [dev, setDev] = useDevicePrefs();
   const devices = useMediaDevices();
 
@@ -682,6 +684,8 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
             />
           )}
 
+          {/* 140-4: in a native call the input gain cannot be set, and iOS does the echo cancellation, noise suppression, and automatic gain control. These settings have no effect there. */}
+          {!nativeMic && (
           <div class="chalk-profile-field">
             <label class="chalk-profile-label" for="mic-gain">
               input volume
@@ -703,6 +707,7 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               data-testid="mic-gain"
             />
           </div>
+          )}
 
           <MicMeter mic={mic} setMic={setMic} />
 
@@ -765,6 +770,8 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
             </div>
           )}
 
+          {!nativeMic && (
+            <>
           <div class="chalk-profile-field">
             <label class="chalk-profile-checkbox-label">
               <input
@@ -817,6 +824,8 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               </span>
             </label>
           </div>
+            </>
+          )}
         </>
       )}
 

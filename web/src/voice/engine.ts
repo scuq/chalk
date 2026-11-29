@@ -27,6 +27,8 @@ export interface CallEngine {
   readonly joinedWithVideo: boolean;
   /** 140-5c: false for a native engine that cannot send a camera. Absent is true. */
   readonly canCamera?: boolean;
+  /** 140-4: only a native engine has it. True if its microphone follows the transmit mode. */
+  readonly canGate?: boolean;
 
   join(): Promise<void>;
   leave(): Promise<void>;

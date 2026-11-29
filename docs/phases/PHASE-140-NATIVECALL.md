@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slices 140-4, 140-7, 140-8, and 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built, and a live run in an iPhone simulator passed. Its checks on a device are open (see "140-4 record"). Slices 140-7, 140-8, and 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -48,7 +48,7 @@ New folder `ios/chalk/Call/` (iOS target only):
 
 - `CallEngine.swift`: the peer map, the peer connection factory, and the operations of the bridge.
 - `CallAudio.swift`: the audio session (`playAndRecord`, voice chat mode), interruptions, and route changes.
-- `CallMic.swift`: input gain, the voice-activity gate, and the microphone level, on the captured samples.
+- `MicGate.swift`: the transmit gate (slice 140-4). It decides from the microphone level that WebRTC statistics give. The engine runs it in `CallEngine.swift`. The file `CallMic.swift` does not exist, because the gate does not work on captured samples (see "140-4 record").
 - `CallCamera.swift`: the camera capturer, front and back, and camera access in the background.
 - `CallBlur.swift`: person segmentation with the Vision framework, between the capturer and the video source.
 - `CallScreen.swift`, `CallViewModel.swift`, and `CallViewBridge.swift`: the call screen (slice 140-5a, see "140-5a record").
@@ -152,7 +152,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | built (see "140-2 record") |
 | 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
 | 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
-| 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
+| 140-4 | The transmit gate (all four modes), the hold button, and the level meter. The gate is a port of `nextGate` in `vad.ts` with the same test cases. Input gain is not possible (see "140-4 record"). | built, live run in a simulator passed, device checks open (see "140-4 record") |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
@@ -1035,6 +1035,93 @@ The owner did not test these:
 - Other browsers as the other side.
 - Hardware H.264 decoding in the background (the codec was not recorded).
 
+## 140-4 record
+
+### Decision
+
+Decision of the owner, 29 November 2026: the gate uses the statistics of WebRTC and not an own audio device. Push to talk and push to mute get a hold button on the call screen. The tested audio path does not change.
+
+### Measured in the simulator
+
+- The media-source audio level keeps updating while the track is off, about 10 times each second. So the gate can read the level of a closed microphone.
+- The input gain cannot be set (`isInputGainSettable` is false). This was measured in the simulator only.
+- So the gain slider has no effect in a native call. In the app, the settings hide it. They also hide echo cancellation, noise suppression, and automatic gain control, because iOS does these itself in a native call.
+
+### Design
+
+- `MicGate` in `ios/chalk/Call/MicGate.swift` is a port of `nextGate` in `web/src/voice/vad.ts`, with the same test cases.
+- The gate runs in Swift, because the page sleeps in the background.
+- The level is the WebRTC peak divided by 2. This is an estimate for the RMS scale of the web thresholds.
+- The gate looks every 50 ms, so the start of a word can be cut.
+- A hello reply with `"mic": true` tells the page that the app has the gate. The new requests are `mic` (the settings), `key` (the key of push to talk), and `meter`. The new events are `gate` and `mic` (the level).
+- The meter in the settings reads the level of the running call. A request starts the events, and they stop after 1 s without a request. So the settings do not open a second microphone during a native call.
+- With "when i speak", the mute button lights while the gate is open. The own tile follows the gate too.
+- VoiceOver switches the hold button with a double tap.
+
+### Fails toward silence
+
+- The settings reach the app before the room join and before any peer.
+- An app that has a gate but refuses the settings stops the join.
+- A missing level counts as silence.
+- Mute wins over the gate.
+- The held button ends when the touch is cancelled, when the screen hides, or when the app is not active.
+- In push to talk, while the call screen is closed (chat), there is no button, so nothing is sent. The same holds in the background.
+- An older app without the gate (a hello without `"mic"`) always transmits, as before.
+
+### Tests
+
+- 10 new Swift tests (89 in total), on both simulators.
+- 6 new web tests (2130 in total).
+- Debug and Release device builds succeed.
+- Live run in an iPhone simulator, with a browser as the other side. The table shows the energy that the browser received, in units of 1e-6 of WebRTC energy. The open values depend on the room noise.
+
+| Mode and step | Energy received |
+| --- | --- |
+| Push to talk, idle | 0.004 |
+| Push to talk, held | 418 |
+| Push to talk, released | 0.003 |
+| Push to talk, held while muted | 0.003 |
+| Push to talk, background | 0.003 |
+| Push to mute, idle | 656 |
+| Push to mute, held | 0.004 |
+| Push to mute, released | 11710 |
+| "When i speak", threshold above the noise | 0.004 |
+| "When i speak", threshold below the noise | 1150 |
+| "When i speak", background | 258 |
+| Always on | 371 |
+
+The mute button light came after this run. It has unit tests only.
+
+### Still open on a device
+
+- How well the factor 2 fits a real voice.
+- The cut at the start of a word.
+- The hold button with real fingers and with a system gesture.
+- The meter in the settings during a call.
+- An iPad.
+- VoiceOver.
+
+## Parity check
+
+This is a reading of the code before slice 140-9, not a run. It lists what a call in the app can do today with the web engine and not with the native engine, after slice 140-4.
+
+- Background blur. Slice 140-7 adds it.
+- The choice of the microphone, and of a camera device other than front and back.
+- A live change of the relay-only setting. In the native engine it applies to new connections.
+- The board and tile pop-outs on the iPad desktop layout. The native engine gives PiP instead.
+- Parked media after a dropped WebSocket. In the native engine the call ends and joins again.
+- The full diagnostics drawer.
+
+Items that are probably not a loss or are not run:
+
+- Own screen share. Safari has no `getDisplayMedia`, and the phone hides the button, so probably nothing is lost. This is not verified on a device.
+- A boost above 100 % and the hidden share (it still decodes natively) are not run.
+
+Faults and unknowns:
+
+- If the bridge versions of the page and the app differ, the join fails. It does not fall back to the web engine. Slice 140-9 must add the fallback.
+- Not clear: if the iPad desktop layout shows the web call panel and the native screen at the same time.
+
 ## Open points
 
 - Camera copy during a share: candidate for a later slice, not fixed in 140-5b.
@@ -1043,11 +1130,7 @@ The owner did not test these:
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
-- Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:
-  - An own audio device through `RTCAudioDevice`. The app does capture and playback itself, with voice processing in `AVAudioEngine`. It gives full access to the samples and is the largest work.
-  - The microphone level from WebRTC statistics (the `media-source` audio level), polled about every 100 ms. The gate switches the track on and off. Input gain works only where iOS lets the app set the input gain. It is the smallest work, and the gate is coarser than the 20 ms gate of the web.
-  - The LiveKit package, which has the hook. The owner chose `stasel/WebRTC` over it.
-  - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
+- Slice 140-4 chose the statistics option, on 29 November 2026. The other options are not built. The own audio device follows only if the gate is too slow in practice (see "140-4 record").
 - The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, slice 140-3b added two requests, and slice 140-5a added the `chalkCallView` handler. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` read the identity with `fetchIdentity` and not through the pin store. Slice 142-4 fixed this for both engines: they now get the key through `peerKey`, and a member uses the pin store. A guest trusts the first key of each person in the session. The native engine in the iOS app was not run with a replaced identity.
