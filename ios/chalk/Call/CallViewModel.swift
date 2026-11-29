@@ -17,10 +17,12 @@ struct CallTile: Codable, Equatable, Identifiable {
     var video: Bool
     /// The reference of the video to draw (140-5b). nil or "" is no video.
     var source: String?
+    /// True for the own front camera, which the user sees as in a mirror (140-5c).
+    var mirror: Bool?
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
-        case key, name, letter, face, badge, speaking, video, source
+        case key, name, letter, face, badge, speaking, video, source, mirror
         case isSelf = "self"
     }
 }
@@ -85,6 +87,8 @@ struct CallViewModel: Codable, Equatable {
     var lobby: CallLobby
     var error: String
     var chatUnread: Bool
+    /// True shows the button that turns to the other camera (140-5c).
+    var canFlip: Bool?
     var controls: [CallControl]
     var person: CallPerson?
     var theme: CallTheme
@@ -114,7 +118,7 @@ struct CallViewModel: Codable, Equatable {
 
 /// What the user did on the call screen, as the detail of the window event.
 enum CallUIAction: Equatable {
-    case close, chat, settings, join, personClose, personMute, personLarge
+    case close, chat, settings, join, flip, personClose, personMute, personLarge
     case control(String)
     case tile(String)
     case tileDouble(String)
@@ -130,6 +134,7 @@ enum CallUIAction: Equatable {
         case .chat: ["action": "chat"]
         case .settings: ["action": "settings"]
         case .join: ["action": "join"]
+        case .flip: ["action": "flip"]
         case .personClose: ["action": "person-close"]
         case .personMute: ["action": "person-mute"]
         case .personLarge: ["action": "person-large"]

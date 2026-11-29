@@ -15,6 +15,11 @@ enum CallProtocol {
     static let levelSeconds = 0.25
     /// The longest peer key that the app accepts. A key is "userID:deviceID".
     static let maxKeyLength = 200
+
+    /// Returns how much smaller the camera picture is sent at a bit rate. A large picture at a low rate is not smooth.
+    static func cameraScale(_ bitsPerSecond: Int) -> Double {
+        bitsPerSecond < 350_000 ? 4 : bitsPerSecond < 900_000 ? 2 : 1
+    }
 }
 
 /// One ICE server, as the page sends it.
@@ -56,6 +61,10 @@ enum CallRequest: Equatable {
     case volume(key: String, volume: Double, muted: Bool)
     /// 140-5b: the playback of the program audio that comes with the screen shares of one peer.
     case screenVolume(key: String, streams: [String], volume: Double, muted: Bool)
+    /// 140-5c: opens or closes the own camera. front is the camera on the side of the screen.
+    case camera(on: Bool, front: Bool)
+    /// 140-5c: the highest bit rates of the microphone and the camera for each peer, in bit/s.
+    case budget(audio: Int, camera: Int)
     /// 140-3b: one sound file to play, at volume 0...1. The parser accepts an https url only. The bridge checks that url has the server origin.
     case sound(url: URL, volume: Double)
 
@@ -128,6 +137,12 @@ enum CallRequest: Equatable {
             guard let k = key(), let list = b["streams"] as? [String], list.count <= 16,
                   let v = b["volume"] as? Double, v.isFinite, let m = flag("muted") else { return nil }
             self = .screenVolume(key: k, streams: list, volume: min(max(v, 0), 2), muted: m)
+        case "camera":
+            guard let on = flag("on"), let front = flag("front") else { return nil }
+            self = .camera(on: on, front: front)
+        case "budget":
+            guard let a = b["audio"] as? Double, let c = b["camera"] as? Double, a.isFinite, c.isFinite else { return nil }
+            self = .budget(audio: Int(min(max(a, 6_000), 510_000)), camera: Int(min(max(c, 30_000), 8_000_000)))
         case "sound":
             guard let s = b["url"] as? String, s.count <= 2048, let url = URL(string: s), url.scheme == "https",
                   let v = b["volume"] as? Double, v.isFinite else { return nil }
@@ -163,6 +178,11 @@ enum CallEvent {
     /// 140-5b: the videos that a peer sends now.
     static func videos(key: String, videos: [VideoState]) -> [String: Any] {
         ["type": "videos", "key": key, "videos": videos.map(\.detail)]
+    }
+
+    /// 140-5c: the system took the camera away (false), or gave it back (true).
+    static func camera(running: Bool) -> [String: Any] {
+        ["type": "camera", "running": running]
     }
 
     static let interrupted: [String: Any] = ["type": "interrupted"]

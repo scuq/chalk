@@ -496,6 +496,10 @@ The native engine runs the media of a voice call in the app process:
   The bridge also carries the stream IDs of the received videos, and for each video, if pictures arrive.
   The page also sends the stream IDs of the screen shares, with the volume and the mute flag of their audio.
   No picture crosses to the page.
+- Slice 140-5c adds the own camera. The app captures and encodes the camera in the app process.
+  The page sends the request to open, turn, or close the camera, and the highest bit rates for the microphone and the camera.
+  The app sends only the state of the camera to the page: if it runs or if the system took it away.
+  No picture crosses to the page.
 - The app plays a sound only if its URL is https and has the server origin. The bridge refuses any other sound request.
   The download of a sound refuses redirects, so a redirect cannot lead to another origin.
 - Slice 140-5a adds a fourth handler, `chalkCallView`, for the native call screen.

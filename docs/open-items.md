@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, and 140-5b are built. The device checks of 140-1, 140-3a, 140-3b, and 140-5a passed, except five open checks of 140-5a. The device checks of 140-5b are open.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The device checks of 140-5c are open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -90,7 +90,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-5a, and 140-5b built
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -147,21 +147,41 @@ The call of the iOS app moves from the web view into Swift. Record in
   tests passed on the iPhone and the iPad, with the sound on. The device run passed on 29 November
   2026 on an iPhone 17 Pro, with a Debug build, against the development server
   and a desktop Chrome as the second person. All 14 steps passed, and the run
-  was also a native call on a server with 142-4. Five checks are open: a real
+  was also a native call on a server with 142-4. Four checks are open: a real
   avatar picture (no result was reported), a physical iPad, the error text on
-  the native screen, a call through the TURN relay, and real video. The record
-  is in the phase doc.
+  the native screen, and a call through the TURN relay. The real video check
+  is closed by the device run of 140-5b. The record is in the phase doc.
 - Slice 140-5b is built: a native call receives the cameras and the screen
   shares of other people, and the native call screen shows them, in Debug
-  builds only. Simulator runs with sound passed, against a browser bot. Four
-  device checks are open: a desktop browser camera and share, smoothness and
-  heat, lock and background with video, and program audio with its volume.
-  The owner defers a physical iPad and an avatar picture, and tests the relay
-  on the production server. The record is in the phase doc.
-- Found in 140-5b, not fixed: a web client that joins unmuted with its camera
-  on does not send `voice_state`, so `video_on` is missing in the roster. The
-  native engine looks at the pictures, so it does not depend on the flag.
-- Slices 140-4, 140-5c, and 140-6 to 140-9 are not started.
+  builds only. Simulator runs with sound passed, against a browser bot. The
+  device run passed on 29 November 2026 on an iPhone 17 Pro, with a Debug build,
+  against the development server and a desktop Chrome. It covered the camera,
+  the share with sound, the volume of the shared sound, the large view,
+  rotation, the background, and the locked screen. These device checks are
+  closed: a desktop browser camera and share, smoothness and heat, lock and
+  background with video, and program audio with its volume. Six checks are
+  open: a physical iPad, an avatar picture, the relay (the owner tests it on
+  the production server), more than one other person, senders in Firefox or
+  Safari, and this app with an older server page. The record is in the phase doc.
+- Candidate, not fixed: the camera copy of a sender is not smooth while that
+  sender shares a screen. In the 140-5b device run, the camera picture of a
+  desktop Chrome was not smooth during a share with a playing video, and was
+  smooth after the share. The probable cause is from the code and is not
+  measured. While a share runs, `divideBudget` in `web/src/voice/adaptive.ts`
+  limits the camera copy to `CAMERA_THUMB_BPS` (250 kbit/s). `applyBudget` in
+  `call.ts` sets no resolution limit and no frame-rate limit for a camera copy.
+  So the full picture size at that rate probably loses frames. This concerns
+  every receiver. The load of the sending CPU is not excluded. Fix idea: scale
+  the camera copy down while a share runs.
+- Slice 140-5c is built: a native call sends the own camera, with a flip
+  between the front and the back camera and a bit rate budget, in Debug builds
+  only. Simulator runs passed against a browser bot. Eight device checks are
+  open: the permission question, both cameras, an upright picture in both
+  orientations, the mirror in the self-view only, background and lock, a system
+  phone call, heat after 5 min, and the camera indicator off after camera off
+  and after leave. The diagnostics drawer for a native call moves to 140-9. The
+  record is in the phase doc.
+- Slices 140-4 and 140-6 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

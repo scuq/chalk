@@ -1,5 +1,6 @@
-import AVFAudio
+import AVFoundation
 import Foundation
+import UIKit
 import WebKit
 import WebRTC
 
@@ -11,6 +12,7 @@ import WebRTC
 /// The errors that a request can return to the page.
 enum CallError: Error, CustomStringConvertible {
     case noMicrophone
+    case noCamera
     case notStarted
     case noPeer(String)
     case peerFailed
@@ -19,6 +21,7 @@ enum CallError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .noMicrophone: "no microphone"
+        case .noCamera: "no camera"
         case .notStarted: "not started"
         case .noPeer(let key): "no peer \(key)"
         case .peerFailed: "no peer connection"
@@ -53,6 +56,12 @@ final class NativeCallEngine {
     #if DEBUG
     private let audioLog = AudioSessionLog()
     #endif
+    /// 140-5c: the own camera. It exists from the first use to the end of the call.
+    private var camera: CallCamera?
+    private var cameraOn = false
+    private var cameraFront = true
+    private var budget: (audio: Int, camera: Int)?
+    private var appObservers: [NSObjectProtocol] = []
     /// The loudspeaker is the default, so a phone away from the ear plays the call.
     private var speakerOn = true
 
@@ -65,7 +74,7 @@ final class NativeCallEngine {
     func handle(_ request: CallRequest) async throws -> Any {
         switch request {
         case .hello:
-            return ["v": CallProtocol.version]
+            return ["v": CallProtocol.version, "camera": true]
         case .start(let muted):
             try await start(muted: muted)
             return true
@@ -119,6 +128,13 @@ final class NativeCallEngine {
             screenAudio[key] = (Set(streams), volume, muted)
             if let pc = peers[key]?.pc { applyPlayback(pc, key: key) }
             return true
+        case .camera(let on, let front):
+            try await setCamera(on: on, front: front)
+            return true
+        case .budget(let audio, let camera):
+            budget = (audio, camera)
+            for entry in peers.values { applyBudget(entry.pc) }
+            return true
         case .sound(let url, let volume):
             try await playSound(url, volume: volume)
             return true
@@ -156,6 +172,13 @@ final class NativeCallEngine {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.emit(CallEvent.route(Self.currentOutput())) }
         }
+        appObservers = [
+            (UIApplication.didEnterBackgroundNotification, true), (UIApplication.willEnterForegroundNotification, false),
+        ].map { name, background in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.appMoved(background: background) }
+            }
+        }
         #if DEBUG
         RTCAudioSession.sharedInstance().add(audioLog)
         #endif
@@ -191,6 +214,12 @@ final class NativeCallEngine {
         interruptionObserver = nil
         if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
         routeObserver = nil
+        for observer in appObservers { NotificationCenter.default.removeObserver(observer) }
+        appObservers = []
+        camera?.stop()
+        camera = nil
+        cameraOn = false
+        budget = nil
         for entry in peers.values { entry.pc.close() }
         for key in peers.keys { forget(key) }
         peers.removeAll()
@@ -222,6 +251,12 @@ final class NativeCallEngine {
             throw CallError.peerFailed
         }
         pc.add(track, streamIds: ["chalk"])
+        if let camera {
+            pc.add(camera.track, streamIds: ["chalk"])
+            peers[key] = (pc, delegate)
+            applyBudget(pc)
+            return
+        }
         // 140-5b: an answer cannot add a video that the offer has no line for.
         let receive = RTCRtpTransceiverInit()
         receive.direction = .recvOnly
@@ -277,6 +312,7 @@ final class NativeCallEngine {
 
     /// Returns the received video that source of the view model names.
     func video(_ source: String) -> RTCVideoTrack? {
+        if source == VideoSource.own { return cameraOn ? camera?.track : nil }
         for (key, streams) in videos {
             for (stream, video) in streams where VideoSource.name(key: key, stream: stream) == source { return video.track }
         }
@@ -290,6 +326,79 @@ final class NativeCallEngine {
         guard report != videoReports[key] ?? [] else { return }
         videoReports[key] = report
         emit(CallEvent.videos(key: key, videos: report))
+    }
+
+    // MARK: camera
+
+    /// Opens, turns, or closes the own camera. After the first open, the page must send a new offer to each peer.
+    private func setCamera(on: Bool, front: Bool) async throws {
+        guard let factory else { throw CallError.notStarted }
+        guard on else {
+            cameraOn = false
+            camera?.stop()
+            return
+        }
+        #if !targetEnvironment(simulator)
+        guard await AVCaptureDevice.requestAccess(for: .video) else { throw CallError.noCamera }
+        #endif
+        // The call can end while the system asks.
+        guard self.factory === factory else { throw CallError.notStarted }
+        let camera = self.camera ?? CallCamera(factory: factory)
+        try await camera.start(front: front)
+        guard self.factory === factory else {
+            camera.stop()
+            throw CallError.notStarted
+        }
+        cameraOn = true
+        cameraFront = front
+        if self.camera == nil {
+            self.camera = camera
+            // The stream is the one of the microphone. That tells a web client that this is the camera.
+            for entry in peers.values {
+                entry.pc.add(camera.track, streamIds: ["chalk"])
+                applyBudget(entry.pc)
+            }
+        }
+        // The app can be in the background by now.
+        if UIApplication.shared.applicationState == .background { appMoved(background: true) }
+    }
+
+    /// iOS takes the camera from an app in the background. The peers get a black picture and not a frozen one.
+    private func appMoved(background: Bool) {
+        guard cameraOn, let camera else { return }
+        if background {
+            camera.stop()
+            emit(CallEvent.camera(running: false))
+        } else {
+            Task { [weak self] in
+                guard let self, self.cameraOn, self.camera === camera else { return }
+                do {
+                    try await camera.start(front: self.cameraFront)
+                    self.emit(CallEvent.camera(running: true))
+                } catch {
+                    print("chalk call: camera:", error)
+                }
+            }
+        }
+    }
+
+    /// Sets the highest bit rates of the senders of pc. A low camera rate makes the picture smaller (see cameraScale).
+    private func applyBudget(_ pc: RTCPeerConnection) {
+        guard let budget else { return }
+        for sender in pc.senders {
+            guard let kind = sender.track?.kind else { continue }
+            let parameters = sender.parameters
+            for encoding in parameters.encodings {
+                if kind == kRTCMediaStreamTrackKindAudio {
+                    encoding.maxBitrateBps = NSNumber(value: budget.audio)
+                } else {
+                    encoding.maxBitrateBps = NSNumber(value: budget.camera)
+                    encoding.maxFramerate = NSNumber(value: CallCamera.fps)
+                    encoding.scaleResolutionDownBy = NSNumber(value: CallProtocol.cameraScale(budget.camera))
+                }
+            }
+            sender.parameters = parameters
+        }
     }
 
     // MARK: events

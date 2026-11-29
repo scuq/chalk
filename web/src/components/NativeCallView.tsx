@@ -8,6 +8,7 @@ import type { AttachmentController } from "../attachments/pipeline";
 import type { ChannelSummary, VoiceParticipant } from "../state/types";
 import { callViewModel, withNativeVideo, type CallTheme } from "../voice/call-view";
 import { colorHex, fontKind, isDark, listenUIActions, nativeViewHandler, type CallUIAction } from "../voice/native-view";
+import { flippedFacing, useDevicePrefs } from "../voice/device-prefs";
 import { railTiles } from "../voice/rail-tiles";
 import { voiceSession } from "../voice/session";
 import { occupantName } from "./Sidebar";
@@ -109,6 +110,7 @@ function Face({ channelID, id, controller, sent }: { channelID: string; id: stri
 /** NativeCallView keeps the native call screen of one room in step with the page. */
 export function NativeCallView(p: Props) {
   const snap = useVoiceSession();
+  const [dev, setDev] = useDevicePrefs();
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [personKey, setPersonKey] = useState<string | null>(null);
   const [covered, setCovered] = useState(() => document.querySelector(COVER) !== null);
@@ -132,7 +134,7 @@ export function NativeCallView(p: Props) {
 
   const here = snap.channelID === p.roomID;
   const inCall = snap.phase === "in-call" && here;
-  const tiles = inCall ? withNativeVideo(railTiles(snap, p.roster, p.selfUserID, p.selfDeviceID), snap.tiles, snap.screenHidden) : [];
+  const tiles = inCall ? withNativeVideo(railTiles(snap, p.roster, p.selfUserID, p.selfDeviceID), snap.tiles, snap.screenHidden, { on: snap.camOn, mirror: dev.facing !== "environment" }) : [];
   const model = callViewModel({
     room: p.roomID,
     title: p.room?.name || (here ? snap.channelName : "") || "voice",
@@ -151,7 +153,7 @@ export function NativeCallView(p: Props) {
     muted: snap.muted,
     deafened: snap.deafened,
     camOn: snap.camOn,
-    canCamera: false, // 140-5c: the native engine cannot send a camera yet
+    canCamera: voiceSession.canCamera,
     audioRoute: snap.audioRoute,
     routeLabel,
     keyReady: p.keyReady,
@@ -182,6 +184,8 @@ export function NativeCallView(p: Props) {
         return p.onOpenSettings();
       case "join":
         return p.onJoin();
+      case "flip":
+        return setDev({ cameraId: "", facing: flippedFacing(dev.facing) });
       case "control":
         if (a.id === "mute") voiceSession.toggleMute();
         else if (a.id === "deafen") voiceSession.toggleDeafen();

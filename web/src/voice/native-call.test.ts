@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { NativeVoiceCall } from "./native-call";
 import { CALL_EVENT } from "./native-bridge";
 import { bytesToBase64, sealSignal, type VoiceEnvelopeCrypto } from "./signal-crypto";
+import { DEFAULT_DEVICE_PREFS } from "./device-prefs";
 import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
 import type { Frame } from "../proto";
 import { saveVerification, clearVerification } from "../crypto/idb";
@@ -43,6 +44,10 @@ class FakeApp {
   remote = new Map<string, string>();
   ops: string[] = [];
   started = false;
+  /** null is an app without a camera engine, false one whose camera does not open. */
+  camera: boolean | null = null;
+  cameras: string[] = [];
+  budgets: string[] = [];
 
   constructor(private readonly fingerprint: string) {}
 
@@ -52,7 +57,14 @@ class FakeApp {
     this.ops.push(String(m.op));
     switch (m.op) {
       case "hello":
-        return { v: 1 };
+        return this.camera === null ? { v: 1 } : { v: 1, camera: true };
+      case "camera":
+        this.cameras.push(`${m.on} ${m.front}`);
+        if (this.camera === false && m.on) throw new Error("no camera");
+        return true;
+      case "budget":
+        this.budgets.push(`${m.audio}/${m.camera}`);
+        return true;
       case "start":
         this.started = true;
         return true;
@@ -420,4 +432,85 @@ test("an app that refuses the screen volume does not stop the call", async () =>
   await settle();
   assert.deepEqual(alice.errors, []);
   assert.equal(alice.app.ops.filter((o) => o === "volume").length, 2);
+});
+
+async function pair(camera: boolean | null, startWithVideo = false) {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  alice.app.camera = camera;
+  connect([alice, bob], new Map([[alice, [bob]]]), new Map([["alice", alice.ident.wire], ["bob", bob.ident.wire]]));
+  (alice.call as unknown as { o: VoiceCallOptions }).o.startWithVideo = startWithVideo;
+  const offers = () => bob.app.ops.filter((o) => o === "answer").length;
+  const videoOn = () => alice.requests.filter((r) => r.type === "voice_state").map((r) => (r.payload as { video_on: boolean }).video_on);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+  return { alice, bob, offers, videoOn, fire: (detail: unknown) => alice.events.dispatchEvent(new CustomEvent(CALL_EVENT, { detail })) };
+}
+
+test("the camera opens mid-call with one new offer, and off and on needs no offer", async () => {
+  const { alice, offers, videoOn, fire } = await pair(true);
+  assert.deepEqual([alice.call!.canCamera, alice.call!.joinedWithVideo, offers()], [true, false, 1]);
+  assert.equal(alice.call!.setVideoEnabled(true), false, "no camera line yet");
+  assert.equal(await alice.call!.enableCameraMidCall(), true);
+  await settle();
+  assert.deepEqual([alice.call!.joinedWithVideo, offers(), alice.app.cameras], [true, 2, ["true true"]]);
+  assert.equal(await alice.call!.enableCameraMidCall(), false, "only one time");
+  alice.call!.setVideoEnabled(false);
+  alice.call!.setVideoEnabled(true);
+  await settle();
+  assert.deepEqual(alice.app.cameras, ["true true", "false true", "true true"]);
+  assert.equal(offers(), 2);
+  assert.deepEqual(videoOn(), [true, false, true]);
+  fire({ type: "camera", running: false });
+  fire({ type: "camera", running: true });
+  fire({ type: "camera", running: "x" });
+  assert.deepEqual(videoOn(), [true, false, true, false, true]);
+  assert.deepEqual(alice.errors, []);
+});
+
+test("a flip turns the camera only while it is on", async () => {
+  const { alice } = await pair(true);
+  const dev = { ...DEFAULT_DEVICE_PREFS };
+  await alice.call!.applyDevicePrefs({ ...dev, facing: "environment" });
+  assert.deepEqual(alice.app.cameras, []);
+  await alice.call!.enableCameraMidCall();
+  await alice.call!.applyDevicePrefs({ ...dev, facing: "user" });
+  await alice.call!.applyDevicePrefs({ ...dev, facing: "user" });
+  assert.deepEqual(alice.app.cameras, ["true false", "true true"]);
+});
+
+test("a join with the camera on has the line from the start, and a camera that fails leaves an audio call", async () => {
+  const ok = await pair(true, true);
+  assert.deepEqual([ok.alice.call!.joinedWithVideo, ok.offers(), ok.alice.app.cameras], [true, 1, ["true true"]]);
+  const bad = await pair(false, true);
+  assert.deepEqual([bad.alice.call!.isJoined, bad.alice.call!.joinedWithVideo], [true, false]);
+  assert.match(bad.alice.errors[0], /camera/);
+  assert.equal(await bad.alice.call!.enableCameraMidCall(), false);
+});
+
+test("a camera that does not come back turns the button off", async () => {
+  const { alice, videoOn } = await pair(true, true);
+  let lost = 0;
+  (alice.call as unknown as { o: VoiceCallOptions }).o.callbacks.onCameraLost = () => lost++;
+  alice.app.camera = false;
+  assert.equal(alice.call!.setVideoEnabled(true), true);
+  await settle();
+  assert.deepEqual([lost, videoOn()], [1, [true, false]]);
+});
+
+test("an app without a camera engine gets no camera and no budget request", async () => {
+  const { alice, offers } = await pair(null, true);
+  assert.equal(alice.call!.canCamera, false);
+  assert.equal(await alice.call!.enableCameraMidCall(), false);
+  assert.deepEqual([alice.app.cameras, alice.app.budgets, alice.errors, offers()], [[], [], [], 1]);
+});
+
+test("the budget is sent on a change only, and never above the limit of a phone", async () => {
+  const { alice } = await pair(true);
+  await alice.call!.enableCameraMidCall();
+  await settle();
+  const b = alice.app.budgets;
+  assert.ok(b.length >= 1 && new Set(b).size === b.length, b.join(" "));
+  for (const x of b) assert.ok(Number(x.split("/")[1]) <= 1_500_000, x);
 });

@@ -132,4 +132,13 @@ struct CallRulesTests {
         #expect(FrameWatcher.isBlack(picture(16)) && FrameWatcher.isBlack(picture(0)))
         #expect(!FrameWatcher.isBlack(picture(60)) && !FrameWatcher.isBlack(picture(16, dot: 200)))
     }
+
+    @Test func cameraAndBudget() {
+        #expect(CallRequest(["op": "camera", "on": true, "front": false]) == .camera(on: true, front: false))
+        #expect(CallRequest(["op": "camera", "on": true]) == nil)
+        #expect(CallRequest(["op": "budget", "audio": 48_000.0, "camera": 99_000_000.0]) == .budget(audio: 48_000, camera: 8_000_000))
+        #expect(CallRequest(["op": "budget", "audio": 1.0, "camera": Double.nan]) == nil)
+        #expect(CallEvent.camera(running: false)["running"] as? Bool == false)
+        #expect([1_500_000, 900_000, 800_000, 300_000].map(CallProtocol.cameraScale) == [1, 1, 2, 4])
+    }
 }

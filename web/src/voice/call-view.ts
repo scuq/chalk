@@ -29,6 +29,8 @@ export interface CallViewTile {
   video: boolean;
   /** 140-5b: the reference of the video in the native engine, or "" for none. */
   source: string;
+  /** 140-5c: the own front camera is shown as in a mirror. */
+  mirror: boolean;
 }
 
 /** The id of a button of the foot row. */
@@ -58,6 +60,7 @@ export interface CallViewModel {
   lobby: { people: string; join: string; canJoin: boolean; notes: string[] };
   error: string;
   chatUnread: boolean;
+  canFlip: boolean;
   controls: CallViewControl[];
   person: { key: string; title: string; volume: number; muted: boolean; large: string } | null;
   theme: CallTheme;
@@ -112,9 +115,13 @@ export interface CallViewInput {
   theme: CallTheme;
 }
 
+/** The reference of the own camera in the native engine. */
+export const OWN_CAMERA = "self";
+
 /** A tile with the reference of its video in the native engine. */
 export interface NativeTile extends RailTile {
   source?: string;
+  mirror?: boolean;
 }
 
 /**
@@ -127,10 +134,15 @@ export function withNativeVideo(
   tiles: RailTile[],
   session: Record<string, { native?: NativeVideo }>,
   screenHidden: Record<string, boolean>,
+  own: { on: boolean; mirror: boolean },
 ): NativeTile[] {
   const out: NativeTile[] = [];
   const screens: NativeTile[] = [];
   for (const t of tiles) {
+    if (t.isSelf && !t.isScreen && own.on) {
+      out.push({ ...t, source: OWN_CAMERA, mirror: own.mirror, hasLiveVideo: true });
+      continue;
+    }
     const v = t.isSelf || t.isScreen ? undefined : session[t.key]?.native;
     const source = v?.camera ?? "";
     out.push(source ? { ...t, source, hasLiveVideo: true } : t);
@@ -158,6 +170,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     self: t.isSelf,
     video: t.hasLiveVideo,
     source: t.source ?? "",
+    mirror: !!t.mirror,
   });
   const layout = callLayout(inCall ? i.tiles : [], i.focusKey);
   const n = layout.stage.length;
@@ -176,6 +189,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
         self: false,
         video: false,
         source: "",
+        mirror: false,
       }));
   const notes: string[] = [];
   if (elsewhere) notes.push(`you are in ${i.sessionName || "another room"}. join moves you here.`);
@@ -214,6 +228,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     },
     error: i.error,
     chatUnread: i.chatUnread,
+    canFlip: inCall && i.canCamera && i.camOn,
     controls,
     person:
       who && audio

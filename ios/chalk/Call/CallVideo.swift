@@ -70,6 +70,9 @@ struct ReceivedVideo {
 
 /// The reference of a video in the view model: the peer key and the stream ID.
 enum VideoSource {
+    /// The own camera.
+    static let own = "self"
+
     static func name(key: String, stream: String) -> String { "\(key)|\(stream)" }
 }
 

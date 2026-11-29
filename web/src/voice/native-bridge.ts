@@ -54,6 +54,7 @@ export type NativeCallEvent =
   | { type: "signaling"; key: string; state: string }
   | { type: "levels"; levels: Record<string, number> }
   | { type: "videos"; key: string; videos: NativeVideoState[] }
+  | { type: "camera"; running: boolean }
   | { type: "interrupted" }
   | { type: "route"; output: AudioRoute };
 
@@ -115,6 +116,8 @@ export function parseCallEvent(detail: unknown): NativeCallEvent | null {
       }
       return { type: "videos", key: detail.key, videos };
     }
+    case "camera":
+      return typeof detail.running === "boolean" ? { type: "camera", running: detail.running } : null;
     case "interrupted":
       return { type: "interrupted" };
     case "route":
@@ -148,11 +151,11 @@ export class NativeCallBridge {
     if ((await this.request(msg)) !== true) throw new Error(`native call: ${String(msg.op)} refused`);
   }
 
-  /** version returns the bridge version of the app. */
-  async version(): Promise<number> {
+  /** hello returns the bridge version of the app, and whether it can send a camera. */
+  async hello(): Promise<{ v: number; camera: boolean }> {
     const r = await this.request({ op: "hello" });
     if (!isObj(r) || typeof r.v !== "number") throw new Error("native call: bad hello reply");
-    return r.v;
+    return { v: r.v, camera: r.camera === true };
   }
 
   /** start opens the microphone and the audio session. */
@@ -222,6 +225,16 @@ export class NativeCallBridge {
   /** screenVolume sets the playback of the program audio that comes with the given streams of one peer. */
   screenVolume(key: string, streams: string[], volume: number, muted: boolean): Promise<void> {
     return this.ok({ op: "screenVolume", key, streams, volume, muted });
+  }
+
+  /** camera opens, turns, or closes the own camera. front is the camera on the side of the screen. */
+  camera(on: boolean, front: boolean): Promise<void> {
+    return this.ok({ op: "camera", on, front });
+  }
+
+  /** budget sets the highest bit rates of the own microphone and camera for each peer, in bit/s. */
+  budget(audio: number, camera: number): Promise<void> {
+    return this.ok({ op: "budget", audio, camera });
   }
 
   /** sound plays one sound file of the server origin at volume 0..1. */

@@ -10,7 +10,7 @@ test("the handler is read by its shape", () => {
 });
 
 test("only known actions with the right values pass", () => {
-  for (const action of ["close", "chat", "settings", "join", "person-close", "person-mute", "person-large"]) assert.deepEqual(parseUIAction({ action, extra: 1 }), { action });
+  for (const action of ["close", "chat", "settings", "join", "flip", "person-close", "person-mute", "person-large"]) assert.deepEqual(parseUIAction({ action, extra: 1 }), { action });
   assert.deepEqual(parseUIAction({ action: "control", id: "leave" }), { action: "control", id: "leave" });
   assert.deepEqual(parseUIAction({ action: "tile-double", key: "u:d" }), { action: "tile-double", key: "u:d" });
   assert.deepEqual(parseUIAction({ action: "person-volume", value: 2 }), { action: "person-volume", value: 2 });

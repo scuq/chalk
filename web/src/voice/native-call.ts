@@ -8,9 +8,9 @@
 // signal crypto and the identity key stay in the page.
 //
 // The engine sends audio, and it receives audio, cameras, and screen shares
-// (140-5b). The own camera, the own screen share, and the microphone settings
-// come in later slices. Until then the methods for them do nothing or report
-// false.
+// (140-5b). It sends its own camera (140-5c). The own screen share and the
+// microphone settings come in later slices. Until then the methods for them do
+// nothing or report false.
 
 import {
   TypeVoiceJoin,
@@ -27,9 +27,10 @@ import {
   type VoiceParticipantLeftPayload,
 } from "../proto";
 import type { CallParkedMedia, ScreenShareMode, VoiceCallOptions, VoiceDiagnostics } from "./call";
+import { DEFAULT_ADAPTIVE, FALLBACK_UPLINK_BPS, divideBudget, parseAdaptiveWire, probeUplink, type AdaptiveSettings } from "./adaptive";
 import { VoiceDiagRing } from "./diag";
 import { closeParked } from "./parked-media";
-import type { DevicePrefs } from "./device-prefs";
+import { DEFAULT_DEVICE_PREFS, loadDevicePrefs, type DevicePrefs } from "./device-prefs";
 import type { CallEngine, EnginePeerAudio } from "./engine";
 import type { MicPrefs } from "./mic-prefs";
 import { Negotiator, type PeerLink } from "./negotiation";
@@ -59,6 +60,9 @@ import { SpeakingTracker } from "./speaking";
 
 /** The wait before the lower key offers to a peer that joined at the same time (call.ts has the same value). */
 const JOIN_GLARE_FALLBACK_MS = 2000;
+
+/** The most that the camera of a phone sends to one peer, in bit/s. */
+const MAX_CAMERA_BPS = 1_500_000;
 
 function peerKey(userID: string, deviceID: string): string {
   return `${userID}:${deviceID}`;
@@ -144,6 +148,17 @@ export class NativeVoiceCall implements CallEngine {
   private closed = false;
   private muted = false;
   private deafened = false;
+  /** 140-5c: the app can send a camera. An older app cannot. */
+  canCamera = false;
+  /** The camera line is negotiated. It stays when the camera goes off. */
+  private hasVideo = false;
+  private videoOn = false;
+  /** False while iOS holds the camera back, for example in the background. */
+  private cameraRunning = true;
+  private devicePrefs: DevicePrefs = typeof window === "undefined" ? { ...DEFAULT_DEVICE_PREFS } : loadDevicePrefs();
+  private adaptiveCfg: AdaptiveSettings = DEFAULT_ADAPTIVE;
+  private probeBps: number | null = null;
+  private sentBudget = "";
   private unlisten: (() => void) | null = null;
   /** 140-3b: the playback prefs by user ID, and what each peer key got last. */
   private peerPrefs: Record<string, EnginePeerAudio> = {};
@@ -174,7 +189,7 @@ export class NativeVoiceCall implements CallEngine {
     return "detail";
   }
   get joinedWithVideo(): boolean {
-    return false;
+    return this.hasVideo;
   }
 
   private diag(msg: string): void {
@@ -185,7 +200,8 @@ export class NativeVoiceCall implements CallEngine {
 
   async join(): Promise<void> {
     if (this.joined || this.closed) return;
-    const v = await this.bridge.version();
+    const { v, camera } = await this.bridge.hello();
+    this.canCamera = camera;
     if (v !== NATIVE_CALL_VERSION) {
       throw new Error(`the call engine of the app speaks version ${v}, this page speaks ${NATIVE_CALL_VERSION}`);
     }
@@ -204,6 +220,8 @@ export class NativeVoiceCall implements CallEngine {
       this.unlisten = null;
       throw new Error("chalk cannot use the microphone. Allow it in the iOS Settings for chalk.", { cause: err });
     }
+    // A camera that does not open does not stop the join. The call is then without it.
+    if (this.o.startWithVideo && this.canCamera) this.hasVideo = await this.openCamera();
     // The tiles and the microphone settings read the local stream. The audio is in Swift, so the stream is empty.
     this.o.callbacks.onLocalStream(typeof MediaStream === "undefined" ? null : new MediaStream());
 
@@ -227,6 +245,16 @@ export class NativeVoiceCall implements CallEngine {
       `native join ack: roster=${(ack.roster ?? []).length} ice_servers=${this.iceServers.length}` +
         ` force_relay=${this.forceRelay}`,
     );
+    this.adaptiveCfg = parseAdaptiveWire(ack.adaptive);
+    this.applyBudget();
+    if (this.adaptiveCfg.probeEnabled) {
+      void probeUplink(this.adaptiveCfg.probeBytes).then((bps) => {
+        if (this.closed) return;
+        this.probeBps = bps;
+        this.diag(bps === null ? "uplink probe failed" : `uplink probe: ≈${Math.round(bps / 1000)} kbps`);
+        this.applyBudget();
+      });
+    }
     // Glare-free: the joiner (this client) offers to exactly the ack roster.
     for (const p of ack.roster ?? []) {
       const key = peerKey(p.user_id, p.device_id);
@@ -392,6 +420,7 @@ export class NativeVoiceCall implements CallEngine {
       shown: "|",
     };
     this.peers.set(key, peer);
+    this.applyBudget();
     return peer;
   }
 
@@ -401,6 +430,7 @@ export class NativeVoiceCall implements CallEngine {
     this.peers.delete(key);
     this.sentAudio.delete(key);
     this.sentAudio.delete(key + ":screen");
+    if (!this.closed) this.applyBudget();
     this.bridge.close(key).catch(() => {
       /* already closed in Swift */
     });
@@ -534,6 +564,11 @@ export class NativeVoiceCall implements CallEngine {
         this.showVideo(peer);
         return;
       }
+      case "camera":
+        this.cameraRunning = e.running;
+        this.diag(`camera ${e.running ? "runs again" : "taken by the system"}`);
+        this.broadcastState();
+        return;
       case "interrupted":
         this.o.callbacks.onMicInterrupted?.();
         return;
@@ -617,7 +652,7 @@ export class NativeVoiceCall implements CallEngine {
       .request(TypeVoiceState, {
         channel_id: this.o.channelID,
         muted: this.muted,
-        video_on: false,
+        video_on: this.videoOn && this.cameraRunning,
         screen_on: false,
         deafened: this.deafened,
       })
@@ -632,17 +667,79 @@ export class NativeVoiceCall implements CallEngine {
     return null;
   }
 
-  setVideoEnabled(_on: boolean): boolean {
-    return false;
+  /** openCamera opens the camera in the app. A failure goes to onError and returns false. */
+  private async openCamera(): Promise<boolean> {
+    try {
+      await this.bridge.camera(true, this.devicePrefs.facing !== "environment");
+      this.cameraRunning = true;
+      return true;
+    } catch (err) {
+      this.diag(`camera: ${String(err)}`);
+      this.o.callbacks.onError("chalk cannot use the camera. Allow it in the iOS Settings for chalk.");
+      return false;
+    }
+  }
+
+  setVideoEnabled(on: boolean): boolean {
+    if (!this.hasVideo) return false;
+    this.videoOn = on;
+    if (on) {
+      void this.openCamera().then((ok) => {
+        if (ok || this.closed || !this.videoOn) return;
+        this.videoOn = false;
+        this.o.callbacks.onCameraLost?.();
+        this.broadcastState();
+      });
+    } else {
+      this.bridge.camera(false, true).catch((err) => console.warn("native call camera:", err));
+    }
+    this.applyBudget();
+    this.broadcastState();
+    return true;
   }
 
   async enableCameraMidCall(): Promise<boolean> {
-    return false;
+    if (!this.joined || this.closed || this.hasVideo || !this.canCamera) return false;
+    if (!(await this.openCamera())) return false;
+    if (this.closed) return false;
+    this.hasVideo = true;
+    this.videoOn = true;
+    this.diag("camera opened mid-call, renegotiating it in");
+    for (const peer of this.peers.values()) this.enqueue(peer, (pr) => pr.neg.sendOffer());
+    this.applyBudget();
+    this.broadcastState();
+    return true;
+  }
+
+  /**
+   * applyBudget shares the uplink between the peers, with the divider of the web
+   * engine. The probe measures the uplink. The bandwidth estimate of WebRTC
+   * stays in force below the limits that this sets.
+   */
+  private applyBudget(): void {
+    if (!this.joined || !this.canCamera) return;
+    const plan = divideBudget(
+      this.probeBps ?? FALLBACK_UPLINK_BPS,
+      { peers: this.peers.size, screenActive: false, screenAudio: false, cameraActive: this.videoOn },
+      this.adaptiveCfg,
+    );
+    const camera = Math.min(MAX_CAMERA_BPS, Math.max(plan.perCameraBps, this.adaptiveCfg.minVideoKbps * 1000));
+    const audio = this.adaptiveCfg.audioKbps * 1000;
+    const sig = `${audio}/${camera}`;
+    if (sig === this.sentBudget) return;
+    this.sentBudget = sig;
+    this.diag(`budget: camera ${Math.round(camera / 1000)} kbps for each of ${this.peers.size}`);
+    this.bridge.budget(audio, camera).catch((err) => console.warn("native call budget:", err));
   }
 
   async applyMicPrefs(_next: MicPrefs): Promise<void> {}
 
-  async applyDevicePrefs(_next: DevicePrefs): Promise<void> {}
+  /** applyDevicePrefs turns to the other camera if the camera is on. The native engine has no other device settings. */
+  async applyDevicePrefs(next: DevicePrefs): Promise<void> {
+    const turn = next.facing !== this.devicePrefs.facing;
+    this.devicePrefs = next;
+    if (turn && this.videoOn) await this.openCamera();
+  }
 
   applyNetPrefs(next: NetPrefs): void {
     this.netPrefs = next;

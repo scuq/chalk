@@ -932,6 +932,11 @@ class VoiceSessionImpl {
     return ok;
   }
 
+  /** canCamera reports whether the running call can send a camera (140-5c). */
+  get canCamera(): boolean {
+    return this.call !== null && this.call.canCamera !== false;
+  }
+
   clearError(): void {
     if (this.s.error !== null) this.set({ error: null });
   }

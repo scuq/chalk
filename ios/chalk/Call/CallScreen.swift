@@ -124,10 +124,16 @@ struct CallScreen: View {
 
     private func card(_ t: CallTile, height: CGFloat) -> some View {
         ZStack {
-            face(t, height >= 150 ? 72 : 48).offset(y: height >= 150 ? 0 : 8)
+            if t.source?.isEmpty == false {
+                picture(t, 72)
+            } else {
+                face(t, height >= 150 ? 72 : 48).offset(y: height >= 150 ? 0 : 8)
+            }
             VStack {
                 HStack(alignment: .top) {
                     Text(t.name).font(look.font(13)).foregroundStyle(look.fg).lineLimit(1)
+                        .padding(.horizontal, t.source?.isEmpty == false ? 8 : 0).padding(.vertical, 2)
+                        .background(.black.opacity(t.source?.isEmpty == false ? 0.7 : 0), in: RoundedRectangle(cornerRadius: 4))
                     Spacer(minLength: 4)
                     badge(t)
                 }
@@ -137,7 +143,8 @@ struct CallScreen: View {
             .padding(10)
         }
         .frame(height: height).frame(maxWidth: .infinity)
-        .background(look.elev, in: RoundedRectangle(cornerRadius: 12))
+        .background(look.elev)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay { CallRing(on: t.speaking, look: look, radius: 12) }
         .contentShape(Rectangle())
     }
@@ -173,7 +180,7 @@ struct CallScreen: View {
     @ViewBuilder private func picture(_ t: CallTile, _ size: CGFloat) -> some View {
         if let source = t.source, !source.isEmpty, let track = video(source) {
             CallVideo(track: track, whole: t.badge == "screen", active: phase != .background)
-                .id(source).accessibilityHidden(true)
+                .id(source).scaleEffect(x: t.mirror == true ? -1 : 1).accessibilityHidden(true)
         } else {
             face(t, size).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -245,16 +252,14 @@ struct CallScreen: View {
     private var foot: some View {
         let row = low ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
         return row {
-            Button { send(.chat) } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "bubble.left")
-                    Text("chat")
-                    if model.chatUnread { Circle().fill(look.unread).frame(width: 8, height: 8) }
+            HStack(spacing: 8) {
+                pill("chat", "bubble.left", dot: model.chatUnread) { send(.chat) }
+                    .accessibilityLabel(model.chatUnread ? "chat, unread messages" : "chat")
+                if model.canFlip == true {
+                    pill("flip", "arrow.triangle.2.circlepath") { send(.flip) }
+                        .accessibilityLabel("switch between the front and the back camera")
                 }
-                .font(look.font(14)).foregroundStyle(look.fg).padding(.horizontal, 14).frame(minHeight: 44)
-                .background(look.bg, in: Capsule()).overlay { Capsule().strokeBorder(look.border) }
             }
-            .buttonStyle(.plain).accessibilityLabel(model.chatUnread ? "chat, unread messages" : "chat")
             if !model.controls.isEmpty {
                 HStack(spacing: 8) { ForEach(model.controls) { control($0) } }
             }
@@ -263,6 +268,19 @@ struct CallScreen: View {
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(look.elev.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { look.border.frame(height: 1) }
+    }
+
+    private func pill(_ text: String, _ symbol: String, dot: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                Text(text)
+                if dot { Circle().fill(look.unread).frame(width: 8, height: 8) }
+            }
+            .font(look.font(14)).foregroundStyle(look.fg).padding(.horizontal, 14).frame(minHeight: 44)
+            .background(look.bg, in: Capsule()).overlay { Capsule().strokeBorder(look.border) }
+        }
+        .buttonStyle(.plain)
     }
 
     private func control(_ c: CallControl) -> some View {

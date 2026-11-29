@@ -74,11 +74,22 @@ test("the videos of the native engine become tiles of the call screen only", () 
   const bob = tile("bob:b", { part: { muted: true } as RailTile["part"] });
   const tiles = [tile("me:a", { isSelf: true }), bob, tile("cat:c")];
   const session = { "me:a": { native: { camera: "x", screen: "y" } }, "bob:b": { native: { camera: "bob:b|1", screen: "bob:b|2" } }, "cat:c": { native: { camera: "", screen: "" } } };
-  const out = withNativeVideo(tiles, session, {});
+  const out = withNativeVideo(tiles, session, {}, { on: false, mirror: true });
   assert.deepEqual(out.map((t) => [t.key, t.hasLiveVideo, t.source ?? ""]), [["me:a", false, ""], ["bob:b", true, "bob:b|1"], ["cat:c", false, ""], ["bob:b:screen", true, "bob:b|2"]]);
   assert.equal(bob.hasLiveVideo, false);
-  assert.equal(withNativeVideo(tiles, session, { "bob:b": true }).length, 3);
+  assert.equal(withNativeVideo(tiles, session, { "bob:b": true }, { on: false, mirror: true }).length, 3);
   const m = callViewModel(base({ tiles: out, personKey: "bob:b:screen" }));
   assert.deepEqual([m.mode, m.stage.map((t) => [t.name, t.source, t.badge])], ["video", [["bob", "bob:b|1", "muted"], ["bob's screen", "bob:b|2", "screen"]]]);
   assert.equal(m.person?.volume, 1.5);
+});
+
+test("the own camera goes into the corner, or onto the own card, and can be flipped", () => {
+  const tiles = [tile("me:a", { isSelf: true }), tile("bob:b")];
+  const own = { on: true, mirror: true };
+  const alone = callViewModel(base({ tiles: withNativeVideo(tiles, {}, {}, own), canCamera: true, camOn: true }));
+  assert.deepEqual([alone.mode, alone.corner, alone.stage[0].source, alone.stage[0].mirror, alone.canFlip], ["audio", null, "self", true, true]);
+  const both = callViewModel(base({ tiles: withNativeVideo(tiles, { "bob:b": { native: { camera: "bob:b|1", screen: "" } } }, {}, { on: true, mirror: false }) }));
+  assert.deepEqual([both.mode, both.corner?.source, both.corner?.mirror, both.stage.map((t) => t.key)], ["video", "self", false, ["bob:b"]]);
+  assert.equal(callViewModel(base({ canCamera: true, camOn: false })).canFlip, false);
+  assert.equal(callViewModel(base({ canCamera: false, camOn: true })).canFlip, false);
 });

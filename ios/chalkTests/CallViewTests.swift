@@ -113,4 +113,13 @@ struct CallViewTests {
         #expect(try #require(CallViewModel.parse(Self.json(["stage": [with]]))).stage[0].source == "u:d|s")
         #expect(VideoSource.name(key: "u:d", stream: "s") == "u:d|s")
     }
+
+    @Test func theOwnCameraAndTheFlip() throws {
+        #expect(CallUIAction.flip.detail["action"] as? String == "flip")
+        #expect(VideoSource.own == "self")
+        #expect(try #require(CallViewModel.parse(Self.json())).canFlip == nil)
+        #expect(try #require(CallViewModel.parse(Self.json(["canFlip": true]))).canFlip == true)
+        let tile = ["key": "k", "name": "", "letter": "", "face": "", "badge": "", "speaking": false, "self": true, "video": true, "mirror": true] as [String: Any]
+        #expect(try #require(CallViewModel.parse(Self.json(["stage": [tile]]))).stage[0].mirror == true)
+    }
 }

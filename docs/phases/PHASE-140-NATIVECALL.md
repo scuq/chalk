@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device checks are open (see "140-5b record"). Slices 140-4, 140-5c, and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built, and its device checks are open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -153,8 +153,8 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
-| 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device checks open (see "140-5b record") |
-| 140-5c | Own camera and flip, the bitrate budget, and diagnostics. | not started |
+| 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
+| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, device check open (see "140-5c record") |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
@@ -677,7 +677,7 @@ All 14 steps passed:
 - A physical iPad.
 - The error text on the native screen.
 - A call through the TURN relay.
-- Real video, which slice 140-5b adds.
+- Real video. Slice 140-5b added it, and its device run covered it (see "140-5b record").
 
 ## 140-5b record
 
@@ -694,7 +694,7 @@ It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
 - A tile names its video with `source` in the view model. The value is the peer key and the stream ID, joined with `|`.
 - The page knows a camera from a screen share by the sealed `screen_add` signal of the peer. A stream that the peer announced is a screen share. Another stream is a camera.
 - A camera counts while pictures arrive. It is stale after 3 s without a picture. A screen share counts from its first picture on, because a still share can send no frames.
-- A web client that turned its camera off sends black frames or none. The `video_on` flag of the roster is not reliable for this. A web client that joins unmuted with its camera on does not announce the camera (see "Open points"). So the app looks at the picture two times a second and does not count a black picture (`FrameWatcher`).
+- A web client that turned its camera off sends black frames or none. So the app looks at the picture two times a second and does not count a black picture (`FrameWatcher`). It does not depend on the `video_on` flag of the roster.
 - Program audio of a screen share has its own volume and mute flag, and it is not counted as speech. The speaking mark ignores the audio streams that the peer announced as screen shares.
 - In a native call, the page makes no audio elements (`VoiceSinks` in `VoiceDock.tsx`). The app plays the audio. Before, the play of an empty stream failed, and the page showed a false "tap anywhere to turn on the sound".
 
@@ -741,22 +741,114 @@ An app that does not know `screenVolume` refuses it, and the page logs this and 
   - the relay
   - an older server page with this app
 
+### Device run
+
+The owner ran the device test of slice 140-5b on 29 November 2026.
+The device was an iPhone 17 Pro with a Debug build.
+The server was the development server. The second person was a desktop Chrome.
+
+Eleven of the 12 steps passed. Step 11 gave a finding. The steps were:
+
+1. The camera of the other person shows.
+2. The camera goes off and on again.
+3. A screen share with sound.
+4. Volume and mute of the shared sound only.
+5. The shared sound gives no speaking ring.
+6. Double tap for the large view, and back.
+7. Rotation.
+8. One minute in the background, and back.
+9. One minute with the phone locked, and back.
+10. The end of the share, leave, and rejoin with the camera.
+11. Five minutes with the camera and the share together. This is the step with the finding.
+12. Leave.
+
+In step 11, the phone did not get warm.
+The camera picture of Chrome was not smooth while the share with a playing video ran.
+It was smooth again after the share stopped.
+See "Camera copy during a share" in "Open points".
+
 ### Still open on a device
 
-- Camera and share of a desktop browser.
-- Smoothness and heat.
-- Lock, background, and back, with video.
-- Program audio, and its volume.
+- A physical iPad.
+- An avatar picture.
+- A call through the relay. The owner tests it on the production server.
+- More than one other person.
+- Senders in Firefox or Safari.
+- This app with an older server page.
 
-The owner decided to defer these:
+## 140-5c record
 
-- A physical iPad, and an avatar picture.
-- The relay. The owner tests it on the production server.
+Slice 140-5c makes a native call send the own camera.
+It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+
+### Design
+
+- The `hello` reply has `camera: true`. The page shows the camera button only then, so an older app keeps working.
+- The camera is one track for all peers. It is in the stream of the microphone, so a web client takes it as the camera.
+- The first open adds the track to each peer connection, and the page sends one new offer to each peer. Camera off and on again sends no offer.
+- The facing preference sets the front or the back camera. The action `flip` changes it.
+- The self-view is mirrored for the front camera only. It is in the corner or on the own card.
+- Camera off, the app in the background, and leave close the camera.
+- Camera off and the background send black pictures. A track without frames freezes on the other side.
+- The page announces the background and the return with `video_on`.
+- The budget uses `divideBudget` of the web engine, with the join probe. One peer gets at most 1.5 Mbit/s.
+  The app halves the picture size below 900 kbit/s, and quarters it below 350 kbit/s.
+- The capture is 720p at 30 frames each second.
+- The app sets no codec preference (VP8 in the test), so the phone can encode in software. Heat is a device check.
+- In the simulator, a generated moving bar stands for the camera. It is compiled for the simulator only.
+
+### Bridge
+
+Both bridge versions stay 1, because the additions are not breaking.
+
+| Name | Meaning |
+| --- | --- |
+| `camera` (request) | `{on, front}`. Opens, turns, or closes the camera. |
+| `budget` (request) | `{audio, camera}`. The highest bit rates for each peer, in bit/s. |
+| `camera` (event) | `{running}`. False if the system took the camera away, true if it gave it back. |
+
+### Not in this slice
+
+- The diagnostics drawer for a native call. The plan named it for 140-5c. It moves to 140-9.
+- Background blur. It is slice 140-7.
+
+### Tests
+
+- 2119 web tests and 65 Swift tests.
+- A run in the simulator against a browser bot that measured what it received:
+  - camera on
+  - flip to the back camera, and to the front camera
+  - camera off (black pictures, `video_on` false)
+  - camera on
+  - background (black pictures, `video_on` false), and return
+  - leave, and rejoin with the camera on
+  - both cameras at once with the corner view, in landscape
+- No crash.
+- Not tested:
+  - a real camera
+  - the orientation of a real picture
+  - heat
+  - the limits of the budget under load
+  - more than one other person
+  - receivers in Firefox or Safari
+
+### Still open on a device
+
+- The permission question.
+- Both cameras.
+- An upright picture in both orientations.
+- The mirror in the self-view only.
+- Background and lock.
+- A system phone call.
+- Heat after 5 min.
+- The orange and green dot off after camera off and after leave.
 
 ## Open points
 
+- Camera copy during a share: candidate for a later slice, not fixed in 140-5b.
+  In the device run of 140-5b, a desktop Chrome shared a screen with a playing video.
+  Its camera picture was not smooth during the share. The picture was smooth after the share stopped. The probable cause is from the code and is not measured. While a share runs, `divideBudget` in `web/src/voice/adaptive.ts` limits the camera copy to `CAMERA_THUMB_BPS` (250 kbit/s). `applyBudget` in `call.ts` sets no resolution limit and no frame-rate limit for a camera copy. So the full picture size at that rate probably loses frames. This concerns every receiver, not only the phone. The load of the sending CPU is not excluded. Fix idea: scale the camera copy down while a share runs.
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
-- Found in 140-5b, and not fixed there: a web client that joins unmuted with its camera on sends no `voice_state`. So `video_on` is missing in the roster. The comment in `call.ts` assumes that the camera starts off. The bug is older than slice 140-5b.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:

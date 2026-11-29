@@ -13,12 +13,12 @@ interface ReplyHandler {
 
 /** What the user did on the screen. */
 export type CallUIAction =
-  | { action: "close" | "chat" | "settings" | "join" | "person-close" | "person-mute" | "person-large" }
+  | { action: "close" | "chat" | "settings" | "join" | "flip" | "person-close" | "person-mute" | "person-large" }
   | { action: "control"; id: "mute" | "deafen" | "speaker" | "camera" | "leave" }
   | { action: "tile" | "tile-double"; key: string }
   | { action: "person-volume"; value: number };
 
-const PLAIN = ["close", "chat", "settings", "join", "person-close", "person-mute", "person-large"];
+const PLAIN = ["close", "chat", "settings", "join", "flip", "person-close", "person-mute", "person-large"];
 const CONTROLS = ["mute", "deafen", "speaker", "camera", "leave"];
 
 /** nativeViewHandler returns the handler of w by its shape, or null if w has none. */
