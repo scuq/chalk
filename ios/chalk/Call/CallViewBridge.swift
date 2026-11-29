@@ -1,6 +1,7 @@
 import Observation
 import UIKit
 import WebKit
+import WebRTC
 
 /// The state of the call screen. SwiftUI shows the screen while `model` is not nil.
 @MainActor
@@ -13,6 +14,8 @@ final class CallScreenState {
     @ObservationIgnored weak var webView: WKWebView?
     /// Stops the call. It is the way out if the page does not react to the leave button.
     @ObservationIgnored var stopCall: () -> Void = {}
+    /// Returns the video that a tile names (140-5b).
+    @ObservationIgnored var video: (String) -> RTCVideoTrack? = { _ in nil }
     @ObservationIgnored private var leaveTask: Task<Void, Never>?
     @ObservationIgnored private var faceOrder: [String] = []
 

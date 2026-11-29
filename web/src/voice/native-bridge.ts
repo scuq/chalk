@@ -40,12 +40,20 @@ export type AudioRoute = "speaker" | "receiver" | "headphones" | "bluetooth" | "
 
 const ROUTES: readonly AudioRoute[] = ["speaker", "receiver", "headphones", "bluetooth", "other"];
 
+/** NativeVideoState is one received video. seen is true after the first frame that is not black, fresh while such frames arrive. */
+export interface NativeVideoState {
+  id: string;
+  seen: boolean;
+  fresh: boolean;
+}
+
 /** NativeCallEvent is one event from the app, after the shape check. */
 export type NativeCallEvent =
   | { type: "ice"; key: string; candidate: NativeCandidate | null }
   | { type: "state"; key: string; state: string }
   | { type: "signaling"; key: string; state: string }
   | { type: "levels"; levels: Record<string, number> }
+  | { type: "videos"; key: string; videos: NativeVideoState[] }
   | { type: "interrupted" }
   | { type: "route"; output: AudioRoute };
 
@@ -97,6 +105,15 @@ export function parseCallEvent(detail: unknown): NativeCallEvent | null {
         if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1) levels[k] = v;
       }
       return { type: "levels", levels };
+    }
+    case "videos": {
+      if (!isStr(detail.key) || !Array.isArray(detail.videos) || detail.videos.length > 16) return null;
+      const videos: NativeVideoState[] = [];
+      for (const v of detail.videos) {
+        if (!isObj(v) || !isStr(v.id) || typeof v.seen !== "boolean" || typeof v.fresh !== "boolean") return null;
+        videos.push({ id: v.id, seen: v.seen, fresh: v.fresh });
+      }
+      return { type: "videos", key: detail.key, videos };
     }
     case "interrupted":
       return { type: "interrupted" };
@@ -200,6 +217,11 @@ export class NativeCallBridge {
   /** volume sets the playback of one peer: volume 0..2, muted for this device only. */
   volume(key: string, volume: number, muted: boolean): Promise<void> {
     return this.ok({ op: "volume", key, volume, muted });
+  }
+
+  /** screenVolume sets the playback of the program audio that comes with the given streams of one peer. */
+  screenVolume(key: string, streams: string[], volume: number, muted: boolean): Promise<void> {
+    return this.ok({ op: "screenVolume", key, streams, volume, muted });
   }
 
   /** sound plays one sound file of the server origin at volume 0..1. */

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useAvatarURL } from "../avatars/use-avatar";
 import type { AttachmentController } from "../attachments/pipeline";
 import type { ChannelSummary, VoiceParticipant } from "../state/types";
-import { callViewModel, type CallTheme } from "../voice/call-view";
+import { callViewModel, withNativeVideo, type CallTheme } from "../voice/call-view";
 import { colorHex, fontKind, isDark, listenUIActions, nativeViewHandler, type CallUIAction } from "../voice/native-view";
 import { railTiles } from "../voice/rail-tiles";
 import { voiceSession } from "../voice/session";
@@ -132,7 +132,7 @@ export function NativeCallView(p: Props) {
 
   const here = snap.channelID === p.roomID;
   const inCall = snap.phase === "in-call" && here;
-  const tiles = inCall ? railTiles(snap, p.roster, p.selfUserID, p.selfDeviceID) : [];
+  const tiles = inCall ? withNativeVideo(railTiles(snap, p.roster, p.selfUserID, p.selfDeviceID), snap.tiles, snap.screenHidden) : [];
   const model = callViewModel({
     room: p.roomID,
     title: p.room?.name || (here ? snap.channelName : "") || "voice",

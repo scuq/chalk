@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device checklist is open (see "140-5a record"). Slices 140-4, 140-5b, 140-5c, and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device checks are open (see "140-5b record"). Slices 140-4, 140-5c, and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -152,8 +152,8 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
 | 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
-| 140-5a | The native call screen. | built, device checklist open (see "140-5a record") |
-| 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | not started |
+| 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
+| 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, the bitrate budget, and diagnostics. | not started |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
@@ -425,6 +425,7 @@ Requests:
 | `speaker` | Selects the loudspeaker (true) or the earpiece (false). |
 | `volume` | Since 140-3b. Sets the playback of one peer: a gain and a mute flag. See "140-3b record". |
 | `sound` | Since 140-3b. Plays one sound file of the server origin. See "140-3b record". |
+| `screenVolume` | Since 140-5b. Sets the playback of the program audio of the screen shares of one peer. See "140-5b record". |
 
 Events reach the page as the window event `chalk-ios-call`:
 
@@ -436,6 +437,7 @@ Events reach the page as the window event `chalk-ios-call`:
 | `levels` | The audio level of each peer, every 0.25 s. The event goes out also when no level exists, because it wakes the page (rule 1 of the gate). |
 | `interrupted` | The audio session was interrupted. |
 | `route` | The output: `speaker`, `receiver`, `headphones`, `bluetooth`, or `other`. |
+| `videos` | Since 140-5b. The received videos of a peer. See "140-5b record". |
 
 The tiles and the local stream get empty `MediaStream` objects, because the audio plays in Swift.
 A tile appears when the peer is connected.
@@ -643,21 +645,118 @@ A page load, a crash of the web content process, and a switch of the server clea
   - The iPad run passed its shorter list.
 - A tap while the screen slides in (0.16 s) can hit a tile that passes under the finger. The test robot did this in 4 of 70 closes. No tap and no page message was lost. This is left as is.
 - Simulator cookies survive an uninstall, in a device-wide cookie file. The keys do not survive. This is not checked on a device.
-- Not tested: sound quality by ear, real avatars, real video, a theme change, the lock screen, and the switch to the earpiece. These are open for the device.
+- Not tested in the simulator: sound quality by ear, real avatars, real video, a theme change, the lock screen, and the switch to the earpiece. The device run below covered all of these except real avatars and real video.
 
-### Device checklist (open)
+### Device run
 
-1. Audio in both directions.
-2. The speaking ring and the level bars.
-3. The speaker and earpiece button.
-4. An avatar picture.
-5. A theme change.
-6. Lock and background.
-7. Leave.
+The owner ran the device test of slice 140-5a on 29 November 2026.
+The device was an iPhone 17 Pro with a Debug build.
+The server was the development server on the same network. The second person was a desktop Chrome.
+The server has slice 142-4, so this run was also a native call on a server with that slice.
+
+All 14 steps passed:
+
+1. Join.
+2. Audio in both directions, without stutter.
+3. The speaking ring and the level bars.
+4. The speaker and the earpiece.
+5. Mute and deafen.
+6. Volume and mute for one person.
+7. Chat and the call bar, without a keyboard on top.
+8. Swipe to close the screen, and open it again.
+9. A theme change.
+10. Rotation.
+11. One minute in the background, without stutter.
+12. One minute with the phone locked, without stutter.
+13. Leave.
+14. Swipe the app away. The call ends for the other side.
+
+### Still open on a device
+
+- A real avatar picture. The run reported no result.
+- A physical iPad.
+- The error text on the native screen.
+- A call through the TURN relay.
+- Real video, which slice 140-5b adds.
+
+## 140-5b record
+
+Slice 140-5b makes a native call receive the cameras and the screen shares of other people.
+The native call screen shows them.
+It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+
+### Design
+
+- Each native peer connection has a `recvonly` video line (`addTransceiver` in `CallEngine.swift`). An answer cannot add a video that the offer has no line for. This is the rule of 103-1.
+- The peer connection factory has the full decoder set (`RTCDefaultVideoDecoderFactory`). The factory without arguments decodes H.264 only, and a browser can send VP8, VP9, or AV1 too.
+- The app draws each video with a Metal view (`CallVideo.swift`). A tile of the call screen shows the video, or the face while there is none.
+- The page adds the video references to the tiles of the native call screen only (`withNativeVideo` in `web/src/voice/call-view.ts`). Web surfaces still show no video of a native call, because they can draw only a `MediaStream`.
+- A tile names its video with `source` in the view model. The value is the peer key and the stream ID, joined with `|`.
+- The page knows a camera from a screen share by the sealed `screen_add` signal of the peer. A stream that the peer announced is a screen share. Another stream is a camera.
+- A camera counts while pictures arrive. It is stale after 3 s without a picture. A screen share counts from its first picture on, because a still share can send no frames.
+- A web client that turned its camera off sends black frames or none. The `video_on` flag of the roster is not reliable for this. A web client that joins unmuted with its camera on does not announce the camera (see "Open points"). So the app looks at the picture two times a second and does not count a black picture (`FrameWatcher`).
+- Program audio of a screen share has its own volume and mute flag, and it is not counted as speech. The speaking mark ignores the audio streams that the peer announced as screen shares.
+- In a native call, the page makes no audio elements (`VoiceSinks` in `VoiceDock.tsx`). The app plays the audio. Before, the play of an empty stream failed, and the page showed a false "tap anywhere to turn on the sound".
+
+### Bridge
+
+Both bridge versions stay 1, because the additions are not breaking.
+
+| Name | Meaning |
+| --- | --- |
+| `videos` (event) | `{key, videos: [{id, seen, fresh}]}`. The `id` is the stream ID. `seen` is true after the first picture that is not black. `fresh` is true while such pictures arrive. The event goes out only when the list changes. At most 16 videos. |
+| `screenVolume` (request) | `{key, streams, volume, muted}`. The `streams` are the stream IDs of the screen shares of the peer, at most 16. The volume is 0 to 2. |
+
+An app that does not know `screenVolume` refuses it, and the page logs this and the call goes on.
+
+### Known limits
+
+- An almost black camera picture shows the face.
+- The last picture stays up to 3 s after a camera goes off.
+- The sender sends full quality. The receiver sends no request for less.
+- On an iPad, the desktop room panel under the call screen shows no video.
+
+### Tests
+
+- 63 Swift tests and the web tests.
+- A run in the simulator, with sound, against a browser bot:
+  - camera on at join, off, and on again
+  - a share with sound beside the camera
+  - the camera off during the share
+  - the end of the share
+  - leave and rejoin, so that both offer directions run
+  - double tap, and the sheet for the large view
+  - landscape
+  - 12 s in the background, and back
+  - close and reopen
+  - settings
+  - leave
+- Control for the program audio filter: without it, the speaking mark was on in 16 of 16 samples. With it, the mark was on in 0 of 16.
+- No new crash.
+- Not tested:
+  - a device
+  - more than one other person
+  - senders in Firefox or Safari
+  - AV1 or VP9 senders explicitly
+  - the relay
+  - an older server page with this app
+
+### Still open on a device
+
+- Camera and share of a desktop browser.
+- Smoothness and heat.
+- Lock, background, and back, with video.
+- Program audio, and its volume.
+
+The owner decided to defer these:
+
+- A physical iPad, and an avatar picture.
+- The relay. The owner tests it on the production server.
 
 ## Open points
 
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
+- Found in 140-5b, and not fixed there: a web client that joins unmuted with its camera on sends no `voice_state`. So `video_on` is missing in the roster. The comment in `call.ts` assumes that the camera starts off. The bug is older than slice 140-5b.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 needs a source for the captured samples, and the package has no `RTCAudioCustomProcessingDelegate` header. The owner decides at 140-4. The options are:

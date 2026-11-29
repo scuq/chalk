@@ -6,6 +6,7 @@
 // ios/chalk/Call/CallViewModel.swift.
 
 import { callLayout, cardColumns, stageGrid } from "./phone-call";
+import type { NativeVideo } from "./call";
 import type { RailTile } from "./rail-tiles";
 import type { AudioRoute } from "./native-bridge";
 
@@ -26,6 +27,8 @@ export interface CallViewTile {
   speaking: boolean;
   self: boolean;
   video: boolean;
+  /** 140-5b: the reference of the video in the native engine, or "" for none. */
+  source: string;
 }
 
 /** The id of a button of the foot row. */
@@ -87,7 +90,7 @@ export interface CallViewInput {
   sessionRoom: string | null;
   sessionName: string;
   joinedAt: number | null;
-  tiles: RailTile[];
+  tiles: NativeTile[];
   focusKey: string | null;
   personKey: string | null;
   nameOf: (userID: string) => string;
@@ -109,14 +112,43 @@ export interface CallViewInput {
   theme: CallTheme;
 }
 
+/** A tile with the reference of its video in the native engine. */
+export interface NativeTile extends RailTile {
+  source?: string;
+}
+
+/**
+ * withNativeVideo adds the videos of the native engine to the tiles of a call.
+ * Only the native call screen uses the result. Web surfaces show no video of a
+ * native call, because they can draw only a MediaStream. A hidden screen share
+ * gets no tile.
+ */
+export function withNativeVideo(
+  tiles: RailTile[],
+  session: Record<string, { native?: NativeVideo }>,
+  screenHidden: Record<string, boolean>,
+): NativeTile[] {
+  const out: NativeTile[] = [];
+  const screens: NativeTile[] = [];
+  for (const t of tiles) {
+    const v = t.isSelf || t.isScreen ? undefined : session[t.key]?.native;
+    const source = v?.camera ?? "";
+    out.push(source ? { ...t, source, hasLiveVideo: true } : t);
+    if (v?.screen && !screenHidden[t.key]) {
+      screens.push({ ...t, key: `${t.key}:screen`, isScreen: true, hasLiveVideo: true, connState: null, part: undefined, source: v.screen });
+    }
+  }
+  return [...out, ...screens];
+}
+
 /** callViewModel returns the description of the screen. */
 export function callViewModel(i: CallViewInput): CallViewModel {
   const here = i.sessionRoom === i.room;
   const inCall = i.phase === "in-call" && here;
   const joining = i.phase === "joining" && here;
   const elsewhere = i.phase !== "idle" && !here;
-  const tileName = (t: RailTile) => (t.isScreen ? `${i.nameOf(t.userID)}'s screen` : i.nameOf(t.userID));
-  const tile = (t: RailTile): CallViewTile => ({
+  const tileName = (t: NativeTile) => (t.isScreen ? `${i.nameOf(t.userID)}'s screen` : i.nameOf(t.userID));
+  const tile = (t: NativeTile): CallViewTile => ({
     key: t.key,
     name: tileName(t),
     letter: tileName(t).slice(0, 1).toUpperCase(),
@@ -125,6 +157,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     speaking: !t.isScreen && (t.isSelf ? i.micOpen && !i.muted : !!i.speaking[t.key]),
     self: t.isSelf,
     video: t.hasLiveVideo,
+    source: t.source ?? "",
   });
   const layout = callLayout(inCall ? i.tiles : [], i.focusKey);
   const n = layout.stage.length;
@@ -142,6 +175,7 @@ export function callViewModel(i: CallViewInput): CallViewModel {
         speaking: false,
         self: false,
         video: false,
+        source: "",
       }));
   const notes: string[] = [];
   if (elsewhere) notes.push(`you are in ${i.sessionName || "another room"}. join moves you here.`);
@@ -169,8 +203,8 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     mode: inCall ? layout.mode : "lobby",
     columns: grid.cols,
     rows: grid.rows,
-    stage: inCall ? layout.stage.map(tile) : waiting,
-    strip: layout.strip.map(tile),
+    stage: inCall ? (layout.stage as NativeTile[]).map(tile) : waiting,
+    strip: (layout.strip as NativeTile[]).map(tile),
     corner: layout.corner ? tile(layout.corner) : null,
     lobby: {
       people: i.roster.length === 0 ? "nobody is here yet" : i.roster.length === 1 ? "1 person is here" : `${i.roster.length} people are here`,

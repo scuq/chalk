@@ -105,4 +105,12 @@ struct CallViewTests {
         state.reset()
         #expect(state.model == nil && state.faces.isEmpty)
     }
+
+    @Test func aTileCanNameItsVideo() throws {
+        let tile = ["key": "k", "name": "", "letter": "", "face": "", "badge": "", "speaking": false, "self": false, "video": true] as [String: Any]
+        #expect(try #require(CallViewModel.parse(Self.json(["stage": [tile]]))).stage[0].source == nil)
+        let with = tile.merging(["source": "u:d|s"]) { $1 }
+        #expect(try #require(CallViewModel.parse(Self.json(["stage": [with]]))).stage[0].source == "u:d|s")
+        #expect(VideoSource.name(key: "u:d", stream: "s") == "u:d|s")
+    }
 }

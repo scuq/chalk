@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NativeVoiceCall } from "./native-call";
 import { CALL_EVENT } from "./native-bridge";
-import { bytesToBase64, type VoiceEnvelopeCrypto } from "./signal-crypto";
+import { bytesToBase64, sealSignal, type VoiceEnvelopeCrypto } from "./signal-crypto";
 import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
 import type { Frame } from "../proto";
 import { saveVerification, clearVerification } from "../crypto/idb";
@@ -78,6 +78,7 @@ class FakeApp {
       case "deafened":
       case "speaker":
       case "volume":
+      case "screenVolume":
       case "sound":
         return true;
       default:
@@ -97,6 +98,7 @@ interface Side {
   streams: string[];
   speaking: string[][];
   routes: string[];
+  videos: string[];
   requests: { type: string; payload: unknown }[];
 }
 
@@ -113,6 +115,7 @@ async function makeSide(user: string, fingerprint: string): Promise<Side> {
     streams: [],
     speaking: [],
     routes: [],
+    videos: [],
     requests: [],
   };
 }
@@ -128,6 +131,7 @@ function connect(sides: Side[], roster: Map<Side, Side[]>, identities: Map<strin
       onLocalScreenStream: () => {},
       onPeerScreenStream: () => {},
       onPeerScreenGone: () => {},
+      onPeerVideo: (k, v) => side.videos.push(`${k} ${v.camera} ${v.screen}`),
       onError: (msg) => side.errors.push(msg),
       onSpeaking: (keys) => side.speaking.push(keys),
       onAudioRoute: (route) => side.routes.push(route),
@@ -354,3 +358,66 @@ for (const swapped of [false, true]) {
     }
   });
 }
+
+test("a received video becomes a camera or a screen share, by the sealed announcement", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const ids = new Map([
+    ["alice", alice.ident.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+  const k = key(bob);
+  const fire = (detail: unknown) => alice.events.dispatchEvent(new CustomEvent(CALL_EVENT, { detail }));
+  const videos = (...v: [string, boolean, boolean][]) => fire({ type: "videos", key: k, videos: v.map(([id, seen, fresh]) => ({ id, seen, fresh })) });
+  const announce = async (kind: string, stream_id: string) => {
+    const payload = await sealSignal(plainCrypto, CHANNEL, { stream_id });
+    alice.call!.handleFrame({ type: "voice_signal", payload: { channel_id: CHANNEL, from_user: bob.user, from_device: bob.device, kind, payload } } as Frame);
+    await settle();
+  };
+  const take = () => alice.videos.splice(0);
+
+  videos(["cam", true, true]);
+  assert.deepEqual(take(), [], "nothing before the peer is connected");
+  fire({ type: "state", key: k, state: "connected" });
+  assert.deepEqual(take(), [`${k} ${k}|cam `]);
+  videos(["cam", true, true]);
+  assert.deepEqual(take(), [], "no report without a change");
+  await announce("screen_add", "scr");
+  assert.ok(alice.app.ops.includes("screenVolume"));
+  videos(["cam", true, true], ["scr", false, false]);
+  assert.deepEqual(take(), [], "a share without a frame");
+  videos(["cam", true, true], ["scr", true, false]);
+  assert.deepEqual(take(), [`${k} ${k}|cam ${k}|scr`], "a still share stays");
+  videos(["cam", true, false], ["scr", true, false]);
+  assert.deepEqual(take(), [`${k}  ${k}|scr`], "a camera without frames goes");
+  await announce("screen_remove", "scr");
+  assert.deepEqual(take(), [`${k}  `]);
+  fire({ type: "videos", key: k, videos: [{ id: 1, seen: true, fresh: true }] });
+  fire({ type: "videos", key: "nobody:x", videos: [] });
+  assert.deepEqual(take(), []);
+  assert.deepEqual(alice.errors, []);
+});
+
+test("an app that refuses the screen volume does not stop the call", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  connect([alice, bob], new Map([[alice, [bob]]]), new Map([["alice", alice.ident.wire], ["bob", bob.ident.wire]]));
+  const app = alice.app.postMessage.bind(alice.app);
+  alice.app.postMessage = async (m) => {
+    if ((m as { op: string }).op === "screenVolume") throw new Error("unknown request");
+    return app(m);
+  };
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+  const payload = await sealSignal(plainCrypto, CHANNEL, { stream_id: "scr" });
+  alice.call!.handleFrame({ type: "voice_signal", payload: { channel_id: CHANNEL, from_user: bob.user, from_device: bob.device, kind: "screen_add", payload } } as Frame);
+  alice.call!.setPeerAudio({ bob: { muted: true, volume: 0.5 } });
+  await settle();
+  assert.deepEqual(alice.errors, []);
+  assert.equal(alice.app.ops.filter((o) => o === "volume").length, 2);
+});

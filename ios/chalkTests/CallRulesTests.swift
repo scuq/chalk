@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebRTC
 @testable import chalk
 
 @MainActor
@@ -95,5 +96,40 @@ struct CallRulesTests {
         task.cancel()
         #expect(called)
         #expect(next == nil)
+    }
+
+    @Test func screenVolume() {
+        #expect(CallRequest(["op": "screenVolume", "key": "k", "streams": ["s"], "volume": 3.0, "muted": true])
+            == .screenVolume(key: "k", streams: ["s"], volume: 2, muted: true))
+        #expect(CallRequest(["op": "screenVolume", "key": "k", "streams": [1], "volume": 1.0, "muted": true]) == nil)
+        #expect(CallRequest(["op": "screenVolume", "key": "k", "streams": Array(repeating: "s", count: 17), "volume": 1.0, "muted": true]) == nil)
+    }
+
+    @Test func theVideosEvent() {
+        let e = CallEvent.videos(key: "k", videos: [VideoState(id: "s", seen: true, fresh: false)])
+        #expect(e["type"] as? String == "videos" && e["key"] as? String == "k")
+        #expect((e["videos"] as? [[String: Any]])?.first as NSDictionary? == ["id": "s", "seen": true, "fresh": false])
+    }
+
+    @Test func aVideoIsFreshOnlyWhilePicturesArrive() {
+        let w = FrameWatcher()
+        #expect(w.state(id: "s", now: 10) == VideoState(id: "s", seen: false, fresh: false))
+        w.noteFrame(at: 10, black: true)
+        #expect(w.state(id: "s", now: 10) == VideoState(id: "s", seen: false, fresh: false))
+        w.noteFrame(at: 11, black: false)
+        #expect(w.state(id: "s", now: 12) == VideoState(id: "s", seen: true, fresh: true))
+        w.noteFrame(at: 15, black: true)
+        #expect(w.state(id: "s", now: 11 + FrameWatcher.staleSeconds) == VideoState(id: "s", seen: true, fresh: false))
+    }
+
+    @Test func aBlackPictureIsFound() {
+        func picture(_ level: UInt8, dot: UInt8? = nil) -> RTCMutableI420Buffer {
+            let b = RTCMutableI420Buffer(width: 64, height: 48)
+            memset(b.mutableDataY, Int32(level), Int(b.strideY) * 48)
+            if let dot { memset(b.mutableDataY, Int32(dot), Int(b.strideY) * 8) }
+            return b
+        }
+        #expect(FrameWatcher.isBlack(picture(16)) && FrameWatcher.isBlack(picture(0)))
+        #expect(!FrameWatcher.isBlack(picture(60)) && !FrameWatcher.isBlack(picture(16, dot: 200)))
     }
 }

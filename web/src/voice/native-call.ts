@@ -7,10 +7,10 @@
 // (ios/chalk/Call/), behind the chalkCall bridge (native-bridge.ts). The
 // signal crypto and the identity key stay in the page.
 //
-// 140-3a covers an audio call: join, leave, the mesh, mute, deafen, and the
-// speaking marks. Camera, screen share, the microphone settings, per-person
-// volume, and native call sounds come in later slices. Until then the methods
-// for them do nothing or report false.
+// The engine sends audio, and it receives audio, cameras, and screen shares
+// (140-5b). The own camera, the own screen share, and the microphone settings
+// come in later slices. Until then the methods for them do nothing or report
+// false.
 
 import {
   TypeVoiceJoin,
@@ -30,7 +30,7 @@ import type { CallParkedMedia, ScreenShareMode, VoiceCallOptions, VoiceDiagnosti
 import { VoiceDiagRing } from "./diag";
 import { closeParked } from "./parked-media";
 import type { DevicePrefs } from "./device-prefs";
-import type { CallEngine } from "./engine";
+import type { CallEngine, EnginePeerAudio } from "./engine";
 import type { MicPrefs } from "./mic-prefs";
 import { Negotiator, type PeerLink } from "./negotiation";
 import {
@@ -40,6 +40,7 @@ import {
   type NativeCallEvent,
   type NativeCandidate,
   type NativeIceServer,
+  type NativeVideoState,
 } from "./native-bridge";
 import { pinnedPeerKey, type PeerKeyResolver } from "./peer-key";
 import { candidateTypeOf, iceTransportPolicyFor, loadNetPrefs, shouldDropCandidate, type NetPrefs } from "./net-prefs";
@@ -119,6 +120,11 @@ interface NativePeer {
   heldIce: IceSignal[] | null;
   /** True after the tile was announced with onPeerStream. */
   announced: boolean;
+  /** 140-5b: the streams that the peer announced as screen shares. */
+  screens: Set<string>;
+  videos: NativeVideoState[];
+  /** The last references that went to onPeerVideo. */
+  shown: string;
 }
 
 /** NativeVoiceCall is one call in one voice room, with the media in the native engine of the app. */
@@ -140,7 +146,7 @@ export class NativeVoiceCall implements CallEngine {
   private deafened = false;
   private unlisten: (() => void) | null = null;
   /** 140-3b: the playback prefs by user ID, and what each peer key got last. */
-  private peerPrefs: Record<string, { muted: boolean; volume: number }> = {};
+  private peerPrefs: Record<string, EnginePeerAudio> = {};
   private readonly sentAudio = new Map<string, string>();
 
   constructor(
@@ -334,8 +340,17 @@ export class NativeVoiceCall implements CallEngine {
         case "ice":
           await pr.neg.onIce(opened as IceSignal);
           return;
+        case "screen_add":
+        case "screen_remove": {
+          const id = (opened as { stream_id?: unknown }).stream_id;
+          if (typeof id !== "string") return;
+          if (p.kind === "screen_add") pr.screens.add(id);
+          else pr.screens.delete(id);
+          this.showVideo(pr);
+          await this.applyPeerAudio(pr.key, pr.userID);
+          return;
+        }
         default:
-          // screen_add and screen_remove: the native engine shows no screen share yet.
           return;
       }
     });
@@ -372,6 +387,9 @@ export class NativeVoiceCall implements CallEngine {
       connectionState: "new",
       heldIce: [],
       announced: false,
+      screens: new Set(),
+      videos: [],
+      shown: "|",
     };
     this.peers.set(key, peer);
     return peer;
@@ -382,6 +400,7 @@ export class NativeVoiceCall implements CallEngine {
     if (!peer) return;
     this.peers.delete(key);
     this.sentAudio.delete(key);
+    this.sentAudio.delete(key + ":screen");
     this.bridge.close(key).catch(() => {
       /* already closed in Swift */
     });
@@ -490,6 +509,7 @@ export class NativeVoiceCall implements CallEngine {
             this.o.callbacks.onPeerStream(peer.key, peer.userID, peer.deviceID, new MediaStream());
           }
         }
+        this.showVideo(peer);
         this.o.callbacks.onPeerState(peer.key, e.state);
         // v1 reconnection policy, as in call.ts: no automatic ICE restart.
         if (e.state === "failed" || e.state === "closed") this.dropPeer(peer.key, true);
@@ -505,6 +525,13 @@ export class NativeVoiceCall implements CallEngine {
         if (joined === this.speakEmitted) return;
         this.speakEmitted = joined;
         this.o.callbacks.onSpeaking?.(keys);
+        return;
+      }
+      case "videos": {
+        const peer = this.peers.get(e.key);
+        if (!peer) return;
+        peer.videos = e.videos;
+        this.showVideo(peer);
         return;
       }
       case "interrupted":
@@ -530,7 +557,7 @@ export class NativeVoiceCall implements CallEngine {
     this.setMuted(muted);
   }
 
-  setPeerAudio(prefs: Record<string, { muted: boolean; volume: number }>): void {
+  setPeerAudio(prefs: Record<string, EnginePeerAudio>): void {
     this.peerPrefs = prefs;
     for (const peer of this.peers.values()) {
       void this.applyPeerAudio(peer.key, peer.userID).catch((err) => console.warn("native call volume:", err));
@@ -539,11 +566,41 @@ export class NativeVoiceCall implements CallEngine {
 
   /** applyPeerAudio sends the prefs of userID for key, unless the last send for key had the same prefs. */
   private async applyPeerAudio(key: string, userID: string): Promise<void> {
-    const pref = this.peerPrefs[userID] ?? { muted: false, volume: 1 };
+    const pref: EnginePeerAudio = this.peerPrefs[userID] ?? { muted: false, volume: 1 };
+    await this.applyScreenAudio(key, pref);
     const sig = `${pref.muted}/${pref.volume}`;
     if (this.sentAudio.get(key) === sig) return;
     this.sentAudio.set(key, sig);
     await this.bridge.volume(key, pref.volume, pref.muted);
+  }
+
+  /** applyScreenAudio sends the prefs of the program audio of the peer key. The screen shares of the peer name the streams. */
+  private async applyScreenAudio(key: string, pref: EnginePeerAudio): Promise<void> {
+    const streams = [...(this.peers.get(key)?.screens ?? [])];
+    const volume = pref.screenVolume ?? 1;
+    const muted = !!pref.screenMuted;
+    const sig = `${muted}/${volume}/${streams.join(",")}`;
+    const had = this.sentAudio.get(key + ":screen");
+    if (had === sig || (had === undefined && streams.length === 0)) return;
+    this.sentAudio.set(key + ":screen", sig);
+    // An app that does not know the request refuses it. The call must go on.
+    await this.bridge.screenVolume(key, streams, volume, muted).catch((err) => console.warn("native call screen audio:", err));
+  }
+
+  /**
+   * showVideo reports the videos of peer that the app can draw. A camera counts
+   * while its frames arrive. A screen share counts from its first frame on,
+   * because a still screen can send no frames for a long time.
+   */
+  private showVideo(peer: NativePeer): void {
+    if (!peer.announced) return;
+    const ref = (v: NativeVideoState | undefined) => (v ? `${peer.key}|${v.id}` : "");
+    const camera = ref(peer.videos.find((v) => v.fresh && !peer.screens.has(v.id)));
+    const screen = ref(peer.videos.find((v) => v.seen && peer.screens.has(v.id)));
+    if (peer.shown === `${camera}|${screen}`) return;
+    peer.shown = `${camera}|${screen}`;
+    this.diag(`video ${peer.key} camera=${camera !== ""} screen=${screen !== ""}`);
+    this.o.callbacks.onPeerVideo?.(peer.key, { camera, screen });
   }
 
   playSound(url: string, volume: number): void {

@@ -182,6 +182,12 @@ export interface VoiceTransport {
   isOpen(): boolean;
 }
 
+/** 140-5b: the references of the videos of one peer in the native engine. "" is no video. */
+export interface NativeVideo {
+  camera: string;
+  screen: string;
+}
+
 export interface VoiceCallCallbacks {
   /** A remote peer's media stream is (re)available -- attach to elements. */
   onPeerStream(key: string, userID: string, deviceID: string, stream: MediaStream): void;
@@ -199,6 +205,8 @@ export interface VoiceCallCallbacks {
   onPeerScreenStream(key: string, userID: string, deviceID: string, stream: MediaStream): void;
   /** A remote peer stopped sharing -- drop its screen tile. */
   onPeerScreenGone(key: string): void;
+  /** 140-5b: the videos of a peer that the app draws. Only the native engine calls it. */
+  onPeerVideo?(key: string, video: NativeVideo): void;
   /** Non-fatal, user-visible problem (peer aborted, signal failed, ...). */
   onError(message: string): void;
   /** 63-3: an earlier onError message no longer applies (the missing mic came

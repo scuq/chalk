@@ -44,6 +44,12 @@ final class NativeCallEngine {
     private var soundCache: [URL: Data] = [:]
     private var players: [AVAudioPlayer] = []
     private var keepAlive: CallKeepAlive?
+    /// 140-5b: the received videos of each peer, by stream ID, and the last report to the page.
+    private var videos: [String: [String: ReceivedVideo]] = [:]
+    private var videoReports: [String: [VideoState]] = [:]
+    /// 140-5b: the stream of each received audio track, and the playback of the screen shares.
+    private var audioStreams: [String: [String: String]] = [:]
+    private var screenAudio: [String: (streams: Set<String>, volume: Double, muted: Bool)] = [:]
     #if DEBUG
     private let audioLog = AudioSessionLog()
     #endif
@@ -95,6 +101,7 @@ final class NativeCallEngine {
             return true
         case .close(let key):
             peers.removeValue(forKey: key)?.pc.close()
+            forget(key)
             peerAudio.removeValue(forKey: key)
             return true
         case .muted(let muted):
@@ -106,6 +113,10 @@ final class NativeCallEngine {
             return true
         case .volume(let key, let volume, let muted):
             peerAudio[key] = (volume, muted)
+            if let pc = peers[key]?.pc { applyPlayback(pc, key: key) }
+            return true
+        case .screenVolume(let key, let streams, let volume, let muted):
+            screenAudio[key] = (Set(streams), volume, muted)
             if let pc = peers[key]?.pc { applyPlayback(pc, key: key) }
             return true
         case .sound(let url, let volume):
@@ -124,7 +135,9 @@ final class NativeCallEngine {
     private func start(muted: Bool) async throws {
         stop()
         guard await AVAudioApplication.requestRecordPermission() else { throw CallError.noMicrophone }
-        let factory = RTCPeerConnectionFactory()
+        // 140-5b: the factory without arguments decodes H.264 only. A browser can send VP8, VP9, or AV1 too.
+        let factory = RTCPeerConnectionFactory(
+            encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory())
         let source = factory.audioSource(with: Self.noConstraints)
         let track = factory.audioTrack(with: source, trackId: "chalk-mic")
         track.isEnabled = !muted
@@ -179,6 +192,7 @@ final class NativeCallEngine {
         if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
         routeObserver = nil
         for entry in peers.values { entry.pc.close() }
+        for key in peers.keys { forget(key) }
         peers.removeAll()
         keepAlive?.close()
         keepAlive = nil
@@ -197,6 +211,7 @@ final class NativeCallEngine {
     private func addPeer(key: String, servers: [IceServerSpec], relay: Bool) throws {
         guard let factory, let track else { throw CallError.notStarted }
         peers.removeValue(forKey: key)?.pc.close()
+        forget(key)
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
         config.bundlePolicy = .maxBundle
@@ -207,6 +222,10 @@ final class NativeCallEngine {
             throw CallError.peerFailed
         }
         pc.add(track, streamIds: ["chalk"])
+        // 140-5b: an answer cannot add a video that the offer has no line for.
+        let receive = RTCRtpTransceiverInit()
+        receive.direction = .recvOnly
+        pc.addTransceiver(of: .video, init: receive)
         peers[key] = (pc, delegate)
     }
 
@@ -220,8 +239,57 @@ final class NativeCallEngine {
         peers[key]?.pc === pc
     }
 
-    fileprivate func receiverAdded(_ pc: RTCPeerConnection, key: String) {
-        if isCurrent(pc, key: key) { applyPlayback(pc, key: key) }
+    fileprivate func receiverAdded(_ pc: RTCPeerConnection, _ receiver: RTCRtpReceiver, stream: String?, key: String) {
+        guard isCurrent(pc, key: key) else { return }
+        if let track = receiver.track as? RTCVideoTrack, let stream {
+            removeVideo(receiver.receiverId, key: key)
+            videos[key]?[stream]?.detach()
+            let watcher = FrameWatcher()
+            track.add(watcher)
+            videos[key, default: [:]][stream] = ReceivedVideo(receiverID: receiver.receiverId, track: track, watcher: watcher)
+        } else if let track = receiver.track as? RTCAudioTrack, let stream {
+            audioStreams[key, default: [:]][track.trackId] = stream
+        }
+        applyPlayback(pc, key: key)
+    }
+
+    fileprivate func receiverRemoved(_ receiver: RTCRtpReceiver, key: String) {
+        removeVideo(receiver.receiverId, key: key)
+        if let id = receiver.track?.trackId { audioStreams[key]?[id] = nil }
+        reportVideos(key)
+    }
+
+    private func removeVideo(_ receiverID: String, key: String) {
+        for (stream, video) in videos[key] ?? [:] where video.receiverID == receiverID {
+            video.detach()
+            videos[key]?[stream] = nil
+        }
+    }
+
+    /// Forgets the videos and the screen audio of key.
+    private func forget(_ key: String) {
+        for video in (videos[key] ?? [:]).values { video.detach() }
+        videos[key] = nil
+        videoReports[key] = nil
+        audioStreams[key] = nil
+        screenAudio[key] = nil
+    }
+
+    /// Returns the received video that source of the view model names.
+    func video(_ source: String) -> RTCVideoTrack? {
+        for (key, streams) in videos {
+            for (stream, video) in streams where VideoSource.name(key: key, stream: stream) == source { return video.track }
+        }
+        return nil
+    }
+
+    /// Tells the page which videos of key arrive, if that changed.
+    private func reportVideos(_ key: String) {
+        let now = ProcessInfo.processInfo.systemUptime
+        let report = (videos[key] ?? [:]).map { $1.watcher.state(id: $0, now: now) }.sorted { $0.id < $1.id }
+        guard report != videoReports[key] ?? [] else { return }
+        videoReports[key] = report
+        emit(CallEvent.videos(key: key, videos: report))
     }
 
     // MARK: events
@@ -242,11 +310,19 @@ final class NativeCallEngine {
             for stat in report.statistics.values where stat.type == "inbound-rtp" {
                 guard (stat.values["kind"] as? String) == "audio",
                       let level = stat.values["audioLevel"] as? NSNumber else { continue }
+                // The program audio of a screen share is not the voice of the person.
+                if let id = stat.values["trackIdentifier"] as? String, isScreenAudio(id, key: key) { continue }
                 levels[key] = max(levels[key] ?? 0, level.doubleValue)
             }
         }
         // The event goes out even with no level: it is the wake-up of the page.
         emit(CallEvent.levels(levels))
+        for key in peers.keys { reportVideos(key) }
+    }
+
+    private func isScreenAudio(_ trackID: String, key: String) -> Bool {
+        guard let stream = audioStreams[key]?[trackID] else { return false }
+        return screenAudio[key]?.streams.contains(stream) ?? false
     }
 
     // MARK: audio route
@@ -302,8 +378,9 @@ final class NativeCallEngine {
         let pref = peerAudio[key] ?? (1, false)
         for receiver in pc.receivers {
             guard let track = receiver.track as? RTCAudioTrack else { continue }
-            track.isEnabled = !deafened && !pref.muted
-            track.source.volume = pref.volume
+            let screen = isScreenAudio(track.trackId, key: key) ? screenAudio[key] : nil
+            track.isEnabled = !deafened && !(screen?.muted ?? pref.muted)
+            track.source.volume = screen?.volume ?? pref.volume
         }
     }
 
@@ -434,7 +511,13 @@ nonisolated final class PeerDelegate: NSObject, RTCPeerConnectionDelegate, @unch
         _ peerConnection: RTCPeerConnection, didAdd rtpReceiver: RTCRtpReceiver, streams mediaStreams: [RTCMediaStream]
     ) {
         let key = key
-        onMain(peerConnection) { $0.receiverAdded(peerConnection, key: key) }
+        let stream = mediaStreams.first?.streamId
+        onMain(peerConnection) { $0.receiverAdded(peerConnection, rtpReceiver, stream: stream, key: key) }
+    }
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove rtpReceiver: RTCRtpReceiver) {
+        let key = key
+        onMain(peerConnection) { $0.receiverRemoved(rtpReceiver, key: key) }
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didAdd stream: RTCMediaStream) {}

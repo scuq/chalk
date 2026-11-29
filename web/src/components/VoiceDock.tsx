@@ -125,10 +125,15 @@ export function VoiceSinks({ onJumpToChannel }: Props) {
     };
   }, [snap.audioBlocked]);
 
+  // 140-5b: only a native call has an audio route. The app plays the sound of a
+  // native call. The play of an empty stream fails, and that looks like blocked
+  // playback.
+  const sinks = snap.audioRoute === null ? Object.values(snap.tiles) : [];
+
   return (
     <>
-      {/* Job 1: app-level audio, always rendered while tiles exist. */}
-      {Object.values(snap.tiles).map((t) => {
+      {/* Job 1: app-level audio, rendered while tiles exist, except in a native call. */}
+      {sinks.map((t) => {
         const pref = snap.peerAudio[t.userID];
         return (
           <AudioSink
@@ -146,7 +151,7 @@ export function VoiceSinks({ onJumpToChannel }: Props) {
           that people reach for -- turn the game down to hear the person over
           it -- and one slider could not express it. Deafen still takes
           everything: that control means silence. */}
-      {Object.values(snap.tiles)
+      {sinks
         .filter((t) => t.screenStream && t.screenStream.getAudioTracks().length > 0)
         .map((t) => {
           const pref = snap.peerAudio[t.userID];

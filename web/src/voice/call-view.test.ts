@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callViewModel, type CallViewInput } from "./call-view";
+import { callViewModel, withNativeVideo, type CallViewInput } from "./call-view";
 import type { RailTile } from "./rail-tiles";
 
 const tile = (key: string, over: Partial<RailTile> = {}): RailTile => ({
@@ -68,4 +68,17 @@ test("the person sheet: voice and screen sound are apart, and it never opens for
   assert.equal(callViewModel(base({ tiles, personKey: "me:a" })).person, null);
   assert.equal(callViewModel(base({ tiles, personKey: "gone:x" })).person, null);
   assert.equal(callViewModel(base({ tiles, personKey: "bob:b", phase: "idle" })).person, null);
+});
+
+test("the videos of the native engine become tiles of the call screen only", () => {
+  const bob = tile("bob:b", { part: { muted: true } as RailTile["part"] });
+  const tiles = [tile("me:a", { isSelf: true }), bob, tile("cat:c")];
+  const session = { "me:a": { native: { camera: "x", screen: "y" } }, "bob:b": { native: { camera: "bob:b|1", screen: "bob:b|2" } }, "cat:c": { native: { camera: "", screen: "" } } };
+  const out = withNativeVideo(tiles, session, {});
+  assert.deepEqual(out.map((t) => [t.key, t.hasLiveVideo, t.source ?? ""]), [["me:a", false, ""], ["bob:b", true, "bob:b|1"], ["cat:c", false, ""], ["bob:b:screen", true, "bob:b|2"]]);
+  assert.equal(bob.hasLiveVideo, false);
+  assert.equal(withNativeVideo(tiles, session, { "bob:b": true }).length, 3);
+  const m = callViewModel(base({ tiles: out, personKey: "bob:b:screen" }));
+  assert.deepEqual([m.mode, m.stage.map((t) => [t.name, t.source, t.badge])], ["video", [["bob", "bob:b|1", "muted"], ["bob's screen", "bob:b|2", "screen"]]]);
+  assert.equal(m.person?.volume, 1.5);
 });

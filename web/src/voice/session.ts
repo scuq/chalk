@@ -33,8 +33,9 @@ import {
   type CallParkedMedia,
   type VoiceDiagnostics,
   type ScreenShareMode,
+  type NativeVideo,
 } from "./call";
-import type { CallEngine } from "./engine";
+import type { CallEngine, EnginePeerAudio } from "./engine";
 import { nativeCallHandler, type AudioRoute } from "./native-bridge";
 import { NativeVoiceCall } from "./native-call";
 import { PARK_MS, closeParked } from "./parked-media";
@@ -188,6 +189,8 @@ export interface SessionRemoteTile {
   /** 30-7a: the peer's screen-share stream while it is sharing, else null.
    * Rendered as its own stage tile, distinct from the camera tile. */
   screenStream: MediaStream | null;
+  /** 140-5b: the videos that the native engine draws. A web call has none. */
+  native?: NativeVideo;
 }
 
 export type SessionPhase = "idle" | "joining" | "in-call";
@@ -345,10 +348,10 @@ class VoiceSessionImpl {
   /** pushPeerAudio (140-3b) gives the per-person playback to an engine that plays the audio itself. */
   private pushPeerAudio(): void {
     if (!this.call?.setPeerAudio) return;
-    const prefs: Record<string, { muted: boolean; volume: number }> = {};
+    const prefs: Record<string, EnginePeerAudio> = {};
     for (const [userID, raw] of Object.entries(this.s.peerAudio)) {
       const p = normalizePeerAudioPref(raw);
-      prefs[userID] = { muted: p.muted, volume: p.volume };
+      prefs[userID] = { muted: p.muted, volume: p.volume, screenMuted: p.screenMuted, screenVolume: p.screenVolume };
     }
     this.call.setPeerAudio(prefs);
   }
@@ -475,6 +478,7 @@ class VoiceSessionImpl {
                   connState: this.s.tiles[key]?.connState ?? "connecting",
                   // Preserve a screen stream that arrived first (30-7a).
                   screenStream: this.s.tiles[key]?.screenStream ?? null,
+                  native: this.s.tiles[key]?.native,
                 },
               },
             });
@@ -526,6 +530,10 @@ class VoiceSessionImpl {
             if (t && t.screenStream !== null) {
               this.set({ tiles: { ...this.s.tiles, [key]: { ...t, screenStream: null } } });
             }
+          },
+          onPeerVideo: (key, native) => {
+            const t = this.s.tiles[key];
+            if (t) this.set({ tiles: { ...this.s.tiles, [key]: { ...t, native } } });
           },
           onError: (msg) => this.set({ error: msg }),
           onErrorResolved: (msg) => {

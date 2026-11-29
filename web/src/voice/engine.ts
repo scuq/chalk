@@ -10,6 +10,14 @@ import type { DevicePrefs } from "./device-prefs";
 import type { MicPrefs } from "./mic-prefs";
 import type { NetPrefs } from "./net-prefs";
 
+/** The playback of one person: the voice, and the program audio of a screen share (140-5b). */
+export interface EnginePeerAudio {
+  muted: boolean;
+  volume: number;
+  screenMuted?: boolean;
+  screenVolume?: number;
+}
+
 /** CallEngine is one call in one voice room, as the voice session drives it. */
 export interface CallEngine {
   readonly isJoined: boolean;
@@ -49,7 +57,7 @@ export interface CallEngine {
    * engine that plays the audio itself has it. The web engine leaves this to
    * the page's audio elements.
    */
-  setPeerAudio?(prefs: Record<string, { muted: boolean; volume: number }>): void;
+  setPeerAudio?(prefs: Record<string, EnginePeerAudio>): void;
 
   /** 140-3b: plays one sound file while the call runs. Only an engine whose audio silences the page has it. */
   playSound?(url: string, volume: number): void;

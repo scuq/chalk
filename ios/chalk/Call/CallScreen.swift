@@ -1,10 +1,13 @@
 import SwiftUI
+import WebRTC
 
 /// The call screen (140-5a). It draws a `CallViewModel` and reports what the user does through `send`.
 struct CallScreen: View {
     let model: CallViewModel
     let faces: [String: UIImage]
+    var video: (String) -> RTCVideoTrack? = { _ in nil }
     let send: (CallUIAction) -> Void
+    @Environment(\.scenePhase) private var phase
     @State private var drag: CGFloat = 0
     // The volume that the slider shows while the finger moves it.
     @State private var volume: Double?
@@ -151,7 +154,7 @@ struct CallScreen: View {
             }
             .overlay(alignment: .topTrailing) {
                 if let c = model.corner {
-                    ZStack { Color.black; face(c, 40) }.frame(width: 84, height: 112)
+                    ZStack { Color.black; picture(c, 40) }.frame(width: 84, height: 112)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(look.border) }.padding(8)
                 }
@@ -166,11 +169,20 @@ struct CallScreen: View {
         .padding(8)
     }
 
-    // 140-5b puts the video in here. The face stands for the video until then.
+    /// The video of a tile, or the face while there is none.
+    @ViewBuilder private func picture(_ t: CallTile, _ size: CGFloat) -> some View {
+        if let source = t.source, !source.isEmpty, let track = video(source) {
+            CallVideo(track: track, whole: t.badge == "screen", active: phase != .background)
+                .id(source).accessibilityHidden(true)
+        } else {
+            face(t, size).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     private func videoTile(_ t: CallTile) -> some View {
         ZStack(alignment: .bottomLeading) {
             Color.black
-            face(t, 72).frame(maxWidth: .infinity, maxHeight: .infinity)
+            picture(t, 72)
             HStack(spacing: 8) {
                 Text(t.name).font(look.font(12)).foregroundStyle(look.fg).lineLimit(1)
                 if t.speaking { CallLevel(on: true, color: look.accent) }

@@ -54,6 +54,8 @@ enum CallRequest: Equatable {
     case speaker(Bool)
     /// 140-3b: the playback of one peer on this device. volume is a gain, 0...2.
     case volume(key: String, volume: Double, muted: Bool)
+    /// 140-5b: the playback of the program audio that comes with the screen shares of one peer.
+    case screenVolume(key: String, streams: [String], volume: Double, muted: Bool)
     /// 140-3b: one sound file to play, at volume 0...1. The parser accepts an https url only. The bridge checks that url has the server origin.
     case sound(url: URL, volume: Double)
 
@@ -122,6 +124,10 @@ enum CallRequest: Equatable {
         case "volume":
             guard let k = key(), let v = b["volume"] as? Double, v.isFinite, let m = flag("muted") else { return nil }
             self = .volume(key: k, volume: min(max(v, 0), 2), muted: m)
+        case "screenVolume":
+            guard let k = key(), let list = b["streams"] as? [String], list.count <= 16,
+                  let v = b["volume"] as? Double, v.isFinite, let m = flag("muted") else { return nil }
+            self = .screenVolume(key: k, streams: list, volume: min(max(v, 0), 2), muted: m)
         case "sound":
             guard let s = b["url"] as? String, s.count <= 2048, let url = URL(string: s), url.scheme == "https",
                   let v = b["volume"] as? Double, v.isFinite else { return nil }
@@ -152,6 +158,11 @@ enum CallEvent {
     /// Levels are clamped to 0...1, the range that the page accepts.
     static func levels(_ levels: [String: Double]) -> [String: Any] {
         ["type": "levels", "levels": levels.mapValues { min(max($0, 0), 1) }]
+    }
+
+    /// 140-5b: the videos that a peer sends now.
+    static func videos(key: String, videos: [VideoState]) -> [String: Any] {
+        ["type": "videos", "key": key, "videos": videos.map(\.detail)]
     }
 
     static let interrupted: [String: Any] = ["type": "interrupted"]

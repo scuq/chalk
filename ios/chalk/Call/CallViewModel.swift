@@ -15,10 +15,12 @@ struct CallTile: Codable, Equatable, Identifiable {
     var speaking: Bool
     var isSelf: Bool
     var video: Bool
+    /// The reference of the video to draw (140-5b). nil or "" is no video.
+    var source: String?
     var id: String { key }
 
     enum CodingKeys: String, CodingKey {
-        case key, name, letter, face, badge, speaking, video
+        case key, name, letter, face, badge, speaking, video, source
         case isSelf = "self"
     }
 }
