@@ -1083,7 +1083,7 @@ The same rule applies to the native macOS app of phase 138 and to a possible And
 
 - `MARKETING_VERSION` of the targets `chalk` and `chalkPush` is `0.12.5`. The app and the extension must have the same version, or Apple warns.
 - The target `chalkTests` stays at `1.0`, because it never ships.
-- The owner edits the version by hand to the current chalk release before each upload to Apple.
+- The owner runs `tools/ios-version.sh` before each upload to Apple. It sets the version to the current chalk release (phase 144-4).
 - The app does not need a new version for each chalk release, because it only loads the web client from the server. A server update never needs a new app build.
 - The app version records the chalk release at which the shell was built.
 - `CURRENT_PROJECT_VERSION` is the build number. It starts at 1. Apple requires it to rise for each upload of the same version. It can restart at 1 for a new version.
@@ -1093,6 +1093,7 @@ The same rule applies to the native macOS app of phase 138 and to a possible And
 Rejected: stamp the version at archive time from the git tag with a script.
 This keeps the rule of one version number.
 It loses the Archive button of Xcode for the local upload.
+The script `tools/ios-version.sh` is not this: the owner runs it before the archive, and it edits the project file.
 
 #### 136-5b: the first upload from the Mac
 
@@ -1107,7 +1108,7 @@ The steps of the owner:
 3. Download the APNs key. Apple allows the download once, so keep the file safe.
 4. Run `chalkctl push apns set` with the key.
 5. Make the app record in App Store Connect. The name must be unique on the App Store.
-6. Set `MARKETING_VERSION` of the app and of the extension to the current chalk version. If the version is unchanged since the last upload, raise `CURRENT_PROJECT_VERSION`.
+6. Run `tools/ios-version.sh`. It sets `MARKETING_VERSION` of the app and of the extension to the current chalk version. If the version is unchanged since the last upload, it raises `CURRENT_PROJECT_VERSION`.
 7. In Xcode, choose Archive, then Distribute, then App Store Connect.
 8. Test with TestFlight internal testers first.
 

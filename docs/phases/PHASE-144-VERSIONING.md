@@ -1,7 +1,7 @@
 # Phase 144 — versioning: one version line, desktop builds only on change
 
-**Status: in progress.** Slice 144-1 is built (2026-11-29). Slices 144-2 and 144-3 are not started.
-**Tag:** `#versioning` and `#desktop` → `tools/where.sh -g versioning` (`.github/workflows/release.yml`, `tools/desktop-changed.sh`, this file).
+**Status: in progress.** Slices 144-1 and 144-4 are built (2026-11-29). Slices 144-2 and 144-3 are not started.
+**Tag:** `#versioning` and `#desktop` → `tools/where.sh -g versioning` (`.github/workflows/release.yml`, `tools/desktop-changed.sh`, `tools/ios-version.sh`, `tools/ios_version_test.go`, this file).
 
 ## Problem
 
@@ -19,6 +19,10 @@ One version line, one tag format. A component takes a number only when it ships.
 | Server, web client, `chalkctl` | Each release | The tag |
 | Desktop | `desktop/` changed since the last desktop build | The tag of that release |
 | iOS | The owner uploads a build | `MARKETING_VERSION`, set to the current chalk release |
+
+A client that did not change keeps its number.
+When the client ships again, it takes the current release number and skips the numbers between.
+Desktop gets this from the tag stamp. iOS gets it from `tools/ios-version.sh`.
 
 ## Compatibility rule
 
@@ -53,6 +57,28 @@ Installed desktop apps read `releases/latest`. The release workflow gives the la
 Cost: the "Latest" label on GitHub can name an older release than the newest server release.
 `chalkctl` reads the `:stable` image tag, so servers see no effect.
 
+## Mechanism of 144-4
+
+The script `tools/ios-version.sh [version] [project-file]` prepares one iOS upload.
+
+- The default version is the topmost `## vX.Y.Z` heading in `CHANGELOG.md`. The default file is `ios/chalk.xcodeproj/project.xcproj`.
+- A higher version sets `MARKETING_VERSION` and sets `CURRENT_PROJECT_VERSION` to 1. An equal version keeps `MARKETING_VERSION` and adds 1 to `CURRENT_PROJECT_VERSION`.
+- The script changes only the targets `chalk` and `chalkPush`. It selects them by name, because `chalkMac` has the same bundle identifier as `chalk`.
+- The script exits with 1 and leaves the file unchanged if the version is lower or not `X.Y.Z`. It does the same if the two targets differ, or if a setting is not present exactly once in a target.
+- The script uses `awk` and bash 3.2, and not `sed -i`, so it runs on the Mac.
+
+The Mac holds only the contents of `ios/`, and its project file can differ from the repository.
+Run the script on each copy. Give both arguments on the Mac. The hostname `mac.cyberdyne.example` is a placeholder:
+
+```bash
+tools/ios-version.sh
+ssh mac.cyberdyne.example 'bash -s 0.13.1 ~/chalk/chalk.xcodeproj/project.xcproj' < tools/ios-version.sh
+```
+
+The decision of phase 136 stays. The version is in the project file, and no script stamps it at archive time.
+Slice 144-4 changed no version in the project file.
+The owner runs the script before the next upload.
+
 ## Rejected
 
 - `desktop-v*` tags. The installed updaters hard-code `v<version>` in the download URL.
@@ -63,6 +89,7 @@ Cost: the "Latest" label on GitHub can name an older release than the newest ser
 | Slice | Content | State |
 | --- | --- | --- |
 | 144-1 | Desktop builds only on change, and the latest mark | Built. Not yet run on GitHub |
+| 144-4 | `tools/ios-version.sh` and its Go test: an iOS upload takes the current release number | Built 2026-11-29 |
 | 144-2 | `client-min.json`, `client-compat.ts`, a line in the profile panel, and a notice in the app | Not started. The notice edits `App.tsx`, so it waits until the 140-9 work is committed |
 | 144-3 | A compatibility table in the release text, the release skill, and the documents | Not started |
 
@@ -72,6 +99,11 @@ Verified locally:
 
 - The script against the real repository: `v0.13.1` gives `true` because it is the base. `v0.13.0`, `v0.10.2`, and `HEAD` give `false`. `v0.8.0` gives `true`. An unknown tag gives `true`. Offline gives `true`.
 - The latest-mark step, in a shell, for five cases.
+
+Verified for 144-4:
+
+- The Go test `tools/ios_version_test.go` (`go test ./tools`). It covers a jump, an equal version, a lower version, a malformed version, targets that differ, a missing setting, and the default version.
+- The script ran on the Mac with bash 3.2.57, on a temporary copy of the project file (2026-11-29). It set 0.13.1 in both targets, and it refused a lower version.
 
 Not verified: the workflow on GitHub. It runs first at the next release.
 

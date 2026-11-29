@@ -10,6 +10,7 @@ image and the `chalkctl` binaries on any `v*` tag. So the tag *is* the release,
 and everything below it exists to make the tag mean something.
 A release does not change the versions of the native apps. They carry a
 hand-set version in their project files (`docs/phases/PHASE-136-IOS.md`).
+Before an iOS upload, the owner runs `tools/ios-version.sh`.
 
 **Never run git yourself.** Per the working agreements, propose the commands;
 scuq runs them. That applies to `git add`, `commit`, `tag` and both pushes.

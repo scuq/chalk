@@ -90,7 +90,7 @@ than adding a second entry. `-g` warns when a listed path no longer exists.
 #macos          138       ios/chalkMac/ ios/Shared/ docs/phases/PHASE-138-MACOS.md
 #review         139       migrations/0067_review_instance.sql internal/store/review_instance.go internal/auth/review.go internal/auth/review_test.go internal/auth/http.go internal/auth/login_password_http.go internal/auth/login_totp_http.go internal/auth/stepup_test.go cmd/chalkd/main.go web/src/auth/login-v2-api.ts web/src/auth/login-v2-api.test.ts web/src/auth/PasswordLoginScreen.tsx web/src/auth/types.ts web/src/components/DemoStrip.tsx web/src/components/App.tsx web/src/theme.css internal/chalkctl/review.go internal/chalkctl/review_test.go internal/chalkctl/templates/chalk-review.network.tmpl internal/chalkctl/templates/chalk-review-pgdata.volume.tmpl internal/chalkctl/templates/chalk-review-blobs.volume.tmpl internal/chalkctl/templates/chalk-review-postgres.container.tmpl internal/chalkctl/templates/chalkd-review.container.tmpl internal/chalkctl/templates/Caddyfile.tmpl internal/chalkctl/templates/chalk-caddy.container.tmpl internal/chalkctl/render.go internal/chalkctl/update.go cmd/chalkctl/main.go docs/phases/PHASE-139-REVIEW.md
 #servers        141       ios/Shared/ServerList.swift ios/Shared/AppModel.swift ios/Shared/ServerScreen.swift ios/chalk/ShellBridge.swift web/src/ios-shell.ts web/src/components/StatusBar.tsx desktop/src/config.ts docs/phases/PHASE-141-SERVERS.md
-#versioning    144       .github/workflows/release.yml tools/desktop-changed.sh docs/phases/PHASE-144-VERSIONING.md
+#versioning    144       .github/workflows/release.yml tools/desktop-changed.sh tools/ios-version.sh docs/phases/PHASE-144-VERSIONING.md
 
 ## Phase docs
 
