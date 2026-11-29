@@ -148,6 +148,13 @@ final class NativeCallEngine {
         #endif
         speakerOn = true
         applyRoute()
+        #if targetEnvironment(simulator)
+        // 140-5a: in the simulator, a system sound that starts with the microphone
+        // can stall the audio, and AudioToolbox then ends the app after 9 s.
+        // An active session and a 1 s wait let the audio device build first.
+        try? AVAudioSession.sharedInstance().setActive(true)
+        try? await Task.sleep(for: .seconds(1))
+        #endif
         guard let keepAlive = CallKeepAlive(factory: factory, track: track) else {
             stop()
             throw CallError.peerFailed

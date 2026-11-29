@@ -630,8 +630,20 @@ A page load, a crash of the web content process, and a switch of the server clea
   - The iPad run did not cover mute, deafen, the volume slider, the swipe, the lobby, the composer, or the background.
   - A join from a second device of the same account was refused during a run. This is expected.
   - The error text on the native screen was not looked at.
-- Limit: in the simulator, WebRTC aborts in `AURemoteIO::Initialize` (RPC timeout). This run used a temporary copy with the audio unit off. The cause is unknown beyond this.
-- Not tested: audio and the speaking mark. Video layouts with real video. Faces from real avatars. The screen on a device.
+- Finding: the simulator abort is a race in the audio of the simulator. The crash threads and the log show this order:
+  1. A UI system sound starts on the aggregate audio device.
+  2. About 5 ms later, the aggregate is rebuilt while WebRTC starts the microphone.
+  3. The sound waits for a cycle of the old device.
+  4. About 9 s later, AudioToolbox aborts the app (RPC timeout) in `AURemoteIO::Initialize`.
+- What plays the sound is not known. Public reports show the same abort and only skip the audio. None has a fix.
+- Fix: in the simulator only, the engine activates the audio session and waits 1 s before it creates the keep-alive connection. A device build does not contain this code.
+- Evidence: with the original code, 4 of 4 runs crashed. A control with cold joins crashed 2 of 3 times. With the fix, 0 of 5 cold joins crashed, and the later runs had no crash. The sample is small.
+- The final tap runs had the sound on, on new simulators.
+  - The iPhone run passed the full list and the speaking mark of the bot. Packets flowed both ways.
+  - The iPad run passed its shorter list.
+- A tap while the screen slides in (0.16 s) can hit a tile that passes under the finger. The test robot did this in 4 of 70 closes. No tap and no page message was lost. This is left as is.
+- Simulator cookies survive an uninstall, in a device-wide cookie file. The keys do not survive. This is not checked on a device.
+- Not tested: sound quality by ear, real avatars, real video, a theme change, the lock screen, and the switch to the earpiece. These are open for the device.
 
 ### Device checklist (open)
 
