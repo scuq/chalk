@@ -1,7 +1,7 @@
-// 140-3a: the page side of the chalkCall bridge to the native call engine of
+// 140-3a: the page side of the `chalkCalls` bridge to the native call engine of
 // the iOS app.
 //
-// The page sends requests with replies through the `chalkCall` message
+// The page sends requests with replies through the `chalkCalls` message
 // handler. The app sends events as a `chalk-ios-call` CustomEvent on window.
 // The app adds the handler only in builds that carry the native engine, so
 // its presence selects the engine (session.ts). Every reply and every event
@@ -12,7 +12,7 @@
 export const NATIVE_CALL_VERSION = 1;
 
 /** The name of the reply handler that the app adds. */
-export const CALL_HANDLER = "chalkCall";
+export const CALL_HANDLER = "chalkCalls";
 
 /** The name of the window event that carries the events of the app. */
 export const CALL_EVENT = "chalk-ios-call";
@@ -64,7 +64,7 @@ export type NativeCallEvent =
   | { type: "route"; output: AudioRoute };
 
 /**
- * nativeCallHandler returns the chalkCall reply handler of w, or null if w has
+ * nativeCallHandler returns the `chalkCalls` reply handler of w, or null if w has
  * none. It reads the handler by its shape.
  */
 export function nativeCallHandler(w: unknown = typeof window === "undefined" ? undefined : window): ReplyHandler | null {

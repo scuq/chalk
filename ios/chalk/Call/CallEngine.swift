@@ -6,7 +6,7 @@ import WebRTC
 
 // 140-3a: the native call engine. It holds the microphone, one peer
 // connection for each peer in the room, and the playback. The page drives it
-// through the chalkCall bridge (CallBridge.swift) and keeps the signaling, the
+// through the `chalkCalls` bridge (CallBridge.swift) and keeps the signaling, the
 // signal crypto, and the identity key. The engine never sees a key.
 
 /// The errors that a request can return to the page.

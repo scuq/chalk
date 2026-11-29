@@ -42,7 +42,8 @@ struct ChalkWebView: UIViewRepresentable {
             forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(
             CallProbe(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: CallProbe.name)
-        // 140-3a: the native call engine. Debug builds only until slice 140-9.
+        #endif
+        // 140-3a: the native call engine.
         // The handler answers only the main frame of the server origin.
         let engine = NativeCallEngine()
         context.coordinator.callEngine = engine
@@ -65,7 +66,6 @@ struct ChalkWebView: UIViewRepresentable {
                 CallViewBridge(serverOrigin: context.coordinator.serverOrigin, state: callScreen),
                 contentWorld: .page, name: CallViewBridge.name)
         }
-        #endif
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         // 136-4d: a notification tap goes to this web view.

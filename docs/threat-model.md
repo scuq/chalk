@@ -486,8 +486,8 @@ The user must trust it, in the same way as the desktop app.
   They stay keyed to the server origin.
 
 The shell adds a call bridge in phase 140 (slice 140-3a).
-It exists in Debug builds only, until slice 140-9.
-The handler `chalkCall` is a third message handler, after `chalkPush` and `chalkShell`.
+It exists in all builds since slice 140-9d.
+The handler `chalkCalls` is a third message handler, after `chalkPush` and `chalkShell`.
 It answers only the main frame of the server origin and refuses all other frames.
 The native engine runs the media of a voice call in the app process:
 
@@ -522,7 +522,7 @@ The native engine runs the media of a voice call in the app process:
 - The app plays a sound only if its URL is https and has the server origin. The bridge refuses any other sound request.
   The download of a sound refuses redirects, so a redirect cannot lead to another origin.
 - Slice 140-5a adds a fourth handler, `chalkCallView`, for the native call screen.
-  It exists in Debug builds only, until slice 140-9.
+  It exists in all builds since slice 140-9d.
   It answers only the main frame of the server origin.
   These cross from the page to Swift: the room title, the display names, and the face pictures.
   The mute state, the speaking state, the error text, and the theme colors also cross.

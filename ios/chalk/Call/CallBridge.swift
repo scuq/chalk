@@ -1,6 +1,6 @@
 import WebKit
 
-/// The `chalkCall` message handler. 140-3a.
+/// The `chalkCalls` message handler. 140-3a.
 ///
 /// It answers only the main frame of the server origin and refuses every other frame.
 /// It passes each request that `CallRequest` accepts to the engine, and returns

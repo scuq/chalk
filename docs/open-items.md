@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, and 140-9c are built. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device checks of 140-9c are open. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d is not released: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -98,7 +98,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, and 140-7 built
+## Phase 140 — native call engine for iOS: BUILT, NOT RELEASED, 140-8 deferred
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -115,9 +115,8 @@ The call of the iOS app moves from the web view into Swift. Record in
   level and not captured samples.
 - Open: each gate run lasted about 3.5 min, not 5 min. A longer run, for
   example 30 min, is not measured.
-- The package `stasel/WebRTC` links into release builds too. The gate is
-  decided, but the native engine stays off in release builds until the last
-  slice.
+- The package `stasel/WebRTC` links into release builds. Since slice 140-9d the
+  native engine is on in release builds too.
 - Slice 140-2 is built: the negotiation code moved from `call.ts` into
   `negotiation.ts`, and `engine.ts` names the call surface. Browser check
   done, no device needed. The peer map, the glare fallback, and the signal
@@ -147,9 +146,13 @@ The call of the iOS app moves from the web view into Swift. Record in
   identity with `fetchIdentity` and not through the pin store. A test shows
   this for the native engine. The web engine is read in the code and not run.
   Slice 142-4 fixed it for both engines, in v0.13.1.
-- The package links into release builds. The export record of phase 136 is not
-  reviewed yet, and the license notice of the package is not in the app. Do both
-  before an upload.
+- The package links into release builds. Slice 140-9d put a list of licenses in
+  the app. Nobody with legal training checked the list. Its texts come from the
+  current sources of the projects, not from the versions in the binary. The
+  export record of phase 136 has a proposal, not a decision: the decision of
+  16 November 2026 already covers BoringSSL, because WebRTC uses DTLS-SRTP with
+  standard algorithms. The owner must confirm this at the next upload. The
+  question of the annual self-classification report stays open.
 - Slice 140-5a is built: a native SwiftUI call screen replaces the phone call
   view of the page, in Debug builds only. It shows no video in this slice. Simulator
   tests passed on the iPhone and the iPad, with the sound on. The device run passed on 29 November
@@ -271,11 +274,11 @@ The call of the iOS app moves from the web view into Swift. Record in
   full diagnostics drawer, which slice 140-9c closed. Slice 140-9a closed two points: if the bridge
   versions of page and app differ, the call now runs in the page, and the
   native screen covers the web call panel on the iPad.
-- Slice 140-7 is built, in Debug builds only: background blur for the own camera of a native call, with Vision person segmentation and Core Image, at the strength of the web client. It passed a live run in an iPhone simulator, 96 Swift tests, and 2133 web tests. Its device run on an iPhone passed all eleven checks on 29 November 2026. Open on a device: an older phone, the console line for the fast mask (not reported, so the mask of the phone is unknown), PiP and blur together, and an iPad. The record is in the phase doc.
-- Slice 140-9a is built, in Debug builds only: the fallback to web calls and the iPad check. It passed a live run in an iPhone simulator, 96 Swift tests, and 2138 web tests. A quick device check on an iPhone on 29 November 2026 passed: a native call as before, a native call after a cold start, and no input volume in the settings outside a call. Slice 140-9d (the switch, changelog, WebRTC license notice, export record) is not started.
+- Slice 140-7 is built: background blur for the own camera of a native call, with Vision person segmentation and Core Image, at the strength of the web client. It passed a live run in an iPhone simulator, 96 Swift tests, and 2133 web tests. Its device run on an iPhone passed all eleven checks on 29 November 2026. The call report of 29 November 2026 closed the check for the mask: the phone used the better mask, at 22 ms for each picture. Open on a device: an older phone, PiP and blur together, and an iPad. The record is in the phase doc.
+- Slice 140-9a is built: the fallback to web calls and the iPad check. It passed a live run in an iPhone simulator, 96 Swift tests, and 2138 web tests. A quick device check on an iPhone on 29 November 2026 passed: a native call as before, a native call after a cold start, and no input volume in the settings outside a call.
 - Slice 140-9b is built: a call survives a dropped connection and a reload or a crash of the page. The app keeps silent audio for 30 s, because iOS does not let an app in the background open the microphone again. It passed live runs in an iPhone simulator, 96 Swift tests, and 2159 web tests. The rule that stops a crash loop did not run live after its last change. Its device run on an iPhone passed all seven checks on 29 November 2026: flight mode with the app open, in the background for 10 s, and in the background for 1 min, a change from Wi-Fi to mobile data, mute, camera, and a leave. The owner also checked, quickly, that Chrome joins again after a reload and that a call does not rejoin after a logout and a login. Open on a device: a phone call in the 30 s, memory pressure, and the rule that stops a crash loop, live. Not recorded: if the change to mobile data used a relay. The record is in the phase doc.
-- Slice 140-9c is built: the report and the debug view of a native call now show the codec and the size of each stream, and the settings have a button to copy the call report, also on a phone. It passed a live run in an iPhone simulator with camera and blur, 96 Swift tests, and 2169 web tests. Open on a device: a report from the phone (codec, VideoToolbox, the cost of the blur) and the copy button on a phone. The record is in the phase doc.
-- Slice 140-9 (the switch) is not started. Decision of the owner, 29 November 2026, which replaces an earlier decision of the same day: 140-7 (background blur) is part of the first release and comes before 140-9 (the switch for release builds). Slice 140-4 stays before 140-9. Slice 140-8 (screen share from the phone) is skipped for now and does not hold 140-9 back (see "Deferred cleanup"). Before the switch, a parity check must show what the native engine cannot do.
+- Slice 140-9c is built: the report and the debug view of a native call now show the codec and the size of each stream, and the settings have a button to copy the call report, also on a phone. It passed a live run in an iPhone simulator with camera and blur, 96 Swift tests, and 2169 web tests. Its device run on an iPhone on 29 November 2026, on Wi-Fi, passed: H.264 both ways with VideoToolbox, the own camera at 720x1280 and 30 frames each second, the blur at 22 ms for each picture with the better mask, and a direct path of 9 ms. The copy button works. This closed the open checks on hardware decoding (140-6) and on the mask (140-7). Open: a report over mobile data and over a relay. The record is in the phase doc.
+- Slice 140-9d (the switch) is built and not released. The two message handlers are in release builds. Only the probe of 140-1 and the log lines stay in DEBUG. The call handler has a new name, `chalkCalls`. The page of v0.13.1 knows `chalkCall` and would make a call with audio only and without a fallback. With the new name an old page makes web calls. The app has a list of licenses, which a link on the server selection screen shows. It passed 98 Swift tests on both simulators, 2169 web tests, and Debug and Release device builds. A Release build in an iPhone simulator passed ten camera toggles, a network cut of 8 s in the background (the call joined again and sound arrived), and the license screen. A Release build against a server built from v0.13.1 made a web call with video in the web call screen. Open: a Release build on a phone and on a physical iPad, a call through a relay, and an upload to TestFlight. The record is in the phase doc.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

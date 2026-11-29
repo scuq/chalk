@@ -16,6 +16,14 @@ The engineering-level history (which slice shipped what) lives in
 - In the voice settings, under "calls", you can now copy a call report, also on a phone. Before, only the call panel of the desktop layout had the report.
 - The call report and the debug view of a call now show the codec and the size of each stream.
 - The call report holds the network addresses of the people in the call, so give it only to someone you trust.
+- iOS app: calls now run in the app itself. You need the new version of the app.
+- iOS app: your voice stays clear for the others while the app is in the background.
+- iOS app: a picture-in-picture window shows the other person or a shared screen when you leave the app.
+- iOS app: the new call screen has a grid, pages, and a large view.
+- iOS app: the background blur and the microphone modes work in these calls. A hold button gives push to talk and push to mute.
+- iOS app: a call comes back after a lost connection or a crash of the page.
+- iOS app: the app has a list of the licenses of its libraries.
+- iOS app: if the server has an older version, the app makes calls in the page, as before.
 
 ### Fixed
 - If you reload the page during a voice call, the page now joins the call again. Before, the page forgot the call at each load.
@@ -24,6 +32,7 @@ The engineering-level history (which slice shipped what) lives in
 ### Changed
 - If the browser cannot read the stored key of your server, chalk now waits and tries again. It does not connect without the key. In a browser that blocks all site storage, chalk does not connect.
 - The desktop app offers an update only when the desktop app changed. Before, it offered an update at each server release.
+- iOS app: you cannot share the screen from the app in these calls. iOS controls the choice of microphone and the input volume.
 
 ## v0.13.1 — 29 November 2026 — Account security fixes, and more than one server in the iOS app
 

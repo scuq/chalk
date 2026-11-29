@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built, and a quick device check on 29 November 2026 passed (see "140-9a record"). Slice 140-9b is built, and its device run of 29 November 2026 passed seven checks, with three checks still open (see "140-9b record"). Slice 140-9c is built, and its device checks are open (see "140-9c record"). Slice 140-9d is not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built, and a quick device check on 29 November 2026 passed (see "140-9a record"). Slice 140-9b is built, and its device run of 29 November 2026 passed seven checks, with three checks still open (see "140-9b record"). Slice 140-9c is built, and its device run of 29 November 2026 passed (see "140-9c record"). Slice 140-9d is built, and it is not released (see "140-9d record"). The two message handlers are now in release builds, and the call handler has the new name `chalkCalls`. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -54,7 +54,7 @@ New folder `ios/chalk/Call/` (iOS target only):
 - `CallScreen.swift`, `CallViewModel.swift`, and `CallViewBridge.swift`: the call screen (slice 140-5a, see "140-5a record").
 - `CallVideoViews.swift`: one Metal video view for each video tile, inside the call screen (slice 140-5b).
 - `CallPip.swift` and `PipChoice.swift`: the PiP window (slice 140-6). `AVPictureInPictureController` with an active video-call content source, drawn through a sample buffer layer. `PipChoice` chooses the video (see "140-6 record").
-- `CallBridge.swift`: the `chalkCall` message handler.
+- `CallBridge.swift`: the `chalkCalls` message handler.
 - `CallRules.swift`: Foundation-only types for the operation parser, the gate, and the event names. The tests cover this file.
 
 New target `chalkBroadcast`: a ReplayKit broadcast extension that sends the screen frames to the app through an app group.
@@ -65,7 +65,7 @@ The first version of the extension sends the screen video only, not the program 
 `session.ts` makes the call object at one place (`new VoiceCall`).
 A new interface `CallEngine` in `web/src/voice/engine.ts` names the public surface that `session.ts` uses.
 `VoiceCall` implements it, and a new class `NativeVoiceCall` in `web/src/voice/native-call.ts` implements it.
-`session.ts` selects `NativeVoiceCall` only when the `chalkCall` message handler exists (`nativeCallHandler()`). `NativeVoiceCall` then checks the protocol version with `hello`. See "140-3a record".
+`session.ts` selects `NativeVoiceCall` only when the `chalkCalls` message handler exists (`nativeCallHandler()`). `NativeVoiceCall` then checks the protocol version with `hello`. See "140-3a record".
 
 The negotiation code moves out of `call.ts` into `web/src/voice/negotiation.ts`.
 It works on a small `PeerLink` interface: create offer, create answer, set local, set remote, add candidate, and the signaling state.
@@ -77,7 +77,7 @@ Each proxy reply carries the new signaling state, so the page keeps a current co
 
 The bridge follows the pattern of `PushBridge` in `ios/chalk/PushRegistrar.swift` and `web/src/notify/ios-push.ts`:
 
-- Page to Swift: `window.webkit.messageHandlers.chalkCall.postMessage({op, ...})` with a reply.
+- Page to Swift: `window.webkit.messageHandlers.chalkCalls.postMessage({op, ...})` with a reply.
   The handler answers only the main frame of the server origin.
 - Swift to page: `callAsyncJavaScript` with arguments, which dispatches a `chalk-ios-call` event. No data goes into script text.
 - The page side is `web/src/voice/native-bridge.ts`. It finds the handler by shape and checks each reply strictly.
@@ -163,12 +163,12 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It is deferred by a decision of the owner on 29 November 2026 and is not part of the first release (see "140-8 design"). | deferred, not built |
 | 140-9a | The fallback to web calls if the app and the page do not fit together, and the iPad check. | built, live run in a simulator passed, quick device check passed (see "140-9a record") |
 | 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | built, live run in a simulator passed in part, device run passed, three checks open (see "140-9b record") |
-| 140-9c | The diagnostics for a native call: the same call report as the web engine, a button to copy it in the settings, and the codec and size of each stream. | built, live run in a simulator passed, device checks open (see "140-9c record") |
-| 140-9d | The switch: the mark in release builds, the `CHANGELOG.md` entry, the WebRTC license notice, and the export record. It comes after 140-7 and 140-9a to 140-9c, and does not wait for 140-8. | not started |
+| 140-9c | The diagnostics for a native call: the same call report as the web engine, a button to copy it in the settings, and the codec and size of each stream. | built, live run in a simulator passed, device run passed (see "140-9c record") |
+| 140-9d | The switch: the mark in release builds, the `CHANGELOG.md` entry, the WebRTC license notice, and the export record. It comes after 140-7 and 140-9a to 140-9c, and does not wait for 140-8. | built, not released, release build checked in a simulator (see "140-9d record") |
 
-The native engine stays off in release builds until slice 140-9. Slice 140-7 comes before the switch. Slice 140-8 does not.
-The parity check of slice 140-9 lists what calls in the app can do with the web engine that the native engine cannot. Screen share from the phone can be a loss. Slice 140-8 is deferred, and the item below explains why the loss is not certain.
-Only a DEBUG build adds the `chalkCall` and `chalkCallView` message handlers.
+Since slice 140-9d the native engine is on in release builds. Slice 140-7 came before the switch. Slice 140-8 did not.
+The parity check before slice 140-9d lists what calls in the app can do with the web engine that the native engine cannot. Screen share from the phone can be a loss. Slice 140-8 is deferred, and the item below explains why the loss is not certain.
+Every build adds the `chalkCalls` and `chalkCallView` message handlers. Only a DEBUG build adds the probe of 140-1 and the log lines.
 The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
 
 ## 140-1 gate
@@ -411,7 +411,7 @@ Files:
 
 ### Bridge protocol, version 1
 
-The page sends a request through the `chalkCall` message handler and gets a reply.
+The page sends a request through the `chalkCalls` message handler and gets a reply.
 The handler answers only the main frame of the server origin.
 A reply is `true`, or an object, or an error string.
 The page checks each reply by its shape.
@@ -1037,7 +1037,7 @@ The owner did not test these:
 - A speaker change with real voices.
 - A physical iPad.
 - Other browsers as the other side.
-- Hardware H.264 decoding in the background (the codec was not recorded). A call report since slice 140-9c shows the codec and the implementation of each stream, so a later run can read it.
+- Hardware H.264 decoding in the background (the codec was not recorded). The report of 29 November 2026 closed the check for decoding (see "140-9c record"). The check for decoding in the background is not run.
 
 ## 140-4 record
 
@@ -1187,13 +1187,13 @@ The device run closed these checks: quality and speed on a phone, heat, the firs
 ### Still open on a device
 
 - An older phone.
-- The console line for the fast mask. The owner did not report it, so it is unknown which mask the phone used.
+- The console line for the fast mask. The call report of 29 November 2026 closed this check: the phone used the better mask (see "140-9c record").
 - PiP and blur together.
 - An iPad.
 
 ## Parity check
 
-This is a reading of the code before slice 140-9, not a run. It lists what a call in the app can do today with the web engine and not with the native engine, after slice 140-4. Slice 140-7 closed the gap "background blur".
+This is a reading of the code before slice 140-9d, not a run. Slice 140-9d switched the engine on after it. It lists what a call in the app can do today with the web engine and not with the native engine, after slice 140-4. Slice 140-7 closed the gap "background blur".
 
 - The choice of the microphone, and of a camera device other than front and back.
 - A live change of the relay-only setting. In the native engine it applies to new connections.
@@ -1325,10 +1325,43 @@ Tests: 4 new web tests (2169 in total), 96 Swift tests on both simulators, and b
 
 Live run in an iPhone simulator, with a camera and the blur: the copied report had the pair, four streams, the plan, and the cost of the blur. It had no credential.
 
-Open on a device:
+Device run on 29 November 2026, on an iPhone, on Wi-Fi. The button to copy the report works. The report showed:
 
-- A report from the phone: the codec, VideoToolbox, and the cost of the blur.
-- The button to copy the report, on a phone.
+- H.264 in both directions, with VideoToolbox.
+- The own camera at 720x1280 and 30 frames each second.
+- The blur at 22 ms for each picture, with the better mask.
+- A direct path, with a round trip of 9 ms.
+
+This closes the open check on hardware decoding (140-6) and the open check on the mask (140-7).
+
+Open on a device: a report over mobile data, and a report over a relay. The owner did not run them.
+
+## 140-9d record
+
+Slice 140-9d switches the native engine on in release builds. A user needs the new version of the app.
+
+- The `chalkCalls` handler and the `chalkCallView` handler are in release builds. Only the probe of 140-1 and the log lines stay in DEBUG.
+- The call handler has a new name, `chalkCalls`. The page of v0.13.1 knows `chalkCall`. With the old name, that page would find the handler, make a call with audio only, and have no fallback. With the new name, a page of v0.13.1 finds no handler and makes web calls. A page of an older DEBUG build does not matter.
+- The app has a list of licenses. A link on the server selection screen of the iOS app shows it. The file is `ios/chalk/Licenses/licenses.txt`.
+- The file holds 24 texts: chalk, the package, WebRTC and its patent grant, and the libraries that the strings of the binary name (BoringSSL, Opus, libvpx, libyuv, Abseil, libsrtp, libaom, dav1d, Protocol Buffers, zlib, and Rust). It also holds the libraries that WebRTC is known to hold: RNNoise, PFFFT, CRC32C, Ooura, the square root, G.711, G.722, and FFT.
+- The texts come from the sources of the projects in their current state, not from the exact versions in the binary.
+- The package ships only the license of WebRTC.
+
+Tests: 2 new Swift tests (98 in total, on both simulators), 2169 web tests, Debug and Release device builds, and the macOS app builds.
+
+Release build in an iPhone simulator:
+
+- Ten camera toggles.
+- A network cut of 8 s in the background. The call joined again and sound arrived.
+- The license screen.
+
+The Release build against a server built from v0.13.1 made a web call with video in the web call screen.
+
+Open:
+
+- A Release build on a phone and on a physical iPad.
+- A call through a relay.
+- An upload to TestFlight.
 
 ## 140-8 design
 
@@ -1360,7 +1393,8 @@ This design is a record for a later start.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 chose the statistics option, on 29 November 2026. The other options are not built. The own audio device follows only if the gate is too slow in practice (see "140-4 record").
-- The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
+- Export: the package links into release builds, and it contains BoringSSL. Proposal, not a decision: the decision of 16 November 2026 (standard encryption algorithms in addition to those of the operating system) already covers BoringSSL, because WebRTC uses DTLS-SRTP with standard algorithms. The owner must confirm this at the next upload. The question of the annual self-classification report stays open (see the export record in `docs/phases/PHASE-136-IOS.md`).
+- Licenses: the list in the app was not checked by anyone with legal training. Its texts come from the current sources of the projects, not from the versions in the binary. The package ships only the license of WebRTC.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, slice 140-3b added two requests, and slice 140-5a added the `chalkCallView` handler. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` read the identity with `fetchIdentity` and not through the pin store. Slice 142-4 fixed this for both engines: they now get the key through `peerKey`, and a member uses the pin store. A guest trusts the first key of each person in the session. The native engine in the iOS app was not run with a replaced identity.
 - A call through the TURN relay is not tested, because the test network could not reach the relay (see "140-3b record"). The candidate fix is not tested where only a relay path exists.

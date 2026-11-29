@@ -7,7 +7,7 @@ import WebRTC
 struct CallRulesTests {
     @Test func constantsMatchThePage() {
         #expect(CallProtocol.version == 1)
-        #expect(CallProtocol.handlerName == "chalkCall")
+        #expect(CallProtocol.handlerName == "chalkCalls")
         #expect(CallProtocol.eventName == "chalk-ios-call")
     }
 

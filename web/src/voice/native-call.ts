@@ -4,7 +4,7 @@
 // same voice_* frames, the same sealed signals, the same signed fingerprints,
 // the same perfect negotiation (negotiation.ts). The difference is where the
 // media lives. Capture, the peer connections, and playback run in Swift
-// (ios/chalk/Call/), behind the chalkCall bridge (native-bridge.ts). The
+// (ios/chalk/Call/), behind the `chalkCalls` bridge (native-bridge.ts). The
 // signal crypto and the identity key stay in the page.
 //
 // The engine sends audio, and it receives audio, cameras, and screen shares

@@ -15,6 +15,7 @@ private enum Palette {
 struct ServerScreen: View {
     @Bindable var model: AppModel
     @State private var address = ""
+    @State private var showLicenses = false
     @FocusState private var focused: Bool
 
     private var empty: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -90,6 +91,17 @@ struct ServerScreen: View {
                 #endif
                 .padding(16)
                 .padding(.top, 48)
+                #if os(iOS)
+                // 140-9d: the app holds libraries whose licenses must be readable in it.
+                Button { showLicenses = true } label: {
+                    Text("licenses")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Palette.dim)
+                        .padding(12)
+                }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $showLicenses) { LicenseScreen() }
+                #endif
             }
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)

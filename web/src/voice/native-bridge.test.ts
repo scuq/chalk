@@ -9,11 +9,11 @@ import {
   parseCandidate,
 } from "./native-bridge";
 
-test("the chalkCall handler is read by its shape", () => {
+test("the chalkCalls handler is read by its shape", () => {
   const h = { postMessage: async () => true };
-  assert.equal(nativeCallHandler({ webkit: { messageHandlers: { chalkCall: h } } }), h);
+  assert.equal(nativeCallHandler({ webkit: { messageHandlers: { chalkCalls: h } } }), h);
   assert.equal(nativeCallHandler({ webkit: { messageHandlers: { chalkShell: h } } }), null);
-  assert.equal(nativeCallHandler({ webkit: { messageHandlers: { chalkCall: {} } } }), null);
+  assert.equal(nativeCallHandler({ webkit: { messageHandlers: { chalkCalls: {} } } }), null);
   assert.equal(nativeCallHandler(undefined), null);
 });
 

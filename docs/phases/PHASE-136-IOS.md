@@ -73,6 +73,7 @@ The app is a thin shell on the pattern of the desktop app (phase 104, [PHASE-104
 - Native WebRTC in Swift.
   It duplicates `web/src/voice/` and moves key handling out of the page.
   Phase 140 retired this rejection: the negotiation becomes one shared TypeScript module, and no key leaves the page.
+  Slice 140-9d of phase 140 puts the engine in release builds.
   See [PHASE-140-NATIVECALL.md](PHASE-140-NATIVECALL.md).
 - A bundled copy of the web client.
   It splits the trust model, because today the home server serves the client.
@@ -1029,6 +1030,11 @@ What the app binary contains:
 - In 136-1 to 136-3, no own crypto implementation. HTTPS goes through WebKit, which is part of the operating system.
 - From 136-4d, the notification extension decrypts pushes with CryptoKit, which is part of the operating system.
   It uses P-256 ECDH, HKDF-SHA256, and AES-128-GCM.
+- From slice 140-9d of phase 140, release builds hold WebRTC, and WebRTC holds BoringSSL. This is an own crypto implementation, and the operating system does not provide it.
+  WebRTC uses DTLS-SRTP with standard algorithms.
+  Proposal, not a decision: the decision of 16 November 2026 already covers BoringSSL, because the algorithms are standard ones.
+  The owner must confirm this at the next upload.
+  The question of the annual self-classification report (see below) stays open.
 
 What the web client does:
 

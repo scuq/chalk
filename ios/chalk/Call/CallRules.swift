@@ -1,6 +1,6 @@
 import Foundation
 
-// 140-3a: the protocol of the chalkCall bridge, without WebRTC and without WebKit.
+// 140-3a: the protocol of the `chalkCalls` bridge, without WebRTC and without WebKit.
 // The page side is web/src/voice/native-bridge.ts.
 
 /// The constants of the bridge protocol.
@@ -8,7 +8,8 @@ enum CallProtocol {
     /// The version that `hello` returns. It must match `NATIVE_CALL_VERSION` in the page.
     static let version = 1
     /// The name of the message handler. It must match `CALL_HANDLER` in the page.
-    static let handlerName = "chalkCall"
+    /// 140-9d: not `chalkCall`. The page of v0.13.1 knows that name and would make a call with audio only and without a fallback.
+    static let handlerName = "chalkCalls"
     /// The name of the window event for the events of the app. It must match `CALL_EVENT` in the page.
     static let eventName = "chalk-ios-call"
     /// The time between two `levels` events, in seconds. The event also wakes the page (gate rule 1 of 140-1).
