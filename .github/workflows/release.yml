@@ -40,6 +40,11 @@ on:
     tags:
       - "v*"           # v1.2.3
   workflow_dispatch:   # run at a v* tag; see the header
+    inputs:
+      force_desktop:
+        description: Build the desktop archives even if desktop/ is unchanged
+        type: boolean
+        default: false
 
 permissions:
   contents: write      # create the Release + upload assets
@@ -187,6 +192,25 @@ jobs:
           retention-days: 1
 
   # ---- Desktop app (phase 104-4) ------------------------------------------
+  # 144-1: does this release need new desktop archives?
+  changes:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ steps.desktop.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force_desktop }}
+        run: |
+          if [ "$FORCE" = true ]; then changed=true
+          else changed=$(tools/desktop-changed.sh "$GITHUB_REF_NAME"); fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
   # The Electron shell from desktop/, one runner per OS, both CPU
   # architectures per runner (@electron/packager fetches the other arch's
   # Electron). Windows exes are Authenticode-signed with the repo's
@@ -194,8 +218,10 @@ jobs:
   # macOS is unsigned/ad-hoc (no Apple developer account -- README says how to
   # open it). A desktop failure must not block the server release: the
   # release job tolerates missing desktop artifacts.
+  # 144-1: the job is skipped only on a clear "false" from the changes job.
   desktop:
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: changes
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.desktop != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -395,10 +421,34 @@ jobs:
             sign "$RELEASE_SIGN_KEY_B64_NEXT" ed25519.next
           fi
 
+      # 144-1: installed desktop apps read releases/latest. The mark goes only
+      # to a release with all archives, and never back to an older tag.
+      - name: Decide the latest mark
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP: ${{ needs.desktop.result }}
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) || base=""
+          newest=$(printf '%s\n' "$GITHUB_REF_NAME" $base | sort -V | tail -n 1)
+          mark=false
+          if [ "$DESKTOP" = success ] && [ -f dist/desktop/SHA256SUMS.desktop ]; then
+            note="This release carries new desktop archives."
+            [ "$newest" = "$GITHUB_REF_NAME" ] && mark=true
+          elif [ "$DESKTOP" = skipped ] && [ -n "$base" ]; then
+            note="The desktop app is unchanged. The current build is in [$base](https://github.com/$GITHUB_REPOSITORY/releases/tag/$base)."
+          else
+            note="The desktop archives of this release are missing or not complete."
+          fi
+          echo "mark=$mark" >> "$GITHUB_OUTPUT"
+          echo "note=$note" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release (image + binaries + desktop)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
+          make_latest: ${{ steps.latest.outputs.mark }}
           generate_release_notes: true
           files: |
             dist/chalkctl_linux_amd64
@@ -408,9 +458,11 @@ jobs:
             dist/*.pem
             dist/desktop/*
           body: |
-            **chalk ${{ needs.image.outputs.version }}** — app image + chalkctl manager + desktop app, one version.
+            **chalk ${{ needs.image.outputs.version }}** — app image + chalkctl manager.
 
-            **Desktop app** (`chalk-desktop-<version>-<os>-<arch>`): Windows and Linux x64/arm64, macOS Apple Silicon and Intel. Unpack and run `chalk` — it asks for your server on first start. Windows warns about an unknown publisher (self-signed; `chalk-codesign.cer` is in the zip), macOS needs right-click → Open the first time. Details in the README under "Desktop app". Sums in `SHA256SUMS.desktop`, keyless-signed like the rest.
+            **Desktop app**: ${{ steps.latest.outputs.note }}
+
+            Desktop archives (`chalk-desktop-<version>-<os>-<arch>`): Windows and Linux x64/arm64, macOS Apple Silicon and Intel. Unpack and run `chalk` — it asks for your server on first start. Windows warns about an unknown publisher (self-signed; `chalk-codesign.cer` is in the zip), macOS needs right-click → Open the first time. Details in the README under "Desktop app". Sums in `SHA256SUMS.desktop`, keyless-signed like the rest.
 
             **App image** (chalkd + web bundle):
             `${{ env.IMAGE }}:${{ needs.image.outputs.version }}`

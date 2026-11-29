@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- The desktop app offers an update only when the desktop app changed. Before, it offered an update at each server release.
+
 ## v0.13.1 — 29 November 2026 — Account security fixes, and more than one server in the iOS app
 
 ### Added
