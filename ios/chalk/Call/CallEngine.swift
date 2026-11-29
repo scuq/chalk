@@ -189,6 +189,8 @@ final class NativeCallEngine {
             metering = on
             runMic()
             return true
+        case .stats:
+            return await statistics()
         case .sound(let url, let volume):
             try await playSound(url, volume: volume)
             return true
@@ -589,6 +591,30 @@ final class NativeCallEngine {
     private func isScreenAudio(_ trackID: String, key: String) -> Bool {
         guard let stream = audioStreams[key]?[trackID] else { return false }
         return screenAudio[key]?.streams.contains(stream) ?? false
+    }
+
+    // MARK: diagnostics
+
+    private static let statTypes: Set<String> = [
+        "transport", "candidate-pair", "local-candidate", "remote-candidate", "inbound-rtp", "outbound-rtp", "codec",
+    ]
+
+    /// Returns the entries of seven types of an RTCStatsReport for each peer, and the cost of the blur (140-9c).
+    private func statistics() async -> [String: Any] {
+        var out: [String: [[String: Any]]] = [:]
+        for (key, entry) in peers {
+            let report: RTCStatisticsReport = await withCheckedContinuation { done in
+                entry.pc.statistics { done.resume(returning: $0) }
+            }
+            out[key] = report.statistics.values.filter { Self.statTypes.contains($0.type) }.map { stat in
+                var one: [String: Any] = ["id": stat.id, "type": stat.type]
+                for (name, value) in stat.values where value is NSString || value is NSNumber { one[name] = value }
+                return one
+            }
+        }
+        var reply: [String: Any] = ["peers": out, "blur": NSNull()]
+        if let cost = camera?.blurCost { reply["blur"] = ["ms": cost.ms, "fast": cost.fast] }
+        return reply
     }
 
     // MARK: transmit gate

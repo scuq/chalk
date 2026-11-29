@@ -21,6 +21,7 @@ import { MAX_GAIN, MAX_HOLD_MS, MIN_GAIN, useMicPrefs, type MicPrefs } from "../
 import { MicChain } from "../voice/mic-chain";
 import { resolveDeviceId } from "../voice/device-resolve";
 import { describeMediaError } from "../voice/call";
+import { copyVoiceReport } from "../voice/call-report";
 import { useNativeCalls } from "../voice/native-support";
 import { voiceSession } from "../voice/session";
 import { TRANSMIT_LABELS, TRANSMIT_MODES, isTransmitMode } from "../voice/vad";
@@ -624,6 +625,29 @@ export const MIC_TABS: { id: MicTab; label: string }[] = [
   { id: "calls", label: "calls" },
 ];
 
+/** 140-9c: CallReport copies the call report. The drawer of the panel has the same report, but a phone has no panel. */
+function CallReport() {
+  const [state, setState] = useState<"" | "copied" | "failed">("");
+  return (
+    <div class="chalk-profile-field">
+      <label class="chalk-profile-label">call report</label>
+      <button
+        type="button"
+        class="chalk-btn"
+        onClick={() => void copyVoiceReport().then((ok) => setState(ok ? "copied" : "failed"))}
+        data-testid="copy-call-report"
+      >
+        {state === "copied" ? "copied ✓" : "copy call report"}
+      </button>
+      <span class="chalk-profile-desc">
+        {state === "failed"
+          ? "the browser did not allow it"
+          : "for a problem with a call: how it is connected, and what happened. it holds the network addresses of the people in the call, so give it only to someone you trust"}
+      </span>
+    </div>
+  );
+}
+
 interface MicSettingsProps {
   tab: MicTab;
   /** 66-1/66-5: account-wide, unlike everything else on this panel -- see the
@@ -978,6 +1002,8 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               </span>
             </label>
           </div>
+
+          <CallReport />
         </>
       )}
 

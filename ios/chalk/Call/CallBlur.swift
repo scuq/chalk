@@ -17,6 +17,10 @@ nonisolated final class CameraBlur: @unchecked Sendable {
     private let queue = DispatchQueue(label: "chalk.camera.blur", qos: .userInteractive)
     private let lock = NSLock()
     private var busy = false
+    private var last = (0.0, false)
+
+    /// The smoothed cost of one picture in ms, and if the simple mask is in use (140-9c).
+    var spent: (ms: Double, fast: Bool) { lock.withLock { last } }
     // Only the queue uses these.
     private let context = CIContext(options: [.workingColorSpace: NSNull(), .cacheIntermediates: false])
     private let request = VNGeneratePersonSegmentationRequest()
@@ -53,7 +57,11 @@ nonisolated final class CameraBlur: @unchecked Sendable {
                 print("chalk call: blur uses the fast mask,", Int(cost * 1000), "ms")
                 #endif
             }
-            lock.withLock { busy = false }
+            let now = (cost * 1000, request.qualityLevel == .fast)
+            lock.withLock {
+                busy = false
+                last = now
+            }
             if let out { done(out) }
         }
     }

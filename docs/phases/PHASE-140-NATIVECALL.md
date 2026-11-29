@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built (see "140-9a record"). Slice 140-9b is built, and its device run is open (see "140-9b record"). Slices 140-9c and 140-9d are not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built, and a quick device check on 29 November 2026 passed (see "140-9a record"). Slice 140-9b is built, and its device run of 29 November 2026 passed seven checks, with three checks still open (see "140-9b record"). Slice 140-9c is built, and its device checks are open (see "140-9c record"). Slice 140-9d is not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -161,9 +161,9 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, device run passed, six checks open (see "140-6 record") |
 | 140-7 | Background blur. It comes before 140-9 and is part of the first release of the native engine. | built, live run in a simulator passed, device run passed on 29 November 2026, four checks open (see "140-7 record") |
 | 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It is deferred by a decision of the owner on 29 November 2026 and is not part of the first release (see "140-8 design"). | deferred, not built |
-| 140-9a | The fallback to web calls if the app and the page do not fit together, and the iPad check. | built, live run in a simulator passed (see "140-9a record") |
-| 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | built, live run in a simulator passed in part, device run open (see "140-9b record") |
-| 140-9c | The diagnostics drawer for a native call. | not started |
+| 140-9a | The fallback to web calls if the app and the page do not fit together, and the iPad check. | built, live run in a simulator passed, quick device check passed (see "140-9a record") |
+| 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | built, live run in a simulator passed in part, device run passed, three checks open (see "140-9b record") |
+| 140-9c | The diagnostics for a native call: the same call report as the web engine, a button to copy it in the settings, and the codec and size of each stream. | built, live run in a simulator passed, device checks open (see "140-9c record") |
 | 140-9d | The switch: the mark in release builds, the `CHANGELOG.md` entry, the WebRTC license notice, and the export record. It comes after 140-7 and 140-9a to 140-9c, and does not wait for 140-8. | not started |
 
 The native engine stays off in release builds until slice 140-9. Slice 140-7 comes before the switch. Slice 140-8 does not.
@@ -1037,7 +1037,7 @@ The owner did not test these:
 - A speaker change with real voices.
 - A physical iPad.
 - Other browsers as the other side.
-- Hardware H.264 decoding in the background (the codec was not recorded).
+- Hardware H.264 decoding in the background (the codec was not recorded). A call report since slice 140-9c shows the codec and the implementation of each stream, so a later run can read it.
 
 ## 140-4 record
 
@@ -1199,7 +1199,7 @@ This is a reading of the code before slice 140-9, not a run. It lists what a cal
 - A live change of the relay-only setting. In the native engine it applies to new connections.
 - The board and tile pop-outs on the iPad desktop layout. The native engine gives PiP instead.
 - Parked media after a dropped WebSocket. In the native engine the call ends and joins again.
-- The full diagnostics drawer.
+- The full diagnostics drawer. Slice 140-9c closed this gap (see "140-9c record").
 
 Items that are not certain or are not run:
 
@@ -1233,6 +1233,12 @@ A live run in an iPhone simulator passed. A page with a wrong version on purpose
 Found in that run: the web call in the web view of iOS 27 in the simulator shows a share button, so `getDisplayMedia` exists there (see "Parity check").
 
 Finding for slice 140-9b: after a dropped connection, the native engine closes the microphone. iOS does not let an app in the background open it again (see "140-3b record"). So a drop in the background ends the call. Slice 140-9b must keep the engine running.
+
+Quick device check on 29 November 2026, on an iPhone. The owner reported it as a quick test that looked good, not step by step. These three points passed:
+
+- A native call works as before.
+- A native call works after a cold start of the app.
+- The settings show no input volume outside a call.
 
 ## 140-9b record
 
@@ -1283,13 +1289,46 @@ In an earlier run, one crash did not bring the call back. The cause is unknown. 
 
 The call screen does not open again after a rejoin. The call bar shows the call.
 
+Device run on 29 November 2026, on an iPhone, with a desktop Chrome as the other side. All seven checks passed:
+
+1. Flight mode for 10 s with the app open: the phone was back in the call.
+2. Flight mode for 10 s with the app in the background: the other side heard the phone again.
+3. Flight mode for 1 min with the app in the background: the microphone indicator went out, and the call was back when the owner opened the app.
+4. Wi-Fi off and mobile data on: the call continued after a short gap. The run did not record if a relay was used.
+5. Muted before the drop: the phone was back and still muted.
+6. Camera on before the drop: the phone was back with the camera.
+7. Leave the call, then flight mode: the phone stayed out of the call, and no indicator showed.
+
+The owner also did a quick check, and reported it as a quick test that looked good, not step by step. These points passed:
+
+- Chrome joins the call again after a reload.
+- The call does not rejoin after a logout and a login during a call.
+
+Still open on a device:
+
+- A phone call in the 30 s.
+- Memory pressure.
+- The rule that stops a crash loop, live.
+
+## 140-9c record
+
+The diagnostics of a native call now have the content of the web call.
+
+- Request `stats`: the app returns the entries of seven types of each connection (`transport`, `candidate-pair`, `local-candidate`, `remote-candidate`, `inbound-rtp`, `outbound-rtp`, and `codec`), and the cost of the blur. The page checks the entries again in `parseNativeStats`.
+- An older app refuses the request. The report then has the states alone.
+- The native engine reports one state for a connection, so the two ICE states read "native".
+- `media-stats.ts` gives one line for each stream: codec, size, rate, implementation, losses, and limit. Both engines use it.
+- The report has the ICE server URLs. It does not have the username or the credential. It has the network addresses of the people in the call.
+- The drawer exists only in the panel of the desktop layout, so a phone user could not open it. The report of the panel and the report of the settings are the same function (`call-report.ts`). The settings have a button to copy it, in the section for calls.
+
+Tests: 4 new web tests (2169 in total), 96 Swift tests on both simulators, and both device builds.
+
+Live run in an iPhone simulator, with a camera and the blur: the copied report had the pair, four streams, the plan, and the cost of the blur. It had no credential.
+
 Open on a device:
 
-- All of the above.
-- Flight mode, and a change from Wi-Fi to mobile data.
-- The microphone indicator during the 30 s.
-- A phone call in that time.
-- Memory pressure.
+- A report from the phone: the codec, VideoToolbox, and the cost of the blur.
+- The button to copy the report, on a phone.
 
 ## 140-8 design
 

@@ -132,6 +132,7 @@ import { canAdopt, closeParked, type ParkedMedia } from "./parked-media";
 // Static import, but NOT of MediaPipe: camera-blur is a small module that
 // import()s the ~12 MB runtime itself, so nothing heavy reaches this bundle.
 import { applyBlurTo, type BlurStats } from "./camera-blur";
+import { mediaLines, type StatsLike } from "./media-stats";
 import { DEFAULT_MIC_PREFS, loadMicPrefs, needsRecapture, type MicPrefs } from "./mic-prefs";
 import { browserCaptureDeps, captureMic, type CaptureOutcome } from "./mic-capture";
 import {
@@ -364,6 +365,8 @@ export interface VoicePeerDiag {
     bytesReceived?: number;
     availableOutgoingKbps?: number;
   };
+  /** 140-9c: one line for each stream that the peer sends or receives. */
+  media?: string[];
 }
 
 /** 30-8: the adaptive planner's last decision, for the debug drawer. */
@@ -555,7 +558,9 @@ export class VoiceCall implements CallEngine {
         signalingState: peer.pc.signalingState,
       };
       try {
-        d.pair = extractSelectedPair(await peer.pc.getStats());
+        const report = await peer.pc.getStats();
+        d.pair = extractSelectedPair(report);
+        d.media = mediaLines(report);
       } catch {
         /* stats unavailable (pc closing) -- states alone still help */
       }
@@ -2138,7 +2143,7 @@ function iceServerFromWire(s: ICEServerWire): RTCIceServer {
  * records and tolerates absent fields across browser versions.
  */
 export function extractSelectedPair(
-  report: RTCStatsReport,
+  report: StatsLike,
 ): VoicePeerDiag["pair"] | undefined {
   const stats = new Map<string, Record<string, unknown>>();
   report.forEach((v: unknown, k: string) => {

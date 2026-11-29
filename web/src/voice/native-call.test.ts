@@ -53,6 +53,7 @@ class FakeApp {
   mic: boolean | null = null;
   gates: string[] = [];
   canPark = false;
+  stats: unknown = null;
   parked = false;
   /** null is an app without background blur, false one that refuses it. */
   blur: boolean | null = null;
@@ -89,6 +90,9 @@ class FakeApp {
       case "start":
         this.started = true;
         return true;
+      case "stats":
+        if (this.stats === null) throw new Error("unknown request");
+        return this.stats;
       case "park":
         this.parked = true;
         return true;
@@ -715,4 +719,36 @@ test("a start that the app refuses in the background says why", async () => {
     return post(m);
   };
   await assert.rejects(alice.call!.join(), /away too long/);
+});
+
+test("the diagnostics hold the path and the streams that the app reports", async () => {
+  const { alice, bob } = await pair(null);
+  const key = `${bob.user}:${bob.device}`;
+  let d = await alice.call!.diagnostics();
+  assert.deepEqual([d.peers[0].key, d.peers[0].pair, d.peers[0].media, d.blur], [key, undefined, undefined, undefined], "an older app");
+  alice.app.stats = {
+    peers: {
+      [key]: [
+        { id: "T", type: "transport", selectedCandidatePairId: "P" },
+        { id: "P", type: "candidate-pair", localCandidateId: "L", remoteCandidateId: "R", currentRoundTripTime: 0.031, bytesSent: 5 },
+        { id: "L", type: "local-candidate", candidateType: "host", address: "10.0.0.1", port: 5, protocol: "udp" },
+        { id: "R", type: "remote-candidate", candidateType: "relay", address: "10.0.0.2", port: 6, protocol: "udp" },
+        { id: "I", type: "inbound-rtp", kind: "audio", codecId: "C" },
+        { id: "C", type: "codec", mimeType: "audio/opus" },
+      ],
+    },
+    blur: { ms: 8.6, fast: true },
+  };
+  d = await alice.call!.diagnostics();
+  assert.deepEqual([d.peers[0].pair?.localType, d.peers[0].pair?.remoteType, d.peers[0].pair?.rttMs], ["host", "relay", 31]);
+  assert.deepEqual([d.peers[0].media, d.blur], [["↓ audio opus"], { costMs: 9, every: 1, gaveUp: false, fast: true }]);
+  alice.app.stats = { peers: 5, blur: { ms: "x" } };
+  d = await alice.call!.diagnostics();
+  assert.deepEqual([d.peers[0].pair, d.blur], [undefined, undefined]);
+});
+
+test("the diagnostics hold no credential", async () => {
+  const { alice } = await pair(null);
+  (alice.call as unknown as { iceServers: unknown[] }).iceServers = [{ urls: ["turn:t"], username: "u-secret", credential: "c-secret" }];
+  assert.doesNotMatch(JSON.stringify(await alice.call!.diagnostics()), /secret/);
 });

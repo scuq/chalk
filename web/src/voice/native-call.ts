@@ -28,11 +28,13 @@ import {
   type VoiceParticipantLeftPayload,
 } from "../proto";
 import type { CallParkedMedia, ScreenShareMode, VoiceCallOptions, VoiceDiagnostics } from "./call";
-import { DEFAULT_ADAPTIVE, FALLBACK_UPLINK_BPS, divideBudget, parseAdaptiveWire, probeUplink, type AdaptiveSettings } from "./adaptive";
+import { DEFAULT_ADAPTIVE, FALLBACK_UPLINK_BPS, divideBudget, parseAdaptiveWire, probeUplink, type AdaptiveSettings, type BudgetPlan } from "./adaptive";
 import { VoiceDiagRing } from "./diag";
 import { closeParked } from "./parked-media";
 import { DEFAULT_DEVICE_PREFS, loadDevicePrefs, type DevicePrefs } from "./device-prefs";
 import type { CallEngine, EnginePeerAudio } from "./engine";
+import { extractSelectedPair } from "./call";
+import { mediaLines } from "./media-stats";
 import { gateConfig, loadMicPrefs, type MicPrefs } from "./mic-prefs";
 import { Negotiator, type PeerLink } from "./negotiation";
 import {
@@ -171,6 +173,7 @@ export class NativeVoiceCall implements CallEngine {
   private micSent = "";
   private ownLevel = 0;
   private metering = false;
+  private lastPlan: BudgetPlan | null = null;
   private meterTimer: ReturnType<typeof setTimeout> | null = null;
   /** The camera line is negotiated. It stays when the camera goes off. */
   private hasVideo = false;
@@ -843,6 +846,7 @@ export class NativeVoiceCall implements CallEngine {
       this.adaptiveCfg,
     );
     const camera = Math.min(MAX_CAMERA_BPS, Math.max(plan.perCameraBps, this.adaptiveCfg.minVideoKbps * 1000));
+    this.lastPlan = { ...plan, perCameraBps: this.videoOn ? camera : 0 };
     const audio = this.adaptiveCfg.audioKbps * 1000;
     const sig = `${audio}/${camera}`;
     if (sig === this.sentBudget) return;
@@ -887,20 +891,43 @@ export class NativeVoiceCall implements CallEngine {
 
   setScreenShareMode(_mode: ScreenShareMode): void {}
 
+  /** diagnostics returns the state of the call. If the app refuses the stats request, the result has the states alone. */
   async diagnostics(): Promise<VoiceDiagnostics> {
+    const stats = await this.bridge.stats().catch(() => null);
+    const plan = this.lastPlan;
+    const k = (bps: number): number => Math.round(bps / 1000);
     return {
       channelID: this.o.channelID,
       self: this.selfKey,
       forceRelay: this.forceRelay,
       net: { ...this.netPrefs, effectivePolicy: iceTransportPolicyFor(this.netPrefs, this.forceRelay) },
       iceServerURLs: this.iceServers.flatMap((s) => s.urls),
-      peers: [...this.peers.values()].map((p) => ({
-        key: p.key,
-        connectionState: p.connectionState as RTCPeerConnectionState,
-        iceConnectionState: "new" as RTCIceConnectionState,
-        iceGatheringState: "new" as RTCIceGatheringState,
-        signalingState: p.link.signalingState as RTCSignalingState,
-      })),
+      peers: [...this.peers.values()].map((p) => {
+        const report = stats?.peers.get(p.key);
+        return {
+          key: p.key,
+          connectionState: p.connectionState,
+          // The app reports one state for the connection, so the two ICE states read "native".
+          iceConnectionState: "native",
+          iceGatheringState: "native",
+          signalingState: p.link.signalingState,
+          ...(report ? { pair: extractSelectedPair(report), media: mediaLines(report) } : {}),
+        };
+      }),
+      ...(plan
+        ? {
+            adaptive: {
+              uplinkKbps: k(plan.uplinkBps),
+              probeKbps: this.probeBps === null ? null : k(this.probeBps),
+              statsKbps: null,
+              videoBudgetKbps: k(plan.videoBudgetBps),
+              perCameraKbps: k(plan.perCameraBps),
+              perScreenKbps: 0,
+              screenTier: null,
+            },
+          }
+        : {}),
+      ...(stats?.blur ? { blur: { costMs: Math.round(stats.blur.ms), every: 1, gaveUp: false, fast: stats.blur.fast } } : {}),
     };
   }
 }

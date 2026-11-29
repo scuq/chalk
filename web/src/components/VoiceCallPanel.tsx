@@ -27,6 +27,7 @@
 // camera variant, for retry after errors, and to rejoin after leaving
 // without switching channels first.
 
+import { voiceReport } from "../voice/call-report";
 import { Avatar } from "./Avatar"; // 112-4
 import type { AttachmentController } from "../attachments/pipeline"; // 112-4
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -245,16 +246,12 @@ export function VoiceCallPanel({
   const copyDiagnostics = async () => {
     // 97-1: the blob is never null now, and its events span the session --
     // a report copied after a reconnect still shows what led up to it.
-    const blob = await voiceSession.diagnostics();
     const report = {
-      generatedAt: new Date().toISOString(),
+      ...(await voiceReport()),
       channelID: channel.id,
       channelName: channel.name,
       self: selfKey,
-      phase: snap.phase,
-      durationMs: snap.joinedAt ? Date.now() - snap.joinedAt : 0,
       roster,
-      ...blob,
     };
     try {
       await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
@@ -850,6 +847,7 @@ export function VoiceCallPanel({
                       ? "every frame"
                       : `every ${blurDiag.every} frames`}
                     {blurDiag.gaveUp && " · gave up (too slow)"}
+                    {blurDiag.fast && " · simple mask (slow phone)"}
                   </div>
                 )}
                 {peerDiags.length === 0 && (
@@ -880,6 +878,9 @@ export function VoiceCallPanel({
                         )}
                       </>
                     )}
+                    {p.media?.map((line) => (
+                      <div key={line}>{line}</div>
+                    ))}
                   </div>
                 ))}
               </div>

@@ -77,6 +77,8 @@ enum CallRequest: Equatable {
     case mic(MicConfig)
     case key(held: Bool)
     case meter(Bool)
+    /// 140-9c: the request for the statistics of the connections.
+    case stats
 
     /// Returns the request in body, or nil if body is not a request with a valid shape.
     init?(_ body: Any) {
@@ -170,6 +172,7 @@ enum CallRequest: Equatable {
         case "key":
             guard let held = flag("held") else { return nil }
             self = .key(held: held)
+        case "stats": self = .stats
         case "meter":
             guard let on = flag("on") else { return nil }
             self = .meter(on)

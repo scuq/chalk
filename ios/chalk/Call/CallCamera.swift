@@ -127,8 +127,16 @@ final class CallCamera {
 
     /// Blurs the room behind the person, or stops that (140-7).
     var blurred = false {
-        didSet { if blurred != oldValue { gate.setBlur(blurred ? CameraBlur() : nil) } }
+        didSet {
+            guard blurred != oldValue else { return }
+            blur = blurred ? CameraBlur() : nil
+            gate.setBlur(blur)
+        }
     }
+    private var blur: CameraBlur?
+
+    /// The cost of one picture in ms, and if the simple mask is in use (140-9c). It is nil if the blur is off.
+    var blurCost: (ms: Double, fast: Bool)? { blur?.spent }
 
     /// Opens the camera, or turns to the other one. front is the camera on the side of the screen.
     /// The camera switch runs the orders one after the other. If a newer order comes during the open, the newer order wins.

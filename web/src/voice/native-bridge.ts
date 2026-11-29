@@ -17,6 +17,7 @@ export const CALL_HANDLER = "chalkCall";
 /** The name of the window event that carries the events of the app. */
 export const CALL_EVENT = "chalk-ios-call";
 
+import { parseNativeStats } from "./media-stats";
 import type { GateConfig } from "./vad";
 
 interface ReplyHandler {
@@ -263,6 +264,15 @@ export class NativeCallBridge {
   /** key reports the key of push to talk and push to mute. */
   key(held: boolean): Promise<void> {
     return this.ok({ op: "key", held });
+  }
+
+  /** stats returns the statistics of each connection, and the cost of the blur. The blur is null if it is off (140-9c). */
+  async stats(): Promise<{ peers: Map<string, Map<string, Record<string, unknown>>>; blur: { ms: number; fast: boolean } | null }> {
+    const r = await this.request({ op: "stats" });
+    if (!isObj(r)) throw new Error("native call: bad stats reply");
+    const b = r.blur;
+    const blur = isObj(b) && typeof b.ms === "number" && Number.isFinite(b.ms) && typeof b.fast === "boolean" ? { ms: b.ms, fast: b.fast } : null;
+    return { peers: parseNativeStats(r.peers), blur };
   }
 
   /** meter turns the level events of the own microphone on and off. */

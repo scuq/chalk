@@ -8,7 +8,7 @@ The search that followed found three more defects, and this document records all
 **Status: shipped.** All five slices are built. They ship in v0.13.1 (29 November 2026).
 **Tag:** `#signedwrap` → `tools/where.sh -g signedwrap` (this file, `internal/server/ws.go`, `internal/store/identity_keys.go`, `internal/store/attachments.go`, `internal/store/rotation.go`, `web/src/crypto/channel-crypto.ts`, `web/src/chat/roster-observe.ts`, and `web/src/ws-client.ts`).
 
-Slice 142-6 is built and not released.
+Slice 142-6 is built and not released. A quick check on an iPhone on 29 November 2026 showed no warning about the server in normal use (see "Verification").
 
 The fix ships in v0.13.1. This document describes the defects in full.
 
@@ -168,7 +168,7 @@ Limits of the query:
 | 142-3 | Identities are write-once over the socket. The error is `identity_exists`. | built |
 | 142-4 | Voice reads the pin store. A rule for guests. | built |
 | 142-5 | A device id never changes its owner. `connUser` is the only caller lookup. The client makes a new id and reloads. | built |
-| 142-6 | A pin that cannot be read is not a first contact. The dial ends before the hello and starts again after the backoff. | built, not released |
+| 142-6 | A pin that cannot be read is not a first contact. The dial ends before the hello and starts again after the backoff. | built, not released, quick phone check passed |
 
 Release plan: the owner decided on 29 November 2026 what v0.13.1 has.
 It has all of phase 142 (slices 142-1 to 142-5).
@@ -207,6 +207,7 @@ Slices 140-4 to 140-9 come later.
 - Run in Chromium (142-6): against a server with another key and a failing pin store, the page is not connected and the stored key is unchanged. The wall shows when the store answers. With the right server, the page connects by itself when the store answers.
 - Two earlier runs did not complete. One stopped at the message menu after an image arrived. The message menu closes on any scroll (read in the code), so this is the probable cause. The test now opens the menu again and prints a `NOTE`. No `NOTE` appeared in four runs. The other run lost a thread reply because the test typed before the composer cleared its draft. This is a probable cause and was not caught. The test now waits for the focus.
 - Phone check (29 November 2026): the owner used an iPhone, the iOS app (Debug build, native call engine), and the fixed server. A second account was in a desktop browser. After a close and reopen, the same account was signed in, and the messages had the right author. Messages went both ways, and a picture upload worked. A profile picture set on the phone showed in the browser. A voice call connected, and both sides heard each other. All of these passed.
+- Quick check of 142-6 on an iPhone (29 November 2026): normal use gave no warning about the server. The owner reported it as a quick test that looked good, not step by step.
 - Not run on the phone:
   - Two accounts in one app.
   - The key-changed warning and the confirm button.

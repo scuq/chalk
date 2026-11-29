@@ -12,6 +12,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- In the voice settings, under "calls", you can now copy a call report, also on a phone. Before, only the call panel of the desktop layout had the report.
+- The call report and the debug view of a call now show the codec and the size of each stream.
+- The call report holds the network addresses of the people in the call, so give it only to someone you trust.
+
 ### Fixed
 - If you reload the page during a voice call, the page now joins the call again. Before, the page forgot the call at each load.
 - On a phone, if the connection came back slowly in the background, the page could show "offline" until you opened the app again or reloaded the page. The page now connects again.

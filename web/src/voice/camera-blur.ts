@@ -145,6 +145,8 @@ export interface BlurStats {
   every: number;
   /** True once it gave up on this machine. */
   gaveUp: boolean;
+  /** 140-9c: true if the app uses the simple mask, because the better mask was too slow. */
+  fast?: boolean;
 }
 
 /** The subset of MediaPipe we use, so the import stays a type-only concern. */
