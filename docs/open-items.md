@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, and 140-5d are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the phone must confirm it.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, and 140-5d are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -211,13 +211,15 @@ The call of the iOS app moves from the web view into Swift. Record in
   reading the code. The page sent two camera opens, and the app kept one
   camera object and never closed the other. Also, the on and off orders could
   overlap, and nothing checked that the hardware stopped. It is not proven
-  which fault caused the failure. The fix is built: the page opens one time,
+  which fault caused the failure. The fix is built and checked on the phone: the page opens one time,
   the app stores the camera before it opens, the orders run one after the
   other and the newest order wins, and the close checks that the capture session
-  stopped. The tests are 2121 web tests and 76 Swift tests. Open device
-  check: the green indicator must go off after three very fast taps, after a
-  double tap at the first opening, and after leaving the call. The simulator
-  has no camera hardware. Not run: the pages, and a share with three or more
+  stopped. The tests are 2121 web tests and 76 Swift tests. The owner
+  tested the fix on the phone on 29 November 2026, and all six checks passed:
+  a double tap at the first opening leaves the camera on, and the green
+  indicator goes out after camera off, after three very fast taps (also five
+  times at different speeds), after two fast flips and then off, and after
+  leaving the call with the camera on. Not run: the pages, and a share with three or more
   people. Not tested: more than five real people (the server limit is 5) and
   the speaker move with real audio. The record is in the phase doc.
 - Slices 140-4 and 140-6 to 140-9 are not started.

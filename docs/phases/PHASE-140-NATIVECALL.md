@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and the phone must confirm it (see "140-5d record"). Slices 140-4 and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slices 140-4 and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -155,7 +155,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
-| 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed except one failure, fix built, device check open (see "140-5d record") |
+| 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
@@ -936,15 +936,18 @@ It is not proven which fault caused the case of the owner. Both are fixed:
 - The close checks that the capture session stopped and has no inputs. It tries up to three times. A DEBUG line prints the result.
 - An open whose permission answer comes after a newer request does not start.
 
+The owner tested the fix on the phone. All six checks passed:
+
+1. A double tap on the camera button at the first opening in the call leaves the camera on.
+2. After the camera goes off, the green indicator goes out.
+3. With the camera on, three very fast taps turn it off, and the indicator goes out.
+4. Step 3 five times at different speeds gives the same result.
+5. Two fast flips and then off: the indicator goes out.
+6. Leaving the call with the camera on: the indicator goes out.
+
+The cause of the first failure is still not proven. The checks show that the indicator goes out in these cases.
+
 ### Still open on a device
-
-The phone must confirm that the green indicator goes off after:
-
-- three very fast taps on the camera button
-- a double tap at the first opening
-- leaving the call
-
-The simulator has no camera hardware and cannot show this.
 
 Not run: a call with three or more people, the pages (swipe, dots, speaker button, and the move of a speaker), a new share, and the choice of everybody.
 
