@@ -183,7 +183,7 @@ The call of the iOS app moves from the web view into Swift. Record in
   with both cameras (smooth, the phone was not warm). A declined phone call
   crashed the app. The H.264 encoder of WebRTC copies an I420 picture without a
   check of the size, and the black picture was I420. The fix sends black
-  pictures as pixel buffers. Rule for slices 140-7 and 140-8: never give an
+  pictures as pixel buffers. Rule for slice 140-7 and a later slice 140-8: never give an
   I420 buffer to a video source that is sent. The second device run of 29
   November 2026 had no crash. It passed ten quick camera toggles on the remote
   side, a flip while the camera toggles, background and lock three times, a
@@ -262,12 +262,12 @@ The call of the iOS app moves from the web view into Swift. Record in
   differences from the web engine, and slice 140-7 closed the gap background blur: the choice of the
   microphone and of other camera devices, a live change of the relay-only
   setting, the iPad pop-outs, parked media after a dropped WebSocket, and the
-  full diagnostics drawer. If the bridge versions of page and app differ, the
-  join fails and does not fall back to the web engine. Slice 140-9 must add
-  the fallback. Not clear: if the iPad desktop layout shows the web call panel
-  and the native screen at the same time.
+  full diagnostics drawer. Slice 140-9a closed two points: if the bridge
+  versions of page and app differ, the call now runs in the page, and the
+  native screen covers the web call panel on the iPad.
 - Slice 140-7 is built, in Debug builds only: background blur for the own camera of a native call, with Vision person segmentation and Core Image, at the strength of the web client. It passed a live run in an iPhone simulator, 96 Swift tests, and 2133 web tests. Its device run on an iPhone passed all eleven checks on 29 November 2026. Open on a device: an older phone, the console line for the fast mask (not reported, so the mask of the phone is unknown), PiP and blur together, and an iPad. The record is in the phase doc.
-- Slices 140-8 and 140-9 are not started. Decision of the owner, 29 November 2026, which replaces an earlier decision of the same day: 140-7 (background blur) and 140-8 (screen share from the phone) come before 140-9 (the switch for release builds). Slice 140-4 stays before 140-9. Blur and screen share from the phone are part of the first release of the native engine. Before the switch, a parity check must show what the native engine cannot do.
+- Slice 140-9a is built, in Debug builds only: the fallback to web calls and the iPad check. It passed a live run in an iPhone simulator, 96 Swift tests, and 2138 web tests. Slices 140-9b (a call survives a dropped connection and a page reload), 140-9c (diagnostics drawer), and 140-9d (the switch, changelog, WebRTC license notice, export record) are not started. Slice 140-9b must keep the engine running, because iOS does not let an app in the background open the microphone again. The record is in the phase doc.
+- Slice 140-9 (the switch) is not started. Decision of the owner, 29 November 2026, which replaces an earlier decision of the same day: 140-7 (background blur) is part of the first release and comes before 140-9 (the switch for release builds). Slice 140-4 stays before 140-9. Slice 140-8 (screen share from the phone) is skipped for now and does not hold 140-9 back (see "Deferred cleanup"). Before the switch, a parity check must show what the native engine cannot do.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 
@@ -1009,3 +1009,11 @@ Two deliberate exclusions:
   same user from another device. This was observed on the development stack. It
   is not checked if a production instance keeps its ID. It is a server defect
   outside phase 140.
+- Slice 140-8 of phase 140, screen share from the phone, is deferred and not
+  rejected. Decision of the owner, 29 November 2026: people use it very rarely.
+  Nothing is built. It is not part of the first release of the native engine.
+  Viewing the shares of other people works. The web call in the web view of
+  iOS 27 in the simulator shows a share button, so `getDisplayMedia` exists
+  there. It is not tested if a share from the web view works on an iPhone. If
+  it works, the switch (140-9d) takes it away until 140-8 is built. The design
+  is in the phase doc, section "140-8 design".

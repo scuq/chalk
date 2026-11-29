@@ -16,6 +16,8 @@ import { Avatar } from "./Avatar";
 import { occupantName } from "./Sidebar";
 import { DeafIcon, MicOffIcon, ScreenIcon } from "./VoiceBadges";
 import { useVoiceSession } from "./VoiceDock";
+import { useNativeCalls } from "../voice/native-support";
+import { canShareScreen } from "../voice/phone-call";
 import { voiceSession } from "../voice/session";
 import {
   IconCamera,
@@ -54,6 +56,7 @@ export function CallRail({
   selfDeviceID,
 }: Props) {
   const snap = useVoiceSession();
+  const nativeCall = useNativeCalls();
   const [, setTick] = useState(0);
 
   // One tick a second keeps the duration and hasLiveVideo current.
@@ -213,18 +216,21 @@ export function CallRail({
         >
           <IconCamera off={!snap.camOn} size={22} />
         </button>
-        <button
-          class={"chalk-call-rail-btn" + (snap.sharing ? " is-on" : "")}
-          type="button"
-          disabled={!inCall}
-          onClick={() => void voiceSession.toggleScreenShare()}
-          title={snap.sharing ? "stop sharing your screen" : "share a screen, window, or tab"}
-          aria-pressed={snap.sharing}
-          aria-label={snap.sharing ? "stop sharing your screen" : "share your screen"}
-          data-testid="call-rail-share"
-        >
-          <IconScreen size={22} />
-        </button>
+        {/* 140-9a: a native call and a device that cannot share get no share button. */}
+        {canShareScreen(navigator.mediaDevices) && !nativeCall && (
+          <button
+            class={"chalk-call-rail-btn" + (snap.sharing ? " is-on" : "")}
+            type="button"
+            disabled={!inCall}
+            onClick={() => void voiceSession.toggleScreenShare()}
+            title={snap.sharing ? "stop sharing your screen" : "share a screen, window, or tab"}
+            aria-pressed={snap.sharing}
+            aria-label={snap.sharing ? "stop sharing your screen" : "share your screen"}
+            data-testid="call-rail-share"
+          >
+            <IconScreen size={22} />
+          </button>
+        )}
         <button
           class="chalk-call-rail-btn"
           type="button"

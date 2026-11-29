@@ -332,7 +332,7 @@ import { VoiceCallPanel } from "./VoiceCallPanel";
 import { PhoneCallBar } from "./PhoneCallBar"; // 135-5
 import { PhoneCallSheet } from "./PhoneCallSheet"; // 135-5
 import { NativeCallView } from "./NativeCallView"; // 140-5a
-import { nativeViewHandler } from "../voice/native-view";
+import { useNativeCalls } from "../voice/native-support";
 import { PhoneRowSheet } from "./PhoneRowSheet"; // 135-8
 import { VoiceSinks, useVoiceRoom } from "./VoiceDock";
 import { CallRail } from "./CallRail"; // 131-1
@@ -928,8 +928,8 @@ export function App() {
   );
   // 135-5: the room whose call view covers the phone screen, or null.
   const [callView, setCallView] = useState<string | null>(null);
-  // 140-5a: the app draws the call view. It also does so in the desktop layout of an iPad.
-  const [nativeCallView] = useState(() => nativeViewHandler() !== null);
+  // 140-5a: the app draws the call view, also in the desktop layout of an iPad. 140-9a: false until the app answers, and false if it gives web calls.
+  const nativeCallView = useNativeCalls();
   // 135-8: the list row whose sheet is open, or null.
   const [rowMenu, setRowMenu] = useState<string | null>(null);
   useEffect(() => {

@@ -37,6 +37,7 @@ import {
 } from "./call";
 import type { CallEngine, EnginePeerAudio } from "./engine";
 import { nativeCallHandler, type AudioRoute } from "./native-bridge";
+import { nativeCalls, nativeRefusal } from "./native-support";
 import { NativeVoiceCall } from "./native-call";
 import { PARK_MS, closeParked } from "./parked-media";
 import { VoiceDiagRing, type VoiceDiagEvent } from "./diag";
@@ -441,6 +442,7 @@ class VoiceSessionImpl {
     try {
       const ident = await loadIdentity(a.selfUserID);
       if (!ident) throw new Error("no local identity — complete identity setup first");
+      const native = await nativeCalls();
       const options: VoiceCallOptions = {
         channelID: a.channelID,
         selfUserID: a.selfUserID,
@@ -549,9 +551,10 @@ class VoiceSessionImpl {
         },
       };
       // 140-3a: inside an app with a native call engine, the media runs in the app.
-      const handler = nativeCallHandler();
+      // 140-9a: if the app and the page do not fit together, the call runs in the page.
+      const handler = native ? nativeCallHandler() : null;
       const call: CallEngine = handler ? new NativeVoiceCall(options, handler) : new VoiceCall(options);
-      this.diagRing.push(`session: ${handler ? "native" : "web"} call engine`);
+      this.diagRing.push(`session: ${handler ? "native" : "web"} call engine${nativeRefusal ? ` (${nativeRefusal})` : ""}`);
       this.call = call;
       // 41-4: follow the profile panel for as long as this call lives, so a
       // gain drag or a device swap lands on the running call instead of

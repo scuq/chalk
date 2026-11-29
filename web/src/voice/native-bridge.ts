@@ -159,11 +159,11 @@ export class NativeCallBridge {
     if ((await this.request(msg)) !== true) throw new Error(`native call: ${String(msg.op)} refused`);
   }
 
-  /** hello returns the bridge version of the app, whether it can send a camera, whether it has a transmit gate (140-4), and whether it can blur the background (140-7). */
-  async hello(): Promise<{ v: number; camera: boolean; mic: boolean; blur: boolean }> {
+  /** hello returns the bridge version of the app and the version of its call screen (140-9a, 1 if the app sends none). It also reports whether the app can send a camera, has a transmit gate (140-4), and can blur the background (140-7). */
+  async hello(): Promise<{ v: number; camera: boolean; mic: boolean; blur: boolean; view: number }> {
     const r = await this.request({ op: "hello" });
     if (!isObj(r) || typeof r.v !== "number") throw new Error("native call: bad hello reply");
-    return { v: r.v, camera: r.camera === true, mic: r.mic === true, blur: r.blur === true };
+    return { v: r.v, camera: r.camera === true, mic: r.mic === true, blur: r.blur === true, view: typeof r.view === "number" ? r.view : 1 };
   }
 
   /** start opens the microphone and the audio session. */

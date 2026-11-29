@@ -65,8 +65,9 @@ export function barLine(s: BarState): string {
   return s.muted ? "you are muted" : "in the call";
 }
 
-/** canShareScreen reports whether the browser can share a screen. iOS
- * Safari has no getDisplayMedia. */
+/** canShareScreen reports whether the browser can share a screen. It tests
+ * for getDisplayMedia. Safari on iOS has none, but a web view of the app can
+ * have it, so the result depends on the web view. */
 export function canShareScreen(mediaDevices: unknown): boolean {
   return !!mediaDevices && typeof (mediaDevices as { getDisplayMedia?: unknown }).getDisplayMedia === "function";
 }

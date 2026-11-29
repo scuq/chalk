@@ -21,7 +21,7 @@ import { MAX_GAIN, MAX_HOLD_MS, MIN_GAIN, useMicPrefs, type MicPrefs } from "../
 import { MicChain } from "../voice/mic-chain";
 import { resolveDeviceId } from "../voice/device-resolve";
 import { describeMediaError } from "../voice/call";
-import { nativeCallHandler } from "../voice/native-bridge";
+import { useNativeCalls } from "../voice/native-support";
 import { voiceSession } from "../voice/session";
 import { TRANSMIT_LABELS, TRANSMIT_MODES, isTransmitMode } from "../voice/vad";
 import { isTypingTarget, keyLabel } from "../voice/hotkeys";
@@ -634,7 +634,7 @@ interface MicSettingsProps {
 
 export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettingsProps) {
   const [mic, setMic] = useMicPrefs();
-  const nativeMic = nativeCallHandler() !== null;
+  const nativeMic = useNativeCalls();
   const [inCall, setInCall] = useState(() => voiceSession.snap().phase !== "idle");
   useEffect(() => voiceSession.subscribe(() => setInCall(voiceSession.snap().phase !== "idle")), []);
   const [dev, setDev] = useDevicePrefs();

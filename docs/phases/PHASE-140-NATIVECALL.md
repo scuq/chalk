@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slices 140-8 and 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built (see "140-9a record"). Slices 140-9b, 140-9c, and 140-9d are not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -13,7 +13,7 @@ Decisions from the owner:
 - A native SwiftUI call screen replaces the phone call view of the page. The page computes the complete view model, and Swift draws it and reports taps. Chat, crypto, settings, and signaling stay in the page (option B, see "Call screen").
 - The WebRTC library is the prebuilt Swift package `stasel/WebRTC`, at the current stable version, with its checksum.
 - No web-only fix for the stutter comes first.
-- Voice-activity mode, background blur, and screen share from the phone are part of the first version. Decision of 29 November 2026, which replaces an earlier decision of the same day: slices 140-7 (blur) and 140-8 (screen share from the phone) come before slice 140-9 (the switch for release builds). The slice numbers stay. Slice 140-4 stays before 140-9. Reason: the first release has no feature gap against the web engine.
+- Voice-activity mode and background blur are part of the first version. Screen share from the phone is not. Decision of the owner, 29 November 2026, which replaces an earlier decision of the same day: slice 140-8 (screen share from the phone) is skipped for now, because people use it very rarely. It is deferred, not rejected, and nothing is built. Slice 140-7 (blur) and slice 140-4 stay before slice 140-9 (the switch for release builds). Slice 140-9 does not wait for 140-8. Viewing the shares of other people works and is not affected.
 - Before the switch, a parity check must show what calls in the app can do with the web engine that the native engine cannot.
 - CallKit and PushKit stay rejected, because chalk has no ring.
 - The macOS app and all other clients keep the web engine.
@@ -137,7 +137,8 @@ The parked media of a dropped WebSocket stays in Swift for the same 30 s that `p
 - A self-built WebRTC framework. The prebuilt package `stasel/WebRTC` is the choice.
 - The LiveKit package. The prebuilt package is the choice.
 - CallKit and PushKit. chalk has no ring, and the reasons of phase 136 stay (see [PHASE-136-IOS.md](PHASE-136-IOS.md)).
-- Dropping voice-activity mode, background blur, or screen share on iOS. All three are in the first version. Background blur and screen share from the phone come in slices 140-7 and 140-8, before the switch in slice 140-9.
+- Dropping voice-activity mode or background blur on iOS. Both are in the first version. Background blur comes in slice 140-7, before the switch in slice 140-9.
+- Dropping screen share from the phone for good. It is deferred and not rejected (see "140-8 design").
 
 This phase retires the rejection "Native WebRTC in Swift" of phase 136.
 That rejection gave two reasons: a copy of `web/src/voice/`, and key handling outside the page.
@@ -159,11 +160,14 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
 | 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, device run passed, six checks open (see "140-6 record") |
 | 140-7 | Background blur. It comes before 140-9 and is part of the first release of the native engine. | built, live run in a simulator passed, device run passed on 29 November 2026, four checks open (see "140-7 record") |
-| 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It comes before 140-9 and is part of the first release of the native engine. | not started |
-| 140-9 | Parked media, page reload, a parity check, then the switch: the mark in release builds, and the remaining paperwork. It comes after 140-7 and 140-8. | not started |
+| 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It is deferred by a decision of the owner on 29 November 2026 and is not part of the first release (see "140-8 design"). | deferred, not built |
+| 140-9a | The fallback to web calls if the app and the page do not fit together, and the iPad check. | built, live run in a simulator passed (see "140-9a record") |
+| 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | not started |
+| 140-9c | The diagnostics drawer for a native call. | not started |
+| 140-9d | The switch: the mark in release builds, the `CHANGELOG.md` entry, the WebRTC license notice, and the export record. It comes after 140-7 and 140-9a to 140-9c, and does not wait for 140-8. | not started |
 
-The native engine stays off in release builds until slice 140-9. Slices 140-7 and 140-8 come before the switch.
-The parity check of slice 140-9 lists what calls in the app can do with the web engine that the native engine cannot. Until slice 140-8 is built, this list includes screen share from the phone.
+The native engine stays off in release builds until slice 140-9. Slice 140-7 comes before the switch. Slice 140-8 does not.
+The parity check of slice 140-9 lists what calls in the app can do with the web engine that the native engine cannot. Screen share from the phone can be a loss. Slice 140-8 is deferred, and the item below explains why the loss is not certain.
 Only a DEBUG build adds the `chalkCall` and `chalkCallView` message handlers.
 The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
 
@@ -1197,15 +1201,59 @@ This is a reading of the code before slice 140-9, not a run. It lists what a cal
 - Parked media after a dropped WebSocket. In the native engine the call ends and joins again.
 - The full diagnostics drawer.
 
-Items that are probably not a loss or are not run:
+Items that are not certain or are not run:
 
-- Own screen share. Safari has no `getDisplayMedia`, and the phone hides the button, so probably nothing is lost. This is not verified on a device.
+- Own screen share. The earlier reading said that Safari has no `getDisplayMedia`, so nothing is lost. The live run of 140-9a showed a share button in the web call in the web view of iOS 27 in the simulator, so `getDisplayMedia` exists there. It is not tested if a share from the web view works on an iPhone. If it works, the switch (140-9d) takes it away until slice 140-8 is built.
 - A boost above 100 % and the hidden share (it still decodes natively) are not run.
 
 Faults and unknowns:
 
-- If the bridge versions of the page and the app differ, the join fails. It does not fall back to the web engine. Slice 140-9 must add the fallback.
-- Not clear: if the iPad desktop layout shows the web call panel and the native screen at the same time.
+- Fault, closed by slice 140-9a: if the bridge versions of the page and the app differed, the join failed. Now the call runs in the page.
+- Question, closed by slice 140-9a: the native screen covers the web call panel on the iPad (see "140-9a record").
+
+## 140-9a record
+
+Slice 140-9a gives web calls if the app and the page do not fit together.
+The code is in `web/src/voice/native-support.ts`.
+
+- The page asks the app one time for each page load (`askApp`, `nativeCalls`). Both handlers must exist, the engine version and the screen version must match.
+- A missing handler, another version, a refusal, a bad answer, or no answer in 3 s gives web calls. The reason goes to the diagnostics.
+- The engine choice, the call screen, and the settings read the same answer. Before, a version mismatch made the join fail.
+- `hello` carries the version of the call screen (`view`). An app without it counts as 1.
+
+The iPad check is from the code:
+
+- The board and the pop-outs appear only for web video, so a native call shows neither.
+- The call rail hides the share button in a native call and where the device cannot share.
+- The native screen covers the web call panel, as the iPad runs of 140-6 showed.
+
+Tests: five new web tests (2138 in total), 96 Swift tests on both simulators, and both device builds.
+A live run in an iPhone simulator passed. A page with a wrong version on purpose ran a web call with video in the web call screen. A matching page got the native call.
+
+Found in that run: the web call in the web view of iOS 27 in the simulator shows a share button, so `getDisplayMedia` exists there (see "Parity check").
+
+Finding for slice 140-9b: after a dropped connection, the native engine closes the microphone. iOS does not let an app in the background open it again (see "140-3b record"). So a drop in the background ends the call. Slice 140-9b must keep the engine running.
+
+## 140-8 design
+
+Slice 140-8 is deferred by a decision of the owner on 29 November 2026.
+People use screen share from the phone very rarely.
+The web call in the app can possibly share a screen today (see "Parity check"), and the switch of slice 140-9d takes this away until this slice is built.
+Nothing is built and nothing is tested.
+This design is a record for a later start.
+
+- A ReplayKit broadcast extension, `chalkBroadcast`, is a new target in `project.xcproj`, like `chalkPush`. It uses automatic signing.
+- A new bundle ID and an app group must exist in the developer account. Xcode registers them at a run on a device. The app gets the app group entitlement.
+- The extension scales each picture down, with the longest side at about 1600 pixels. It sends the picture as a pixel buffer with two planes over a Unix domain socket in the app group container. No file with screen content goes to the disk.
+- The extension drops pictures while it sends, because its memory limit is about 50 MB.
+- If no call runs, the extension ends with the message to join a call first.
+- The app listens on the socket only during a call. It checks the size and the format of each picture.
+- The app gives a pixel buffer to a second video source. It never gives an I420 buffer (see the rule in "140-5c record").
+- The app repeats the last picture while the screen does not change, so that a new peer gets a picture.
+- The page sends `screen_add` before the offer, on the chain of each peer, and after an applied offer, as `attachScreenTracks` in `call.ts` does.
+- The page sets `screen_on` in `voice_state` and counts the share in the budget with `screenActive`.
+- The first version has no program audio.
+- The broadcast cannot run in the simulator.
 
 ## Open points
 
@@ -1262,7 +1310,7 @@ The fix has three parts:
 - `CameraGate` drops late camera pictures after close.
 - `CameraGate` lets only one thread send at a time.
 
-Rule for later slices, blur (140-7) and screen share (140-8): never give an I420 buffer to a video source that is sent.
+Rule for later slices, blur (140-7) and a later screen share (140-8): never give an I420 buffer to a video source that is sent.
 
 After the fix, 66 Swift tests pass, and the simulator camera run passed again.
 

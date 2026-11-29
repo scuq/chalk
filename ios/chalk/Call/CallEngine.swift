@@ -98,7 +98,7 @@ final class NativeCallEngine {
     func handle(_ request: CallRequest) async throws -> Any {
         switch request {
         case .hello:
-            return ["v": CallProtocol.version, "camera": true, "mic": true, "blur": true]
+            return ["v": CallProtocol.version, "camera": true, "mic": true, "blur": true, "view": CallViewModel.version]
         case .start(let muted):
             try await start(muted: muted)
             return true
