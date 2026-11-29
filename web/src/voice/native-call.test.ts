@@ -51,6 +51,8 @@ class FakeApp {
   /** null is an app without a transmit gate. false is an app that refuses it. */
   mic: boolean | null = null;
   gates: string[] = [];
+  /** null is an app without background blur, false one that refuses it. */
+  blur: boolean | null = null;
   budgets: string[] = [];
 
   constructor(private readonly fingerprint: string) {}
@@ -61,7 +63,11 @@ class FakeApp {
     this.ops.push(String(m.op));
     switch (m.op) {
       case "hello":
-        return { v: 1, ...(this.camera === null ? {} : { camera: true }), ...(this.mic === null ? {} : { mic: true }) };
+        return { v: 1, ...(this.camera === null ? {} : { camera: true }), ...(this.mic === null ? {} : { mic: true }), ...(this.blur === null ? {} : { blur: true }) };
+      case "blur":
+        if (this.blur === false) throw new Error("refused");
+        this.cameras.push(`blur ${m.on}`);
+        return true;
       case "mic":
         if (this.mic === false) throw new Error("refused");
         this.gates.push(`${m.mode} ${m.open} ${m.close} ${m.hold}`);
@@ -627,4 +633,33 @@ test("the gate and the level of the app reach the session, and the levels stop w
   assert.deepEqual(meter(), ["meter true"]);
   await new Promise((r) => setTimeout(r, 1300));
   assert.deepEqual(meter(), ["meter true", "meter false"]);
+});
+
+async function blurSide(blur: boolean | null) {
+  const p = await gateSide(null);
+  p.alice.app.camera = true;
+  p.alice.app.blur = blur;
+  const prefs = (on: boolean) => ({ ...DEFAULT_DEVICE_PREFS, backgroundBlur: on });
+  await p.alice.call!.applyDevicePrefs(prefs(true));
+  (p.alice.call as unknown as { o: VoiceCallOptions }).o.startWithVideo = true;
+  await p.alice.call!.join();
+  return { ...p, prefs };
+}
+
+test("the blur reaches the app before the camera opens, and a change during the call too", async () => {
+  const { alice, prefs } = await blurSide(true);
+  assert.deepEqual(alice.app.cameras, ["blur true", "true true"]);
+  await alice.call!.applyDevicePrefs(prefs(true));
+  await alice.call!.applyDevicePrefs(prefs(false));
+  assert.deepEqual(alice.app.cameras.slice(2), ["blur false"]);
+});
+
+test("a blur that the app refuses keeps the camera closed", async () => {
+  const { alice } = await blurSide(false);
+  assert.deepEqual([alice.app.cameras, alice.call!.joinedWithVideo, alice.call!.isJoined], [[], false, true]);
+});
+
+test("an app without background blur gets no request", async () => {
+  const { alice } = await blurSide(null);
+  assert.deepEqual(alice.app.cameras, ["true true"]);
 });

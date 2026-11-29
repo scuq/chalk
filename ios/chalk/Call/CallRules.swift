@@ -63,6 +63,8 @@ enum CallRequest: Equatable {
     case screenVolume(key: String, streams: [String], volume: Double, muted: Bool)
     /// 140-5c: opens or closes the own camera. front is the camera on the side of the screen.
     case camera(on: Bool, front: Bool)
+    /// 140-7: blurs the room behind the own camera.
+    case blur(Bool)
     /// 140-5c: the highest bit rates of the microphone and the camera for each peer, in bit/s.
     case budget(audio: Int, camera: Int)
     /// 140-3b: one sound file to play, at volume 0...1. The parser accepts an https url only. The bridge checks that url has the server origin.
@@ -144,6 +146,9 @@ enum CallRequest: Equatable {
         case "camera":
             guard let on = flag("on"), let front = flag("front") else { return nil }
             self = .camera(on: on, front: front)
+        case "blur":
+            guard let on = flag("on") else { return nil }
+            self = .blur(on)
         case "budget":
             guard let a = b["audio"] as? Double, let c = b["camera"] as? Double, a.isFinite, c.isFinite else { return nil }
             self = .budget(audio: Int(min(max(a, 6_000), 510_000)), camera: Int(min(max(c, 30_000), 8_000_000)))

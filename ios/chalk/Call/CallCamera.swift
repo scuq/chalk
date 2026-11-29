@@ -16,12 +16,27 @@ nonisolated final class CameraGate: NSObject, RTCVideoCapturerDelegate, @uncheck
     private var height = 360
     private var rotation = RTCVideoRotation._0
 
+    /// 140-7: not nil while the room is blurred.
+    private var blur: CameraBlur?
+    /// Goes up with each change. A picture that was in work at a change is not sent.
+    private var epoch = 0
+
     init(sink: any RTCVideoCapturerDelegate) {
         self.sink = sink
     }
 
     func setOpen(_ open: Bool) {
-        lock.withLock { self.open = open }
+        lock.withLock {
+            self.open = open
+            epoch += 1
+        }
+    }
+
+    func setBlur(_ blur: CameraBlur?) {
+        lock.withLock {
+            self.blur = blur
+            epoch += 1
+        }
     }
 
     func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) {
@@ -31,7 +46,19 @@ nonisolated final class CameraGate: NSObject, RTCVideoCapturerDelegate, @uncheck
             width = Int(frame.width)
             height = Int(frame.height)
             rotation = frame.rotation
-            sink.capturer(capturer, didCapture: frame)
+            guard let blur else {
+                sink.capturer(capturer, didCapture: frame)
+                return
+            }
+            let epoch = epoch
+            nonisolated(unsafe) let capturer = capturer
+            blur.submit(frame) { [weak self] done in
+                guard let self else { return }
+                self.lock.withLock {
+                    guard self.epoch == epoch else { return }
+                    self.sink.capturer(capturer, didCapture: done)
+                }
+            }
         }
     }
 
@@ -96,6 +123,11 @@ final class CallCamera {
         track = factory.videoTrack(with: source, trackId: "chalk-cam")
         gate = CameraGate(sink: source)
         capturer = RTCCameraVideoCapturer(delegate: gate)
+    }
+
+    /// Blurs the room behind the person, or stops that (140-7).
+    var blurred = false {
+        didSet { if blurred != oldValue { gate.setBlur(blurred ? CameraBlur() : nil) } }
     }
 
     /// Opens the camera, or turns to the other one. front is the camera on the side of the screen.

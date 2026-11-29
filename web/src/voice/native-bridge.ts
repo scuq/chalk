@@ -159,11 +159,11 @@ export class NativeCallBridge {
     if ((await this.request(msg)) !== true) throw new Error(`native call: ${String(msg.op)} refused`);
   }
 
-  /** hello returns the bridge version of the app, whether it can send a camera, and whether it has a transmit gate (140-4). */
-  async hello(): Promise<{ v: number; camera: boolean; mic: boolean }> {
+  /** hello returns the bridge version of the app, whether it can send a camera, whether it has a transmit gate (140-4), and whether it can blur the background (140-7). */
+  async hello(): Promise<{ v: number; camera: boolean; mic: boolean; blur: boolean }> {
     const r = await this.request({ op: "hello" });
     if (!isObj(r) || typeof r.v !== "number") throw new Error("native call: bad hello reply");
-    return { v: r.v, camera: r.camera === true, mic: r.mic === true };
+    return { v: r.v, camera: r.camera === true, mic: r.mic === true, blur: r.blur === true };
   }
 
   /** start opens the microphone and the audio session. */
@@ -238,6 +238,11 @@ export class NativeCallBridge {
   /** camera opens, turns, or closes the own camera. front is the camera on the side of the screen. */
   camera(on: boolean, front: boolean): Promise<void> {
     return this.ok({ op: "camera", on, front });
+  }
+
+  /** blur blurs the room behind the own camera, or stops that (140-7). */
+  blur(on: boolean): Promise<void> {
+    return this.ok({ op: "blur", on });
   }
 
   /** budget sets the highest bit rates of the own microphone and camera for each peer, in bit/s. */

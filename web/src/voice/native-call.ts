@@ -158,6 +158,9 @@ export class NativeVoiceCall implements CallEngine {
   canCamera = false;
   /** 140-4: the app has a transmit gate. An older app always transmits. */
   canGate = false;
+  /** 140-7: the app can blur the background. */
+  private canBlur = false;
+  private blurSent: boolean | null = null;
   private micPrefs: MicPrefs;
   private micSent = "";
   private ownLevel = 0;
@@ -216,9 +219,10 @@ export class NativeVoiceCall implements CallEngine {
 
   async join(): Promise<void> {
     if (this.joined || this.closed) return;
-    const { v, camera, mic } = await this.bridge.hello();
+    const { v, camera, mic, blur } = await this.bridge.hello();
     this.canCamera = camera;
     this.canGate = mic;
+    this.canBlur = blur;
     if (v !== NATIVE_CALL_VERSION) {
       throw new Error(`the call engine of the app speaks version ${v}, this page speaks ${NATIVE_CALL_VERSION}`);
     }
@@ -747,6 +751,7 @@ export class NativeVoiceCall implements CallEngine {
   /** openCamera opens the camera in the app. A failure goes to onError and returns false. */
   private async openCamera(): Promise<boolean> {
     try {
+      await this.sendBlur();
       await this.bridge.camera(true, this.devicePrefs.facing !== "environment");
       this.cameraRunning = true;
       return true;
@@ -755,6 +760,14 @@ export class NativeVoiceCall implements CallEngine {
       this.o.callbacks.onError("chalk cannot use the camera. Allow it in the iOS Settings for chalk.");
       return false;
     }
+  }
+
+  /** sendBlur sends the blur setting, if it changed. The camera opens only after it, so no sharp picture goes out first. */
+  private async sendBlur(): Promise<void> {
+    const on = this.devicePrefs.backgroundBlur;
+    if (!this.canBlur || on === this.blurSent) return;
+    await this.bridge.blur(on);
+    this.blurSent = on;
   }
 
   setVideoEnabled(on: boolean): boolean {
@@ -821,10 +834,16 @@ export class NativeVoiceCall implements CallEngine {
     });
   }
 
-  /** applyDevicePrefs turns to the other camera if the camera is on. The native engine has no other device settings. */
+  /** applyDevicePrefs turns to the other camera if the camera is on. It also sends the background blur. The native engine has no other device settings. */
   async applyDevicePrefs(next: DevicePrefs): Promise<void> {
     const turn = next.facing !== this.devicePrefs.facing;
     this.devicePrefs = next;
+    if (this.joined && !this.closed) {
+      await this.sendBlur().catch((err) => {
+        this.diag(`blur: ${String(err)}`);
+        this.o.callbacks.onError("chalk could not change the background blur of the call.");
+      });
+    }
     if (turn && this.videoOn) await this.openCamera();
   }
 

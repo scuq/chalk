@@ -62,6 +62,8 @@ final class NativeCallEngine {
     /// The camera track is added to the peer connections. Camera off does not clear it. Leave clears it.
     private var cameraAdded = false
     private var cameraFront = true
+    /// 140-7: the page sends it before it opens the camera.
+    private var blurOn = false
     /// Counts the camera requests. If a newer request comes during the permission question or an open, the older request does not win.
     private var cameraWish = 0
     private var cameraWanted = false
@@ -96,7 +98,7 @@ final class NativeCallEngine {
     func handle(_ request: CallRequest) async throws -> Any {
         switch request {
         case .hello:
-            return ["v": CallProtocol.version, "camera": true, "mic": true]
+            return ["v": CallProtocol.version, "camera": true, "mic": true, "blur": true]
         case .start(let muted):
             try await start(muted: muted)
             return true
@@ -153,6 +155,10 @@ final class NativeCallEngine {
             return true
         case .camera(let on, let front):
             try await setCamera(on: on, front: front)
+            return true
+        case .blur(let on):
+            blurOn = on
+            camera?.blurred = on
             return true
         case .budget(let audio, let camera):
             budget = (audio, camera)
@@ -404,6 +410,7 @@ final class NativeCallEngine {
         // The camera is stored before it opens. A second request must not make a second camera, which nothing would close.
         let camera = self.camera ?? CallCamera(factory: factory)
         self.camera = camera
+        camera.blurred = blurOn
         try await camera.start(front: front)
         guard self.factory === factory else {
             camera.stop()

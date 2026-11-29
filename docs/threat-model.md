@@ -492,6 +492,7 @@ The native engine runs the media of a voice call in the app process:
   A sound request also crosses, with a sound URL and a volume.
   Since slice 140-4, the settings of the transmit gate also cross: the mode, the two levels, and the hold time.
   The state of the push-to-talk key crosses too, and so does the request for microphone levels.
+  Since slice 140-7, the blur setting also crosses: a flag for the background blur of the own camera.
 - These cross from Swift to the page: the local ICE candidates, the connection and signaling states, and the audio level of each peer.
   Interruptions and the audio route also cross.
   Since slice 140-4, the state of the transmit gate and the level of the own microphone also cross.

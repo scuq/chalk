@@ -635,6 +635,8 @@ interface MicSettingsProps {
 export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettingsProps) {
   const [mic, setMic] = useMicPrefs();
   const nativeMic = nativeCallHandler() !== null;
+  const [inCall, setInCall] = useState(() => voiceSession.snap().phase !== "idle");
+  useEffect(() => voiceSession.subscribe(() => setInCall(voiceSession.snap().phase !== "idle")), []);
   const [dev, setDev] = useDevicePrefs();
   const devices = useMediaDevices();
 
@@ -863,7 +865,8 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
             </label>
           </div>
 
-          <CameraPreview dev={dev} />
+          {/* 140-7: in a native call the app has the camera, and the call screen shows the picture. */}
+          {!(nativeMic && inCall) && <CameraPreview dev={dev} />}
         </>
       )}
 
