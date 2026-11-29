@@ -159,3 +159,4 @@ The owner has not checked these on a device. Use an iPhone with the app:
 
 - The comment in `ShellBridge` says that the action runs in a new task so that the reply is not held back. The code does not prove that the reply reaches the page before SwiftUI removes the web view. Check 2 shows it.
 - Slices 141-2 to 141-4 are not started. Until 141-2 ships, a switch does not mute the old server.
+- A server with an older chalk has no **switch server** item and no link. An app with only that server has no way back to the server screen, except a load failure. A Home Screen quick action is a candidate. It is not decided.

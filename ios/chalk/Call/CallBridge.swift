@@ -14,6 +14,12 @@ final class CallBridge: NSObject, WKScriptMessageHandlerWithReply {
         self.engine = engine
     }
 
+    /// Reports whether the bridge accepts request. The URL of a sound request must have the server origin.
+    static func allows(_ request: CallRequest, serverOrigin: String?) -> Bool {
+        guard case .sound(let url, _) = request else { return true }
+        return serverOrigin != nil && ServerAddress.origin(of: url) == serverOrigin
+    }
+
     @MainActor
     func userContentController(
         _ userContentController: WKUserContentController,
@@ -23,6 +29,8 @@ final class CallBridge: NSObject, WKScriptMessageHandlerWithReply {
               originString(message.frameInfo.securityOrigin) == serverOrigin
         else { return (nil, "refused") }
         guard let request = CallRequest(message.body) else { return (nil, "unknown request") }
+        // 140-3b: the app plays only sound files of the server origin.
+        guard Self.allows(request, serverOrigin: serverOrigin) else { return (nil, "refused") }
         engine.attach(message.webView)
         do {
             return (try await engine.handle(request), nil)

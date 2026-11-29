@@ -38,6 +38,15 @@ final class NativeCallEngine {
     private var interruptionObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
     private var deafened = false
+    /// 140-3b: the playback of each peer on this device. A key with no entry plays at gain 1, not muted.
+    private var peerAudio: [String: (volume: Double, muted: Bool)] = [:]
+    /// 140-3b: the downloaded sound files (`soundCache`) and the players that still play (`players`).
+    private var soundCache: [URL: Data] = [:]
+    private var players: [AVAudioPlayer] = []
+    private var keepAlive: CallKeepAlive?
+    #if DEBUG
+    private let audioLog = AudioSessionLog()
+    #endif
     /// The loudspeaker is the default, so a phone away from the ear plays the call.
     private var speakerOn = true
 
@@ -75,7 +84,7 @@ final class NativeCallEngine {
         case .remote(let key, let kind, let sdp):
             let pc = try peer(key)
             try await apply { done in pc.setRemoteDescription(Self.description(kind, sdp), completionHandler: done) }
-            if deafened { Self.setReceiving(pc, enabled: false) }
+            applyPlayback(pc, key: key)
             return ["state": Self.name(pc.signalingState), "sdp": pc.localDescription?.sdp as Any? ?? NSNull()]
         case .candidate(let key, let spec):
             let pc = try peer(key)
@@ -86,13 +95,21 @@ final class NativeCallEngine {
             return true
         case .close(let key):
             peers.removeValue(forKey: key)?.pc.close()
+            peerAudio.removeValue(forKey: key)
             return true
         case .muted(let muted):
             track?.isEnabled = !muted
             return true
         case .deafened(let deafened):
             self.deafened = deafened
-            for entry in peers.values { Self.setReceiving(entry.pc, enabled: !deafened) }
+            for (key, entry) in peers { applyPlayback(entry.pc, key: key) }
+            return true
+        case .volume(let key, let volume, let muted):
+            peerAudio[key] = (volume, muted)
+            if let pc = peers[key]?.pc { applyPlayback(pc, key: key) }
+            return true
+        case .sound(let url, let volume):
+            try await playSound(url, volume: volume)
             return true
         case .speaker(let on):
             speakerOn = on
@@ -126,8 +143,16 @@ final class NativeCallEngine {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.emit(CallEvent.route(Self.currentOutput())) }
         }
+        #if DEBUG
+        RTCAudioSession.sharedInstance().add(audioLog)
+        #endif
         speakerOn = true
         applyRoute()
+        guard let keepAlive = CallKeepAlive(factory: factory, track: track) else {
+            stop()
+            throw CallError.peerFailed
+        }
+        self.keepAlive = keepAlive
         emit(CallEvent.route(Self.currentOutput()))
         levelTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
@@ -148,6 +173,13 @@ final class NativeCallEngine {
         routeObserver = nil
         for entry in peers.values { entry.pc.close() }
         peers.removeAll()
+        keepAlive?.close()
+        keepAlive = nil
+        #if DEBUG
+        RTCAudioSession.sharedInstance().remove(audioLog)
+        #endif
+        peerAudio.removeAll()
+        // The players stay: the leave sound plays while the call stops.
         track?.isEnabled = false
         track = nil
         factory = nil
@@ -182,7 +214,7 @@ final class NativeCallEngine {
     }
 
     fileprivate func receiverAdded(_ pc: RTCPeerConnection, key: String) {
-        if deafened, isCurrent(pc, key: key) { Self.setReceiving(pc, enabled: false) }
+        if isCurrent(pc, key: key) { applyPlayback(pc, key: key) }
     }
 
     // MARK: events
@@ -255,10 +287,38 @@ final class NativeCallEngine {
         RTCSessionDescription(type: kind == .offer ? .offer : .answer, sdp: sdp)
     }
 
-    private static func setReceiving(_ pc: RTCPeerConnection, enabled: Bool) {
-        for receiver in pc.receivers where receiver.track?.kind == kRTCMediaStreamTrackKindAudio {
-            receiver.track?.isEnabled = enabled
+    /// Applies deafen and the playback of key to the received audio of pc.
+    ///
+    /// A deafened call or a peer muted on this device plays nothing. Otherwise the
+    /// gain of the received audio is the volume of the peer (WebRTC accepts 0...10).
+    private func applyPlayback(_ pc: RTCPeerConnection, key: String) {
+        let pref = peerAudio[key] ?? (1, false)
+        for receiver in pc.receivers {
+            guard let track = receiver.track as? RTCAudioTrack else { continue }
+            track.isEnabled = !deafened && !pref.muted
+            track.source.volume = pref.volume
         }
+    }
+
+    // MARK: sounds
+
+    /// Plays one sound file. The first play of a url downloads it. Later plays use the copy in memory.
+    private func playSound(_ url: URL, volume: Double) async throws {
+        let data: Data
+        if let cached = soundCache[url] {
+            data = cached
+        } else {
+            let (body, response) = try await URLSession.shared.data(from: url, delegate: RefuseRedirects())
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CallError.webRTC("sound not found") }
+            soundCache[url] = body
+            data = body
+        }
+        players.removeAll { !$0.isPlaying }
+        let player = try AVAudioPlayer(data: data)
+        player.volume = Float(volume)
+        player.prepareToPlay()
+        player.play()
+        players.append(player)
     }
 
     private func describe(
@@ -305,6 +365,17 @@ final class NativeCallEngine {
         case .closed: "closed"
         @unknown default: "failed"
         }
+    }
+}
+
+/// Refuses every redirect, so that a sound download cannot leave the server origin.
+/// The download then ends with the status of the redirect.
+nonisolated final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
 

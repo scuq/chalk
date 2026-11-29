@@ -42,4 +42,15 @@ export interface CallEngine {
 
   /** 140-3a: the loudspeaker (true) or the earpiece (false). Only an engine that reports onAudioRoute has it. */
   setSpeaker?(on: boolean): void;
+
+  /**
+   * 140-3b: the playback of each person, keyed by user ID, as one full set.
+   * A person not in prefs plays at the default (not muted, volume 1). Only an
+   * engine that plays the audio itself has it. The web engine leaves this to
+   * the page's audio elements.
+   */
+  setPeerAudio?(prefs: Record<string, { muted: boolean; volume: number }>): void;
+
+  /** 140-3b: plays one sound file while the call runs. Only an engine whose audio silences the page has it. */
+  playSound?(url: string, volume: number): void;
 }

@@ -197,6 +197,16 @@ export class NativeCallBridge {
     return this.ok({ op: "deafened", deafened });
   }
 
+  /** volume sets the playback of one peer: volume 0..2, muted for this device only. */
+  volume(key: string, volume: number, muted: boolean): Promise<void> {
+    return this.ok({ op: "volume", key, volume, muted });
+  }
+
+  /** sound plays one sound file of the server origin at volume 0..1. */
+  sound(url: string, volume: number): Promise<void> {
+    return this.ok({ op: "sound", url, volume });
+  }
+
   /** speaker sends the call to the loudspeaker (true) or the earpiece (false). */
   speaker(on: boolean): Promise<void> {
     return this.ok({ op: "speaker", on });

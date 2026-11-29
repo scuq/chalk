@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slices 140-3b to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slices 140-4 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -148,7 +148,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-1 | Gate, on a device. Add the package. A DEBUG probe starts the native audio session and microphone while the page holds no media. | done. The gate passed (see "Gate decision"). |
 | 140-2 | Web only. `engine.ts`, `negotiation.ts` with tests, and `VoiceCall` moved onto them. No behavior change. | built (see "140-2 record") |
 | 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
-| 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | not started |
+| 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5 | Camera, native video on the tiles, camera flip, the bitrate budget, and the diagnostics drawer. | not started |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
@@ -419,6 +419,8 @@ Requests:
 | `close` | Closes one peer connection. |
 | `muted`, `deafened` | Switch the microphone track and the received tracks. |
 | `speaker` | Selects the loudspeaker (true) or the earpiece (false). |
+| `volume` | Since 140-3b. Sets the playback of one peer: a gain and a mute flag. See "140-3b record". |
+| `sound` | Since 140-3b. Plays one sound file of the server origin. See "140-3b record". |
 
 Events reach the page as the window event `chalk-ios-call`:
 
@@ -479,6 +481,99 @@ It used the owner's iPhone with a Debug build, the dev stack through a tunnel, a
 
 Open: the 30 min run of 140-1 is still not measured.
 
+## 140-3b record
+
+Slice 140-3b adds the volume for each person and the call sounds.
+It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+The protocol version stays 1.
+
+### Volume and mute for each person
+
+The page sends the request `volume` with a peer key, a volume, and a mute flag.
+The volume is a gain from 0 to 2. The Swift parser clamps a value outside this range.
+The mute flag acts on this device only.
+
+- `NativeVoiceCall.setPeerAudio` takes the prefs of all people, keyed by user ID. `session.ts` calls it through `pushPeerAudio`, when a pref changes and when the call starts.
+- A person without prefs plays at volume 1, not muted.
+- `NativeVoiceCall` sends the prefs for each peer key. It sends them again only when they changed. A new peer gets its prefs as soon as its connection exists.
+- Swift keeps the prefs for each peer key in `peerAudio`. `applyPlayback` sets `isEnabled` of each received audio track and the `volume` of its source.
+- A received track plays only if the call is not deafened and the person is not muted. Deafen and the mute of one person combine.
+- `CallEngine` in `engine.ts` has the optional method `setPeerAudio`. The web engine does not have it, because the audio elements of the page play the audio there.
+
+### Sounds
+
+While a native call runs, the page sends each sound to the app.
+The reason is rule 2 of the gate: the native audio session interrupts the Web Audio of the page.
+
+- `NotifySounds.setNativeOutput` sets an output for all sounds, or removes it with `null`. With an output set, the gate does not wait for the unlock gesture. Previews also use the output.
+- `soundURL` makes the absolute URL of the file for a category and a theme. `session.ts` sets the output when the call starts. It removes the output after the leave sound.
+- The page sends the request `sound` with the URL and a volume from 0 to 1.
+- `CallEngine` has the optional method `playSound`. `NativeVoiceCall` implements it.
+- Swift downloads a file at its first play and keeps it in memory. Later plays use the copy. The leave sound still plays while the call stops.
+
+Rules for a sound request:
+
+- The parser accepts an https URL of at most 2048 characters. It refuses all other schemes.
+- `CallBridge.allows` refuses the request if the URL does not have the server origin, or if the server origin is not known. The reply is `refused`.
+- The download refuses every redirect (`RefuseRedirects`). A redirect gives the status of the redirect, and the engine reports "sound not found".
+
+### Keep-alive
+
+Defect found in the device test: the last other person left while the app was in the background.
+A person who joined again could not be heard, also after the app came to the front.
+A rejoin with the app in the front did work.
+
+The probable cause is in two parts.
+WebRTC stops the audio with the last peer connection.
+iOS does not let an app in the background start the microphone again.
+The cause is probable, not proven, because the Xcode audio log lines were not recorded.
+
+The fix is `CallKeepAlive` (`ios/chalk/Call/CallKeepAlive.swift`):
+
+- It holds two peer connections inside the app, from the start of the call to its end. One sends the microphone track to the other.
+- The receiving side disables its track, so the phone does not play the microphone.
+- If the pair cannot start, the call stops and the request fails with `peerFailed`.
+- Debug builds also have `AudioSessionLog`. It prints when the audio starts and stops. Use it to check the cause.
+
+Result: the device test passed after the fix.
+Consequence: the microphone indicator stays on while the user is alone in a room.
+
+### Candidate order
+
+Defect found in the device log: a local ICE candidate could be sent before the first offer or answer.
+The receiving side drops a candidate of a peer that it does not know.
+
+Now `NativeVoiceCall` holds the local candidates of a peer in `heldIce` until the first description is sent.
+`sendDescription` sends the description, and then the held candidates in order, including the end marker.
+The test "a local candidate never overtakes the first description of its peer" failed before the fix and passes after it.
+This fix has not run on a device.
+
+### Tests
+
+- `native-call.test.ts` has two new tests: the prefs reach each peer once for each change and a sound reaches the app, and the candidate order.
+- `native-output.test.ts` is new, with two tests for `soundURL` and `setNativeOutput`.
+- `CallRulesTests.swift` covers the new requests, the origin rule, and the refusal of redirects.
+- `node test.mjs` passes 2084 tests. `xcodebuild test` on the simulator passes 49 tests in 10 suites.
+- `tsc`, the build, `go build`, `go vet`, `gofmt`, and `go test` are clean.
+
+### Device run
+
+The run was on 29 November 2026, with a Debug build and two accounts on one network.
+These checks passed:
+
+- The sounds for someone leaves and someone joins, and the sounds for the own leave and join.
+- Volume low and above 100 percent, mute for one person, mute after deafen and undeafen, and the volume kept after a rejoin.
+- Background audio in both directions.
+- Leave and rejoin in the background after 3 s and after 60 s, and with the screen locked. These passed after the keep-alive fix.
+- Six of six negotiations connected.
+
+These were not recorded:
+
+- The message chime during a call.
+- If the own leave tone is complete or cut off at its end.
+- A call through the TURN relay. The test network could not reach the relay.
+- The candidate order fix (see "Candidate order").
+
 ## Open points
 
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
@@ -489,6 +584,7 @@ Open: the 30 min run of 140-1 is still not measured.
   - The microphone level from WebRTC statistics (the `media-source` audio level), polled about every 100 ms. The gate switches the track on and off. Input gain works only where iOS lets the app set the input gain. It is the smallest work, and the gate is coarser than the 20 ms gate of the web.
   - The LiveKit package, which has the hook. The owner chose `stasel/WebRTC` over it.
   - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
-- The export record of phase 136 needs a review, because the package contains BoringSSL.
-- `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and the entry is written in the section "The iOS shell (phase 136)".
-- The voice fingerprint check reads the identity of a peer without the pin store. This is a separate finding and is not part of this phase.
+- The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
+- `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and slice 140-3b added two requests. The entry is in the section "The iOS shell (phase 136)".
+- The voice fingerprint check in `call.ts` and `native-call.ts` reads the identity with `fetchIdentity` and not through the pin store. A code search reported this. It is not verified. Settle it before slice 140-9.
+- The device run did not record three things (see "140-3b record"). They are the message chime, the end of the own leave tone, and a call through the TURN relay.

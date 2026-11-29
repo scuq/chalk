@@ -339,6 +339,18 @@ class VoiceSessionImpl {
     const room = store[cid] ?? {};
     if (JSON.stringify(room) === JSON.stringify(this.s.peerAudio)) return;
     this.set({ peerAudio: room });
+    this.pushPeerAudio();
+  }
+
+  /** pushPeerAudio (140-3b) gives the per-person playback to an engine that plays the audio itself. */
+  private pushPeerAudio(): void {
+    if (!this.call?.setPeerAudio) return;
+    const prefs: Record<string, { muted: boolean; volume: number }> = {};
+    for (const [userID, raw] of Object.entries(this.s.peerAudio)) {
+      const p = normalizePeerAudioPref(raw);
+      prefs[userID] = { muted: p.muted, volume: p.volume };
+    }
+    this.call.setPeerAudio(prefs);
   }
 
   // ---- store surface -------------------------------------------------------
@@ -576,6 +588,10 @@ class VoiceSessionImpl {
       this.diagRing.push(
         `session: in-call (relay=${call.relayOnly} video=${call.joinedWithVideo})`,
       );
+      // 140-3b: a native call silences the page's Web Audio, so its sounds play in the app.
+      const playSound = call.playSound?.bind(call);
+      notifySounds().setNativeOutput(playSound ? (url, volume) => playSound(url, volume) : null);
+      this.pushPeerAudio();
       // 71-1: you're in. Deliberately after the snapshot flip, so the sound
       // and the call rail or call bar appearing are the same moment.
       notifySounds().playCall("call_join");
@@ -706,6 +722,7 @@ class VoiceSessionImpl {
       // which is exactly when you want to be told.
       notifySounds().playCall("call_leave");
       await call.leave();
+      notifySounds().setNativeOutput(null); // 140-3b
     }
   }
 
@@ -981,6 +998,7 @@ class VoiceSessionImpl {
     const cid = this.s.channelID;
     const next = fn(normalizePeerAudioPref(this.s.peerAudio[userID]));
     this.set({ peerAudio: { ...this.s.peerAudio, [userID]: next } });
+    this.pushPeerAudio();
     if (cid !== null) {
       const store = loadPeerAudioStore();
       const room = { ...(store[cid] ?? {}) };

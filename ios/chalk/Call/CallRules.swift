@@ -52,6 +52,10 @@ enum CallRequest: Equatable {
     case deafened(Bool)
     /// True sends the call to the loudspeaker, false to the earpiece. A headset takes over in both cases.
     case speaker(Bool)
+    /// 140-3b: the playback of one peer on this device. volume is a gain, 0...2.
+    case volume(key: String, volume: Double, muted: Bool)
+    /// 140-3b: one sound file to play, at volume 0...1. The parser accepts an https url only. The bridge checks that url has the server origin.
+    case sound(url: URL, volume: Double)
 
     /// Returns the request in body, or nil if body is not a request with a valid shape.
     init?(_ body: Any) {
@@ -115,6 +119,13 @@ enum CallRequest: Equatable {
         case "speaker":
             guard let on = flag("on") else { return nil }
             self = .speaker(on)
+        case "volume":
+            guard let k = key(), let v = b["volume"] as? Double, v.isFinite, let m = flag("muted") else { return nil }
+            self = .volume(key: k, volume: min(max(v, 0), 2), muted: m)
+        case "sound":
+            guard let s = b["url"] as? String, s.count <= 2048, let url = URL(string: s), url.scheme == "https",
+                  let v = b["volume"] as? Double, v.isFinite else { return nil }
+            self = .sound(url: url, volume: min(max(v, 0), 1))
         default:
             return nil
         }

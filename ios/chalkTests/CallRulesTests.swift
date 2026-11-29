@@ -19,6 +19,13 @@ struct CallRulesTests {
         #expect(CallRequest(["op": "close", "key": "u:d"]) == .close(key: "u:d"))
         #expect(CallRequest(["op": "speaker", "on": false]) == .speaker(false))
         #expect(CallRequest(["op": "speaker"]) == nil)
+        #expect(CallRequest(["op": "volume", "key": "k", "volume": 1.5, "muted": false]) == .volume(key: "k", volume: 1.5, muted: false))
+        #expect(CallRequest(["op": "volume", "key": "k", "volume": 9.0, "muted": true]) == .volume(key: "k", volume: 2, muted: true))
+        #expect(CallRequest(["op": "volume", "key": "k", "volume": 1.0]) == nil)
+        #expect(CallRequest(["op": "sound", "url": "https://chat.example.org/a.wav", "volume": 0.4])
+            == .sound(url: URL(string: "https://chat.example.org/a.wav")!, volume: 0.4))
+        #expect(CallRequest(["op": "sound", "url": "http://chat.example.org/a.wav", "volume": 0.4]) == nil)
+        #expect(CallRequest(["op": "sound", "url": "file:///etc/passwd", "volume": 0.4]) == nil)
     }
 
     @Test func peerCarriesTheIceServers() {
@@ -59,5 +66,34 @@ struct CallRulesTests {
         let levels = CallEvent.levels(["a": 2, "b": -1, "c": 0.5])["levels"] as? [String: Double]
         #expect(levels == ["a": 1, "b": 0, "c": 0.5])
         #expect(CallEvent.route("receiver")["output"] as? String == "receiver")
+    }
+
+    @Test func soundsMustHaveTheServerOrigin() {
+        func allowed(_ url: String, _ origin: String?) -> Bool {
+            CallBridge.allows(.sound(url: URL(string: url)!, volume: 1), serverOrigin: origin)
+        }
+        let origin = "https://chat.example.org"
+        #expect(allowed("https://chat.example.org/a.wav", origin))
+        #expect(!allowed("https://evil.example/a.wav", origin))
+        #expect(!allowed("https://chat.example.org:8443/a.wav", origin))
+        #expect(!allowed("https://chat.example.org@evil.example/a.wav", origin))
+        #expect(!allowed("https://chat.example.org/a.wav", nil))
+        #expect(CallBridge.allows(.hello, serverOrigin: nil))
+    }
+
+    @Test func soundDownloadsRefuseRedirects() {
+        let url = URL(string: "https://chat.example.org/a.wav")!
+        let task = URLSession.shared.dataTask(with: url)
+        let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: nil)!
+        var called = false
+        var next: URLRequest? = URLRequest(url: url)
+        RefuseRedirects().urlSession(.shared, task: task, willPerformHTTPRedirection: response,
+                                     newRequest: URLRequest(url: URL(string: "https://evil.example/")!)) {
+            called = true
+            next = $0
+        }
+        task.cancel()
+        #expect(called)
+        #expect(next == nil)
     }
 }

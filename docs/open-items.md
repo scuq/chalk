@@ -36,11 +36,14 @@ the others are muted. Record in
 - Unknown: what a running call does when the user selects **switch server**.
   The switch removes the web view.
 - Until 141-2 ships, a switch does not mute the old server.
+- A server with an older chalk has no **switch server** item and no link. An
+  app with only that server has no way back to the server screen, except a load
+  failure. A Home Screen quick action is a candidate. It is not decided.
 - Slices 141-2 (iOS mute), 141-3 (macOS list, switcher, and mute), and 141-4
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a built
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a and 140-3b built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -73,8 +76,25 @@ The call of the iOS app moves from the web view into Swift. Record in
   dispatch. The dispatch of `call.ts` is interwoven with media and screen
   share, and a copy keeps the slice small.
 - `docs/threat-model.md` names the call bridge and the data on it.
-- Slice 140-3b is not started: volume for each person and native call sounds.
-  Slices 140-4 to 140-9 are not started.
+- Slice 140-3b is built: volume and mute for each person, and call sounds that
+  play in the app, in Debug builds only. A sound must be https with the server
+  origin, and the download refuses redirects. The device run passed on
+  29 November 2026. The record is in the phase doc.
+- Not recorded in the 140-3b device run: the message chime during a call, the
+  end of the own leave tone, and a call through the TURN relay (the relay was
+  not reachable from the test network).
+- Not run on a device: the fix for the order of local ICE candidates. A
+  candidate could be sent before the first offer or answer. A test covers it.
+- The keep-alive connection pair fixed a rejoin defect in the background. The
+  cause is probable, not proven, because the audio log lines were not recorded.
+  The microphone indicator stays on while the user is alone in a room.
+- The voice fingerprint check in `call.ts` and `native-call.ts` reads the
+  identity with `fetchIdentity` and not through the pin store. A code search
+  reported this. It is not verified. Settle it before slice 140-9.
+- The package links into release builds. The export record of phase 136 is not
+  reviewed yet, and the license notice of the package is not in the app. Do both
+  before an upload.
+- Slices 140-4 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 
@@ -807,3 +827,10 @@ Two deliberate exclusions:
   and it lacks `ping`, the `inner_*` frames, and the push frames. Do not
   rewrite it from itself. `internal/proto` and `web/src/proto.ts` are the
   authority.
+- `SweepVoiceOrphans` in `internal/store/voice.go` deletes only the rows with
+  the instance prefix of the running chalkd. If the instance ID changes at a
+  restart, the rows of a chalkd that stopped without cleanup stay. Such a row
+  stays in the roster, counts toward the room limit, and refuses a join of the
+  same user from another device. This was observed on the development stack. It
+  is not checked if a production instance keeps its ID. It is a server defect
+  outside phase 140.

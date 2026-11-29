@@ -112,6 +112,11 @@ interface NativePeer {
   /** Serializes the signaling of this peer, as in call.ts. The first link is the creation in Swift. */
   chain: Promise<void>;
   connectionState: string;
+  /**
+   * The local candidates that wait for the first description, or null after it
+   * was sent. The other side drops a candidate of a peer that it does not know.
+   */
+  heldIce: IceSignal[] | null;
   /** True after the tile was announced with onPeerStream. */
   announced: boolean;
 }
@@ -134,6 +139,9 @@ export class NativeVoiceCall implements CallEngine {
   private muted = false;
   private deafened = false;
   private unlisten: (() => void) | null = null;
+  /** 140-3b: the playback prefs by user ID, and what each peer key got last. */
+  private peerPrefs: Record<string, { muted: boolean; volume: number }> = {};
+  private readonly sentAudio = new Map<string, string>();
 
   constructor(
     private readonly o: VoiceCallOptions,
@@ -345,7 +353,7 @@ export class NativeVoiceCall implements CallEngine {
       label: key,
       sign: (sdp) => signFingerprints(this.o.ed25519Private, this.fpContext(peer, true), extractFingerprints(sdp)),
       verify: (sig) => this.verifySdp(peer, sig),
-      send: (kind, body) => this.sendSignal(peer, kind, body),
+      send: (kind, body) => this.sendDescription(peer, kind, body),
       dropCandidate: (candidate) => shouldDropCandidate(candidate, this.netPrefs),
       abort: (why) => this.abortPeer(peer, why),
       diag: (msg) => this.diag(msg),
@@ -358,8 +366,10 @@ export class NativeVoiceCall implements CallEngine {
       deviceID,
       link,
       neg,
-      chain: this.bridge.peer(key, this.iceServers, relay),
+      // The playback prefs of the person go to Swift as soon as the connection exists.
+      chain: this.bridge.peer(key, this.iceServers, relay).then(() => this.applyPeerAudio(key, userID)),
       connectionState: "new",
+      heldIce: [],
       announced: false,
     };
     this.peers.set(key, peer);
@@ -370,6 +380,7 @@ export class NativeVoiceCall implements CallEngine {
     const peer = this.peers.get(key);
     if (!peer) return;
     this.peers.delete(key);
+    this.sentAudio.delete(key);
     this.bridge.close(key).catch(() => {
       /* already closed in Swift */
     });
@@ -419,6 +430,13 @@ export class NativeVoiceCall implements CallEngine {
     return verifyFingerprints(ident.ed25519Public, this.fpContext(peer, false), extractFingerprints(sig.sdp), sig.fp_sig);
   }
 
+  /** sendDescription sends an offer or an answer, and then the candidates that waited for it. */
+  private async sendDescription(peer: NativePeer, kind: "offer" | "answer", body: SdpSignal): Promise<void> {
+    await this.sendSignal(peer, kind, body);
+    while (peer.heldIce?.length) await this.sendSignal(peer, "ice", peer.heldIce.shift());
+    peer.heldIce = null;
+  }
+
   private async sendSignal(peer: NativePeer, kind: string, obj: unknown): Promise<void> {
     const sealed = await sealSignal(this.o.crypto, this.o.channelID, obj);
     if (!sealed) {
@@ -454,7 +472,8 @@ export class NativeVoiceCall implements CallEngine {
         }
         // Trickle ICE: each candidate, and the null end marker, goes in a sealed signal.
         const body: IceSignal = { candidate: e.candidate };
-        void this.sendSignal(peer, "ice", body);
+        if (peer.heldIce) peer.heldIce.push(body);
+        else void this.sendSignal(peer, "ice", body);
         return;
       }
       case "signaling": {
@@ -512,6 +531,26 @@ export class NativeVoiceCall implements CallEngine {
     this.deafened = deafened;
     this.bridge.deafened(deafened).catch((err) => console.warn("native call deafened:", err));
     this.setMuted(muted);
+  }
+
+  setPeerAudio(prefs: Record<string, { muted: boolean; volume: number }>): void {
+    this.peerPrefs = prefs;
+    for (const peer of this.peers.values()) {
+      void this.applyPeerAudio(peer.key, peer.userID).catch((err) => console.warn("native call volume:", err));
+    }
+  }
+
+  /** applyPeerAudio sends the prefs of userID for key, unless the last send for key had the same prefs. */
+  private async applyPeerAudio(key: string, userID: string): Promise<void> {
+    const pref = this.peerPrefs[userID] ?? { muted: false, volume: 1 };
+    const sig = `${pref.muted}/${pref.volume}`;
+    if (this.sentAudio.get(key) === sig) return;
+    this.sentAudio.set(key, sig);
+    await this.bridge.volume(key, pref.volume, pref.muted);
+  }
+
+  playSound(url: string, volume: number): void {
+    this.bridge.sound(url, volume).catch((err) => console.warn("native call sound:", err));
   }
 
   setSpeaker(on: boolean): void {

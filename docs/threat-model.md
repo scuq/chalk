@@ -440,8 +440,12 @@ The native engine runs the media of a voice call in the app process:
   The ICE server list also crosses, with the TURN username and credential.
   The SDP carries the DTLS fingerprints and the ICE candidates, so it also carries IP addresses.
   The mute, deafen, and speaker state also cross.
+  Since slice 140-3b, the volume and the mute flag of each person cross.
+  A sound request also crosses, with a sound URL and a volume.
 - These cross from Swift to the page: the local ICE candidates, the connection and signaling states, and the audio level of each peer.
   Interruptions and the audio route also cross.
+- The app plays a sound only if its URL is https and has the server origin. The bridge refuses any other sound request.
+  The download of a sound refuses redirects, so a redirect cannot lead to another origin.
 - The page keeps the WebSocket, the `voice_*` frames, the space key, and the Ed25519 identity key.
   The page also seals every signal, and it signs and checks the fingerprints.
   Swift never gets the space key or the identity key.

@@ -75,6 +75,8 @@ class FakeApp {
       case "muted":
       case "deafened":
       case "speaker":
+      case "volume":
+      case "sound":
         return true;
       default:
         throw new Error(`unknown op ${String(m.op)}`);
@@ -262,4 +264,63 @@ test("a refused microphone stops the join before the room is entered", async () 
   const call = new NativeVoiceCall((alice.call as unknown as { o: VoiceCallOptions }).o, refuse, alice.events);
   await assert.rejects(call.join(), /microphone/);
   assert.equal(alice.requests.length, 0);
+});
+
+test("per-person playback goes to each peer of the person once per change, and sounds go to the app", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const ids = new Map([
+    ["alice", alice.ident.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+  const volumeOps = () => alice.app.ops.filter((o) => o === "volume").length;
+  // The new peer got the default once, when its connection was made.
+  assert.equal(volumeOps(), 1);
+  alice.call!.setPeerAudio({ bob: { muted: true, volume: 1 } });
+  alice.call!.setPeerAudio({ bob: { muted: true, volume: 1 } });
+  await settle();
+  assert.equal(volumeOps(), 2);
+  alice.call!.setPeerAudio({}); // back to the default
+  await settle();
+  assert.equal(volumeOps(), 3);
+  alice.call!.playSound("https://chat.example.org/a.wav", 0.4);
+  await settle();
+  assert.ok(alice.app.ops.includes("sound"));
+});
+
+test("a local candidate never overtakes the first description of its peer", async () => {
+  const bob = await makeSide("bob", "BB");
+  const alice = await makeSide("alice", "AA");
+  const ids = new Map([
+    ["alice", alice.ident.wire],
+    ["bob", bob.ident.wire],
+  ]);
+  connect([alice, bob], new Map([[alice, [bob]]]), ids);
+  const kinds: string[] = [];
+  const o = (alice.call as unknown as { o: VoiceCallOptions }).o;
+  const send = o.transport.send;
+  o.transport.send = (type, payload, ref) => {
+    if (type === "voice_signal") kinds.push((payload as { kind: string }).kind);
+    send(type, payload, ref);
+  };
+  // As on a device: the candidates appear while the page still signs the SDP.
+  const app = alice.app.postMessage.bind(alice.app);
+  alice.app.postMessage = async (m) => {
+    const reply = await app(m);
+    if ((m as { op: string }).op === "local") {
+      for (const candidate of [{ candidate: "c1", sdpMid: "0", sdpMLineIndex: 0 }, { candidate: "c2", sdpMid: "0", sdpMLineIndex: 0 }, null]) {
+        alice.events.dispatchEvent(new CustomEvent(CALL_EVENT, { detail: { type: "ice", key: key(bob), candidate } }));
+      }
+    }
+    return reply;
+  };
+  await bob.call!.join();
+  await alice.call!.join();
+  await settle();
+  assert.deepEqual(kinds, ["offer", "ice", "ice", "ice"]);
+  assert.equal(bob.app.ops.filter((op) => op === "candidate").length, 3);
 });

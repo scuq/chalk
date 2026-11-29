@@ -16,7 +16,8 @@ import { loadSoundPrefs, subscribeSoundPrefs } from "./prefs";
 import { SoundPlayer } from "./player";
 import { loadDevicePrefs, subscribeDevicePrefs } from "../voice/device-prefs";
 import { isCallCategory, type CallCategory, type SoundCategory, type SoundPrefs } from "./types";
-import type { SoundThemeId } from "./themes";
+import { CUE_FOR, type SoundThemeId } from "./themes";
+import { THEME_URLS } from "./theme-assets";
 
 export * from "./types";
 export { decideSound, MIN_GAP_ANY_MS, MIN_GAP_CALL_MS, MIN_GAP_CATEGORY_MS } from "./gate";
@@ -40,8 +41,21 @@ export interface PlayContext {
   isRelevantSurfaceOpen: boolean;
 }
 
+/**
+ * NativeSoundOutput plays one sound file outside the page (140-3b). url is
+ * absolute, volume is 0..1. A native call engine provides it, because its
+ * audio session silences the page's Web Audio for as long as the call runs.
+ */
+export type NativeSoundOutput = (url: string, volume: number) => void;
+
+/** soundURL returns the absolute URL of the file that plays for category in theme. */
+export function soundURL(theme: SoundThemeId, category: SoundCategory, base = typeof location === "undefined" ? "http://localhost/" : location.href): string {
+  return new URL(THEME_URLS[theme][CUE_FOR[category]], base).href;
+}
+
 export class NotifySounds {
   private prefs: SoundPrefs;
+  private native: NativeSoundOutput | null = null;
   private player: SoundPlayer;
   private unsubscribe: (() => void) | null = null;
   private unsubscribeDevices: (() => void) | null = null;
@@ -69,6 +83,23 @@ export class NotifySounds {
     void this.player.unlock();
   }
 
+  /**
+   * setNativeOutput sends every sound to out in place of Web Audio, or back to
+   * Web Audio when out is null. With an output set, the gate does not wait for
+   * the unlock gesture, because the page's audio context plays nothing anyway.
+   */
+  setNativeOutput(out: NativeSoundOutput | null): void {
+    this.native = out;
+  }
+
+  private emit(category: SoundCategory, theme: SoundThemeId = this.prefs.theme): void {
+    if (this.native) {
+      this.native(soundURL(theme, category), this.prefs.volume);
+      return;
+    }
+    this.player.play(category);
+  }
+
   // play asks the gate first and only records a timestamp if the sound
   // actually happened -- a suppressed sound must not start the clock, or
   // a long run of suppressed events would keep pushing the next real one
@@ -78,7 +109,7 @@ export class NotifySounds {
     const verdict = decideSound({
       category,
       prefs: this.prefs,
-      unlocked: this.player.unlocked,
+      unlocked: this.native !== null || this.player.unlocked,
       tabVisible: ctx.tabVisible,
       userIdle: ctx.userIdle,
       isRelevantSurfaceOpen: ctx.isRelevantSurfaceOpen,
@@ -93,7 +124,7 @@ export class NotifySounds {
     // second later.
     if (!isCallCategory(category)) this.lastAnyAt = now;
     this.lastByCategory[category] = now;
-    this.player.play(category);
+    this.emit(category);
     return verdict;
   }
 
@@ -123,6 +154,10 @@ export class NotifySounds {
   // than reasoning about that ordering.
   preview(category: SoundCategory, theme?: SoundThemeId): void {
     if (theme) this.player.setTheme(theme);
+    if (this.native) {
+      this.emit(category, theme);
+      return;
+    }
     void this.player.unlock().then(() => this.player.play(category));
   }
 
