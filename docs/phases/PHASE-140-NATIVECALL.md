@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built and checked on an iPad simulator, and nothing ran on an iPhone (see "140-6 record"). Slices 140-4, 140-7, 140-8, and 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slices 140-4, 140-7, 140-8, and 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -156,7 +156,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
 | 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
-| 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, checked on an iPad simulator, nothing on an iPhone (see "140-6 record") |
+| 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, device run passed, six checks open (see "140-6 record") |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
 | 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
@@ -1002,19 +1002,36 @@ A lookup that keeps throwing still refuses the signal. The check stays fail-clos
 - Live run on an iPad simulator, with a browser as the other side. Passed: the window opens on Home, the picture keeps moving, the window closes on return, the button, the window floats over the chat, it stays with Home and return, and it closes on leave.
 - Live run, during PiP. Passed: camera off, camera on, share start, share stop, and the other side leaves.
 - Live run, alone in the room: no window and no button.
-- The iPhone simulator reports that PiP is not supported, so nothing ran on an iPhone.
+- The iPhone simulator reports that PiP is not supported, so the simulator runs covered the iPad only.
+
+### Device run
+
+The owner ran the device checklist on 29 November 2026, on an iPhone. The other side was a desktop browser. All eleven checks passed:
+
+1. Call with the camera of the browser on, go Home: PiP opens and the picture moves.
+2. Two minutes outside the app, talking: the sound is fine both ways, and the picture keeps moving.
+3. Back into the app: PiP closes, and the call screen is normal.
+4. Chat open, go Home: PiP opens.
+5. The pip button, then the chat: the window floats over the chat.
+6. During PiP, the browser turns its camera off, turns it on, and shares a screen: the window shows the letter, the picture, and the share.
+7. Own camera on, go Home, come back: the browser sees the letter, then the camera again.
+8. Lock during PiP, then unlock: the sound goes on, and the picture returns.
+9. A phone call during PiP, declined: the microphone is muted, and nothing is stuck.
+10. The other camera off, go Home: no PiP, and the sound goes on.
+11. Leave the call: PiP closes.
+
+The run did not record the codec of the received video. Hardware H.264 decoding in the background is not confirmed.
 
 ### Still open on a device
 
-- Everything on the phone.
-- Hardware H.264 decoding in the background.
+The owner did not test these:
+
 - A rotated (upright) phone camera of another person.
-- Sound and microphone while PiP is open.
-- Heat and battery.
-- The lock screen.
-- A phone call during PiP.
+- Heat and battery over a long PiP.
 - A speaker change with real voices.
-- The own camera: it pauses and comes back.
+- A physical iPad.
+- Other browsers as the other side.
+- Hardware H.264 decoding in the background (the codec was not recorded).
 
 ## Open points
 

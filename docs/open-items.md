@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, 140-5d, and 140-6 are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -232,12 +232,12 @@ The call of the iOS app moves from the web view into Swift. Record in
   key lookup of the fingerprint check now runs up to 5 times if it throws.
   A missing identity is not tried again, and the check stays fail-closed. The
   tests are 2124 web tests and 79 Swift tests. The run passed on an iPad
-  simulator. The iPhone simulator has no PiP, so nothing ran on an iPhone.
-  Open on a device: everything on the phone, hardware H.264 decoding in the
-  background, a rotated phone camera of another person, sound and microphone
-  during PiP, heat and battery, the lock screen, a phone call during PiP, a
-  speaker change with real voices, and the own camera pause and return. The
-  record is in the phase doc.
+  simulator. The device run of 29 November 2026 passed all eleven checks on an
+  iPhone, with a desktop browser as the other side. Open, not tested by the
+  owner: a rotated phone camera of another person, heat and battery over a
+  long PiP, a speaker change with real voices, a physical iPad, and other
+  browsers as the other side. Hardware H.264 decoding is not confirmed,
+  because the run did not record the codec. The record is in the phase doc.
 - Slices 140-4, 140-7, 140-8, and 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
