@@ -53,6 +53,7 @@ struct ChalkWebView: UIViewRepresentable {
         if let callScreen {
             context.coordinator.callScreen = callScreen
             callScreen.stopCall = { [weak engine] in engine?.stop() }
+            engine.onVideoChange = { [weak callScreen] in callScreen?.videoRevision += 1 }
             callScreen.video = { [weak engine] in engine?.video($0) }
             config.userContentController.addScriptMessageHandler(
                 CallViewBridge(serverOrigin: context.coordinator.serverOrigin, state: callScreen),

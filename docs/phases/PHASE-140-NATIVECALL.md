@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its device run of 29 November 2026 found a crash, and the fix is built. Device checks are open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. One device check is open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -154,7 +154,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
-| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, device checks open (see "140-5c record") |
+| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, one device check open (see "140-5c record") |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
@@ -904,10 +904,44 @@ Rule for later slices, blur (140-7) and screen share (140-8): never give an I420
 
 After the fix, 66 Swift tests pass, and the simulator camera run passed again.
 
-Open device checks:
+### Second device run and self-view fix
 
-- A declined phone call, and an answered one
-- Unmute after the phone call
+The second device run was on 29 November 2026, on an iPhone 17 Pro, with a Debug build and the encoder fix.
+The app did not crash.
+
+These checks passed:
+
+- Ten quick camera toggles on the remote side
+- A flip while the camera toggles
+- Background and lock, three times
+- A declined phone call
+- Unmute and camera after the declined call
+- An answered phone call
 - Rejoin with the camera on
-- The camera indicator after camera off, and after leave
-- Camera off, background, and lock, once more
+- The dots after camera off and after leave
+
+One check failed.
+After some toggles, the own small view stayed black until the user turned the phone or flipped the camera.
+The remote picture was always right.
+
+The cause was found by reading the code.
+The page shows the self tile before the camera is open.
+Nothing made the call screen look again when the camera opened.
+
+The simulator reproduced the fault with a camera that opens as slowly as a real one (500 ms).
+Before the fix, 10 of 10 toggles ended without the own picture.
+After the fix, 0 of 10 did.
+In the simulator, a missing picture shows the letter.
+The phone showed black.
+So the phone must show that the fix works.
+
+The fix has these parts:
+
+- The engine reports each change of a video, with `onVideoChange`.
+- The call screen has a revision (`videoRevision`) that makes it look again.
+- A camera open that takes long no longer wins over a later close. A request counter decides.
+- The black picture is also marked Metal compatible.
+
+Open device check:
+
+- The self-view after quick camera toggles on the phone

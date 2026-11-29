@@ -11,6 +11,8 @@ final class CallScreenState {
     private(set) var model: CallViewModel?
     /// The pictures that the page sent, by id. At most `maxFaces` stay. The oldest goes first.
     private(set) var faces: [String: UIImage] = [:]
+    /// Goes up when a video starts or stops. The screen reads it, so it looks for its videos again.
+    var videoRevision = 0
     @ObservationIgnored weak var webView: WKWebView?
     /// Stops the call. It is the way out if the page does not react to the leave button.
     @ObservationIgnored var stopCall: () -> Void = {}

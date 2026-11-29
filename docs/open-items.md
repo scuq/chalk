@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The device run of 140-5c found a crash, which is fixed. Six device checks of 140-5c are open.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. One device check of 140-5c is open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -182,10 +182,16 @@ The call of the iOS app moves from the web view into Swift. Record in
   crashed the app. The H.264 encoder of WebRTC copies an I420 picture without a
   check of the size, and the black picture was I420. The fix sends black
   pictures as pixel buffers. Rule for slices 140-7 and 140-8: never give an
-  I420 buffer to a video source that is sent. Open device checks: a declined
-  phone call and an answered one, unmute after it, rejoin with the camera on,
-  the camera indicator after camera off and after leave, and camera off,
-  background, and lock once more. The diagnostics drawer for a native call moves
+  I420 buffer to a video source that is sent. The second device run of 29
+  November 2026 had no crash. It passed ten quick camera toggles on the remote
+  side, a flip while the camera toggles, background and lock three times, a
+  declined phone call, an answered one, unmute and camera after it, rejoin with
+  the camera on, and the dots after camera off and after leave. After some
+  toggles the own small view stayed black until the phone turned or the camera
+  flipped. The fix makes the engine report each video change, so the call
+  screen looks again. Open device check: the own view after quick camera
+  toggles, on the phone. The simulator shows a letter for a missing picture,
+  and the phone showed black, so the phone must confirm the fix. The diagnostics drawer for a native call moves
   to 140-9. The record is in the phase doc.
 - Slices 140-4 and 140-6 to 140-9 are not started.
 

@@ -60,6 +60,11 @@ final class NativeCallEngine {
     private var camera: CallCamera?
     private var cameraOn = false
     private var cameraFront = true
+    /// Counts the camera requests. If a newer request comes during an open, the open does not win.
+    private var cameraWish = 0
+    private var cameraWanted = false
+    /// Runs when a video starts or stops. The call screen then looks again.
+    var onVideoChange: () -> Void = {}
     private var budget: (audio: Int, camera: Int)?
     private var appObservers: [NSObjectProtocol] = []
     /// The loudspeaker is the default, so a phone away from the ear plays the call.
@@ -219,6 +224,9 @@ final class NativeCallEngine {
         camera?.stop()
         camera = nil
         cameraOn = false
+        cameraWanted = false
+        cameraWish += 1
+        onVideoChange()
         budget = nil
         for entry in peers.values { entry.pc.close() }
         for key in peers.keys { forget(key) }
@@ -325,6 +333,7 @@ final class NativeCallEngine {
         let report = (videos[key] ?? [:]).map { $1.watcher.state(id: $0, now: now) }.sorted { $0.id < $1.id }
         guard report != videoReports[key] ?? [] else { return }
         videoReports[key] = report
+        onVideoChange()
         emit(CallEvent.videos(key: key, videos: report))
     }
 
@@ -333,9 +342,13 @@ final class NativeCallEngine {
     /// Opens, turns, or closes the own camera. After the first open, the page must send a new offer to each peer.
     private func setCamera(on: Bool, front: Bool) async throws {
         guard let factory else { throw CallError.notStarted }
+        cameraWish += 1
+        let wish = cameraWish
+        cameraWanted = on
         guard on else {
             cameraOn = false
             camera?.stop()
+            onVideoChange()
             return
         }
         #if !targetEnvironment(simulator)
@@ -349,7 +362,13 @@ final class NativeCallEngine {
             camera.stop()
             throw CallError.notStarted
         }
+        // A newer request came during the open. If it closed the camera, this open must not win.
+        guard wish == cameraWish else {
+            if !cameraWanted { camera.stop() }
+            return
+        }
         cameraOn = true
+        onVideoChange()
         cameraFront = front
         if self.camera == nil {
             self.camera = camera
@@ -372,8 +391,10 @@ final class NativeCallEngine {
         } else {
             Task { [weak self] in
                 guard let self, self.cameraOn, self.camera === camera else { return }
+                let wish = self.cameraWish
                 do {
                     try await camera.start(front: self.cameraFront)
+                    guard self.cameraOn || wish == self.cameraWish else { return camera.stop() }
                     self.emit(CallEvent.camera(running: true))
                 } catch {
                     print("chalk call: camera:", error)

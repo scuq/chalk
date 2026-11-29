@@ -19,7 +19,7 @@ struct ContentView: View {
             .accessibilityHidden(call.model != nil)
             .overlay {
                 if let screen = call.model {
-                    CallScreen(model: screen, faces: call.faces, video: call.video) { call.send($0) }
+                    CallScreen(model: screen, faces: call.faces, video: call.video, videoRevision: call.videoRevision) { call.send($0) }
                         .transition(.move(edge: .bottom))
                 }
             }

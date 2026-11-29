@@ -55,7 +55,7 @@ nonisolated final class CameraGate: NSObject, RTCVideoCapturerDelegate, @uncheck
         width: Int, height: Int, u: UInt8 = 128, v: UInt8 = 128, luma: (_ row: Int, _ column: Int) -> UInt8
     ) -> RTCCVPixelBuffer? {
         var made: CVPixelBuffer?
-        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
         CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, attributes, &made)
         guard let made else { return nil }
         CVPixelBufferLockBaseAddress(made, [])
@@ -101,6 +101,8 @@ final class CallCamera {
     func start(front: Bool) async throws {
         gate.setOpen(true)
         #if targetEnvironment(simulator)
+        // The simulator waits 500 ms, as long as a real camera needs to open.
+        try? await Task.sleep(for: .milliseconds(500))
         startPattern(front: front)
         #else
         let devices = RTCCameraVideoCapturer.captureDevices()

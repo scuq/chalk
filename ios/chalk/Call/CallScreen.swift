@@ -6,6 +6,7 @@ struct CallScreen: View {
     let model: CallViewModel
     let faces: [String: UIImage]
     var video: (String) -> RTCVideoTrack? = { _ in nil }
+    var videoRevision = 0
     let send: (CallUIAction) -> Void
     @Environment(\.scenePhase) private var phase
     @State private var drag: CGFloat = 0
