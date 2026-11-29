@@ -8,15 +8,12 @@ struct CallScreen: View {
     var video: (String) -> RTCVideoTrack? = { _ in nil }
     var videoRevision = 0
     let send: (CallUIAction) -> Void
-    @Environment(\.scenePhase) private var phase
     @State private var drag: CGFloat = 0
     // The volume that the slider shows while the finger moves it.
     @State private var volume: Double?
     @Environment(\.verticalSizeClass) private var height
     // A phone on its side has room for one low row of cards and controls only.
     private var low: Bool { height == .compact }
-    // The column count of the page, with a floor of two on a phone on its side.
-    private var columns: Int { low ? max(2, model.columns) : max(1, model.columns) }
 
     /// A swipe down on the head that goes past this closes the view.
     private static let closeDrag: CGFloat = 90
@@ -83,8 +80,9 @@ struct CallScreen: View {
     @ViewBuilder private var content: some View {
         switch model.mode {
         case "lobby": lobby
-        case "video": videoStage
-        default: cards
+        default:
+            CallStage(tiles: model.allTiles, focus: model.focus, look: look, faces: faces, video: video,
+                      videoRevision: videoRevision, send: send)
         }
     }
 
@@ -93,7 +91,7 @@ struct CallScreen: View {
             VStack(spacing: 16) {
                 Text(model.title).font(look.font(22)).foregroundStyle(look.bright)
                 note(model.lobby.people)
-                HStack(spacing: 8) { ForEach(model.stage) { face($0, 44) } }
+                HStack(spacing: 8) { ForEach(model.stage) { CallFace(tile: $0, look: look, faces: faces, size: 44) } }
                 Button { send(.join) } label: {
                     Label(model.lobby.join, systemImage: "mic").font(look.font(16)).foregroundStyle(look.bg)
                         .frame(minWidth: 180, minHeight: 52)
@@ -109,143 +107,6 @@ struct CallScreen: View {
 
     private func note(_ text: String) -> some View {
         Text(text).font(look.font(13)).foregroundStyle(look.dim).multilineTextAlignment(.center)
-    }
-
-    private var cards: some View {
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
-                ForEach(model.stage) { t in
-                    Button { send(.tile(t.key)) } label: { card(t, height: columns == 1 ? 150 : 104) }
-                        .buttonStyle(.plain).accessibilityLabel(label(t))
-                }
-            }
-            .padding(8)
-        }
-    }
-
-    private func card(_ t: CallTile, height: CGFloat) -> some View {
-        ZStack {
-            if t.source?.isEmpty == false {
-                picture(t, 72)
-            } else {
-                face(t, height >= 150 ? 72 : 48).offset(y: height >= 150 ? 0 : 8)
-            }
-            VStack {
-                HStack(alignment: .top) {
-                    Text(t.name).font(look.font(13)).foregroundStyle(look.fg).lineLimit(1)
-                        .padding(.horizontal, t.source?.isEmpty == false ? 8 : 0).padding(.vertical, 2)
-                        .background(.black.opacity(t.source?.isEmpty == false ? 0.7 : 0), in: RoundedRectangle(cornerRadius: 4))
-                    Spacer(minLength: 4)
-                    badge(t)
-                }
-                Spacer()
-                HStack { Spacer(); CallLevel(on: t.speaking, color: t.speaking ? look.accent : look.deco) }
-            }
-            .padding(10)
-        }
-        .frame(height: height).frame(maxWidth: .infinity)
-        .background(look.elev)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay { CallRing(on: t.speaking, look: look, radius: 12) }
-        .contentShape(Rectangle())
-    }
-
-    private var videoStage: some View {
-        VStack(spacing: 8) {
-            let rows = stride(from: 0, to: model.stage.count, by: columns).map {
-                Array(model.stage[$0..<min($0 + columns, model.stage.count)])
-            }
-            VStack(spacing: 8) {
-                ForEach(rows.indices, id: \.self) { r in
-                    HStack(spacing: 8) { ForEach(rows[r]) { videoTile($0) } }
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if let c = model.corner {
-                    ZStack { Color.black; picture(c, 40) }.frame(width: 84, height: 112)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(look.border) }.padding(8)
-                }
-            }
-            if !model.strip.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) { ForEach(model.strip) { chip($0) } }
-                }
-                .frame(height: 56)
-            }
-        }
-        .padding(8)
-    }
-
-    /// The video of a tile, or the face while there is none.
-    @ViewBuilder private func picture(_ t: CallTile, _ size: CGFloat) -> some View {
-        if let source = t.source, !source.isEmpty, let track = video(source) {
-            CallVideo(track: track, whole: t.badge == "screen", active: phase != .background)
-                .id(source).scaleEffect(x: t.mirror == true ? -1 : 1).accessibilityHidden(true)
-        } else {
-            face(t, size).frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func videoTile(_ t: CallTile) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            Color.black
-            picture(t, 72)
-            HStack(spacing: 8) {
-                Text(t.name).font(look.font(12)).foregroundStyle(look.fg).lineLimit(1)
-                if t.speaking { CallLevel(on: true, color: look.accent) }
-                badge(t)
-            }
-            .padding(.horizontal, 8).padding(.vertical, 2)
-            .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4)).padding(8)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay { CallRing(on: t.speaking, look: look, radius: 12) }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { send(.tileDouble(t.key)) }
-        .onTapGesture { send(.tile(t.key)) }
-        .accessibilityElement(children: .ignore).accessibilityLabel(label(t)).accessibilityAddTraits(.isButton)
-    }
-
-    private func chip(_ t: CallTile) -> some View {
-        Button { send(.tile(t.key)) } label: {
-            HStack(spacing: 8) {
-                face(t, 32)
-                Text(t.name).font(look.font(12)).foregroundStyle(look.fg).lineLimit(1)
-                Spacer(minLength: 0)
-                badge(t)
-            }
-            .padding(.horizontal, 8).frame(minWidth: 120, minHeight: 54)
-            .background(look.elev, in: RoundedRectangle(cornerRadius: 10))
-            .overlay { CallRing(on: t.speaking, look: look, radius: 10) }
-        }
-        .buttonStyle(.plain).accessibilityLabel(label(t))
-    }
-
-    private func face(_ t: CallTile, _ size: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(look.bg)
-            Text(t.letter).font(look.font(size * 0.42)).foregroundStyle(look.bright)
-            if let image = faces[t.face] {
-                Image(uiImage: image).resizable().scaledToFill()
-            }
-        }
-        .frame(width: size, height: size).clipShape(Circle())
-        .overlay { Circle().strokeBorder(look.border) }
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private func badge(_ t: CallTile) -> some View {
-        switch t.badge {
-        case "muted": Image(systemName: "mic.slash.fill").font(.system(size: 13)).foregroundStyle(look.warn)
-        case "deafened": Image(systemName: "speaker.slash.fill").font(.system(size: 13)).foregroundStyle(look.warn)
-        case "screen": Image(systemName: "rectangle.on.rectangle").font(.system(size: 13)).foregroundStyle(look.dim)
-        default: EmptyView()
-        }
-    }
-
-    private func label(_ t: CallTile) -> String {
-        [t.name, t.badge, t.speaking ? "speaking" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     // MARK: foot

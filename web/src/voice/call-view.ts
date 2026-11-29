@@ -63,6 +63,9 @@ export interface CallViewModel {
   canFlip: boolean;
   controls: CallViewControl[];
   person: { key: string; title: string; volume: number; muted: boolean; large: string } | null;
+  /** 140-5d: all tiles in their order, and the key of the one to show large, or "". The app arranges them. */
+  tiles: CallViewTile[];
+  focus: string;
   theme: CallTheme;
 }
 
@@ -153,6 +156,17 @@ export function withNativeVideo(
   return [...out, ...screens];
 }
 
+/**
+ * focusOf returns the key of the tile to show large, or "". choice is what the
+ * user chose: null for no choice, "" for everybody. Without a choice, the first
+ * screen share of another person is large.
+ */
+export function focusOf(tiles: RailTile[], choice: string | null): string {
+  if (choice === "") return "";
+  if (choice !== null && tiles.some((t) => t.key === choice && !t.isSelf)) return choice;
+  return tiles.find((t) => t.isScreen && !t.isSelf && t.hasLiveVideo)?.key ?? "";
+}
+
 /** callViewModel returns the description of the screen. */
 export function callViewModel(i: CallViewInput): CallViewModel {
   const here = i.sessionRoom === i.room;
@@ -172,7 +186,8 @@ export function callViewModel(i: CallViewInput): CallViewModel {
     source: t.source ?? "",
     mirror: !!t.mirror,
   });
-  const layout = callLayout(inCall ? i.tiles : [], i.focusKey);
+  const focus = inCall ? focusOf(i.tiles, i.focusKey) : "";
+  const layout = callLayout(inCall ? i.tiles : [], focus || null);
   const n = layout.stage.length;
   const grid = layout.mode === "video" ? stageGrid(n) : { cols: cardColumns(n), rows: 0 };
 
@@ -237,9 +252,12 @@ export function callViewModel(i: CallViewInput): CallViewModel {
             title: tileName(who),
             volume: (who.isScreen ? audio.screenVolume : audio.volume) ?? 1,
             muted: !!(who.isScreen ? audio.screenMuted : audio.muted),
-            large: who.hasLiveVideo ? (i.focusKey === who.key ? "show everybody" : "show large") : "",
+            large: i.tiles.length < 3 ? "" : focus === who.key ? "show everybody" : "show large",
           }
         : null,
+    // Your own screen share is not shown back to you.
+    tiles: inCall ? i.tiles.filter((t) => !(t.isSelf && t.isScreen)).map(tile) : [],
+    focus,
     theme: i.theme,
   };
 }

@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. One device check of 140-5c is open.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, and 140-5d are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the phone must confirm it.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -90,7 +90,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c built
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, 140-5a, 140-5b, 140-5c, and 140-5d built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -189,10 +189,37 @@ The call of the iOS app moves from the web view into Swift. Record in
   the camera on, and the dots after camera off and after leave. After some
   toggles the own small view stayed black until the phone turned or the camera
   flipped. The fix makes the engine report each video change, so the call
-  screen looks again. Open device check: the own view after quick camera
-  toggles, on the phone. The simulator shows a letter for a missing picture,
-  and the phone showed black, so the phone must confirm the fix. The diagnostics drawer for a native call moves
+  screen looks again. The device run of 140-5d closed this check: the own
+  picture was there after 10 camera toggles at different speeds. The diagnostics drawer for a native call moves
   to 140-9. The record is in the phase doc.
+- Slice 140-5d is built: a new tile grid for the native call screen, in Debug
+  builds only. The app owns the geometry. With two people, the other person
+  fills the stage and the own camera floats and can be dragged to a corner.
+  With three or more people, the grid has the largest tiles, and no tile of
+  an upright area is wider than tall. A page holds at most 12 tiles, and the
+  user swipes between pages. A screen share is large until the user chooses
+  everybody. The 76 Swift tests passed on the iPhone and the iPad simulator.
+  Simulator runs passed: five people (four browser bots, three
+  cameras, two shares) and a one-to-one run. Debug and Release device builds
+  succeed. The owner ran it on the phone on 29 November 2026. The one-to-one
+  layout, the drag of the own camera, a share, the double tap, rotation, and
+  the person sheet passed. A third account did not run, and the owner accepts
+  this without a test. One step failed: after three very fast taps on the
+  camera button, starting from on, the picture was gone but the green camera
+  indicator of iOS stayed on, and the camera hardware still ran. This matters
+  for privacy and happens in Debug builds only. Two faults were found by
+  reading the code. The page sent two camera opens, and the app kept one
+  camera object and never closed the other. Also, the on and off orders could
+  overlap, and nothing checked that the hardware stopped. It is not proven
+  which fault caused the failure. The fix is built: the page opens one time,
+  the app stores the camera before it opens, the orders run one after the
+  other and the newest order wins, and the close checks that the capture session
+  stopped. The tests are 2121 web tests and 76 Swift tests. Open device
+  check: the green indicator must go off after three very fast taps, after a
+  double tap at the first opening, and after leaving the call. The simulator
+  has no camera hardware. Not run: the pages, and a share with three or more
+  people. Not tested: more than five real people (the server limit is 5) and
+  the speaker move with real audio. The record is in the phase doc.
 - Slices 140-4 and 140-6 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built

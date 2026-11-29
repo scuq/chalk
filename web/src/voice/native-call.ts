@@ -153,6 +153,8 @@ export class NativeVoiceCall implements CallEngine {
   /** The camera line is negotiated. It stays when the camera goes off. */
   private hasVideo = false;
   private videoOn = false;
+  /** The camera opens for the first time. A second tap must not start another opening. */
+  private cameraOpening = false;
   /** False while iOS holds the camera back, for example in the background. */
   private cameraRunning = true;
   private devicePrefs: DevicePrefs = typeof window === "undefined" ? { ...DEFAULT_DEVICE_PREFS } : loadDevicePrefs();
@@ -699,9 +701,10 @@ export class NativeVoiceCall implements CallEngine {
   }
 
   async enableCameraMidCall(): Promise<boolean> {
-    if (!this.joined || this.closed || this.hasVideo || !this.canCamera) return false;
-    if (!(await this.openCamera())) return false;
-    if (this.closed) return false;
+    if (!this.joined || this.closed || this.hasVideo || !this.canCamera || this.cameraOpening) return false;
+    this.cameraOpening = true;
+    const ok = await this.openCamera().finally(() => (this.cameraOpening = false));
+    if (!ok || this.closed) return false;
     this.hasVideo = true;
     this.videoOn = true;
     this.diag("camera opened mid-call, renegotiating it in");

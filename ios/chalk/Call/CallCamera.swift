@@ -86,6 +86,7 @@ final class CallCamera {
     let track: RTCVideoTrack
     private let capturer: RTCCameraVideoCapturer
     private let gate: CameraGate
+    private let power = CameraSwitch()
     #if targetEnvironment(simulator)
     private var pattern: Task<Void, Never>?
     #endif
@@ -98,44 +99,65 @@ final class CallCamera {
     }
 
     /// Opens the camera, or turns to the other one. front is the camera on the side of the screen.
+    /// The camera switch runs the orders one after the other. If a newer order comes during the open, the newer order wins.
+    /// Throws if the open failed.
     func start(front: Bool) async throws {
         gate.setOpen(true)
-        #if targetEnvironment(simulator)
-        // The simulator waits 500 ms, as long as a real camera needs to open.
-        try? await Task.sleep(for: .milliseconds(500))
-        startPattern(front: front)
-        #else
-        let devices = RTCCameraVideoCapturer.captureDevices()
-        guard let device = devices.first(where: { $0.position == (front ? .front : .back) }) ?? devices.first,
-              let format = Self.format(of: device)
-        else {
-            gate.setOpen(false)
-            throw CallError.noCamera
-        }
         do {
-            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                capturer.startCapture(with: device, format: format, fps: Self.fps) { error in
-                    if let error { done.resume(throwing: CallError.webRTC(error.localizedDescription)) } else { done.resume() }
-                }
-            }
+            try await power.set(front ? .front : .back) { try await self.apply($0) }
         } catch {
             gate.setOpen(false)
             throw error
         }
-        #endif
     }
 
     /// Closes the camera. The peers get a black picture, because a track without frames keeps the last picture.
+    /// The close of the hardware runs after this call returns, and after an open that is still running.
     func stop() {
         gate.setOpen(false)
+        sendBlack()
+        Task { try? await power.set(.off) { try await self.apply($0) } }
+    }
+
+    /// Does one order on the hardware. Only the camera switch calls it, and never two calls run at one time.
+    private func apply(_ order: CameraSwitch.Order) async throws {
         #if targetEnvironment(simulator)
         pattern?.cancel()
         pattern = nil
+        guard order != .off else { return }
+        // The simulator waits 500 ms, as long as a real camera needs to open.
+        try? await Task.sleep(for: .milliseconds(500))
+        startPattern(front: order == .front)
         #else
-        capturer.stopCapture()
+        guard order != .off else { return await close() }
+        let devices = RTCCameraVideoCapturer.captureDevices()
+        guard let device = devices.first(where: { $0.position == (order == .front ? .front : .back) }) ?? devices.first,
+              let format = Self.format(of: device)
+        else { throw CallError.noCamera }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            capturer.startCapture(with: device, format: format, fps: Self.fps) { error in
+                if let error { done.resume(throwing: CallError.webRTC(error.localizedDescription)) } else { done.resume() }
+            }
+        }
         #endif
-        sendBlack()
     }
+
+    #if !targetEnvironment(simulator)
+    /// Stops the capture and checks that the capture session does not run and has no inputs.
+    /// Tries up to three times. A DEBUG line prints the result of each try.
+    private func close() async {
+        for attempt in 1...3 {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                capturer.stopCapture { done.resume() }
+            }
+            let session = capturer.captureSession
+            #if DEBUG
+            print("chalk call: camera closed, attempt", attempt, "running", session.isRunning, "inputs", session.inputs.count)
+            #endif
+            if !session.isRunning, session.inputs.isEmpty { return }
+        }
+    }
+    #endif
 
     /// Sends a few black pictures. One alone can get lost. If the camera opens again, the open gate stops them.
     private func sendBlack() {

@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. One device check is open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and the phone must confirm it (see "140-5d record"). Slices 140-4 and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -154,7 +154,8 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
-| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, one device check open (see "140-5c record") |
+| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
+| 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed except one failure, fix built, device check open (see "140-5d record") |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
@@ -596,12 +597,13 @@ The screen shows no video yet. A tile shows the face of the person, and slice 14
 ### Design
 
 - The page builds the view model in `web/src/voice/call-view.ts`. `web/src/components/NativeCallView.tsx` sends it to the app and does what the user did there.
-- Swift draws the model in `ios/chalk/Call/CallScreen.swift` and decides nothing. `CallViewModel.swift` has the types and the parser. `CallViewBridge.swift` has the handler and `CallScreenState`.
+- Swift draws the model in `ios/chalk/Call/CallScreen.swift`. In this slice it decides nothing about the layout. Slice 140-5d changed this (see "140-5d record"). `CallViewModel.swift` has the types and the parser. `CallViewBridge.swift` has the handler and `CallScreenState`.
 - The page uses the native screen only if the `chalkCallView` handler exists (`nativeViewHandler()` in `web/src/voice/native-view.ts`).
 - On an iPad, the app opens the same full-screen view over the desktop layout. A new call opens it, and a tap on the call rail opens it.
 - The colors, the text scale, and the font kind (`mono`, `sans`, or `serif`) follow the theme of the page. Web fonts, special theme shapes, and seasons do not.
 - The screen hides while a page dialog, a lightbox, or the pinwall is open. It also hides while the privacy screen, the what's-new dialog, or the avatar-nudge dialog is open.
 - A phone on its side shows at least two columns, with the chat button and the controls in one row.
+- This slice drew the same layout as the web view: the page chose the columns, the stage, the strip, and the corner. The owner then asked for a new grid, because a tile that is wider than tall crops an upright camera picture. Slice 140-5d replaced the layout (see "140-5d record"). The controls row stays.
 
 ### Bridge
 
@@ -787,8 +789,9 @@ It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
 - The camera is one track for all peers. It is in the stream of the microphone, so a web client takes it as the camera.
 - The first open adds the track to each peer connection, and the page sends one new offer to each peer. Camera off and on again sends no offer.
 - The facing preference sets the front or the back camera. The action `flip` changes it.
-- The self-view is mirrored for the front camera only. It is in the corner or on the own card.
+- The self-view is mirrored for the front camera only. It is in the corner or on the own card. Slice 140-5d changed this (see "140-5d record").
 - Camera off, the app in the background, and leave close the camera.
+- The camera orders run one after the other through `CameraSwitch`. The newest order wins. The close checks that the capture session stopped (see "Camera that stayed on" in the 140-5d record).
 - Camera off and the background send black pictures. A track without frames freezes on the other side.
 - A black picture is a pixel buffer with the size and the rotation of the last camera picture, never an I420 buffer. `CameraGate` sends it (see "Device run and crash").
 - The page announces the background and the return with `video_on`.
@@ -832,6 +835,8 @@ Both bridge versions stay 1, because the additions are not breaking.
 
 ### Still open on a device
 
+The own view after quick camera toggles is closed. The device run of 140-5d showed the own picture every time, with 10 toggles at different speeds.
+
 - The permission question.
 - Both cameras.
 - An upright picture in both orientations.
@@ -840,6 +845,108 @@ Both bridge versions stay 1, because the additions are not breaking.
 - A system phone call.
 - Heat after 5 min.
 - The orange and green dot off after camera off and after leave.
+
+## 140-5d record
+
+Slice 140-5d gives the native call screen its own tile grid.
+It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+
+### Problem
+
+The call screen of slice 140-5a drew the layout of the web view.
+The tiles were wider than tall, so they cropped an upright camera picture of a phone.
+The owner asked for a new grid.
+
+### Design
+
+- The page sends all tiles in order, and the key of the large tile. The new fields are `tiles` and `focus`. The bridge version stays 1.
+- An older page sends the old fields (`stage`, `strip`, and `corner`). The app builds the tile list from them (`allTiles` in `CallViewModel.swift`).
+- The app owns the geometry (`CallGrid.swift` and `CallStage.swift`). The page does not know the size of the area.
+- The page does not send your own screen share, because the app does not show it back to you.
+
+The layouts:
+
+- Two people: the other person fills the stage. The own camera floats above it and the user can drag it to a corner. The camera keeps the corner when it goes off and on.
+- Three or more people: a grid with the largest tiles. On an upright area, the width of a tile is 0.6 to 1 of its height. Otherwise it is 0.75 to 1.78 of its height.
+- A screen share is large until the user chooses everybody. A new share resets that choice. The other tiles are in a strip, and your own tile is last.
+- A double tap on a tile, or the person sheet, makes a tile large. This works with three or more tiles. The page keeps the choice (`focusOf` in `call-view.ts`).
+
+The pages:
+
+- A page holds as many tiles as keep sides of at least 150 points, and at most 12 tiles. An upright phone holds 6, a phone on its side holds 4, and a tablet holds 12.
+- The user swipes between pages. Dots show the page.
+- The own tile stays on the first page.
+- A person on another page who speaks for 1.5 s takes the place of the person on the first page who is silent longest.
+  This happens only if that person did not speak in the last 5 s, and only while the first page is in view.
+- While a page is not in view, a button names the speaker and goes to that page.
+
+### Rejected
+
+- Paging by the page. The page does not know the geometry.
+- A fixed grid with two columns.
+
+### Tests
+
+- 2121 web tests. One new test: two quick taps at the first opening open the camera one time. It failed before the fix and passes after it.
+- 76 Swift tests in the permanent suite. They ran after the last change, on the iPhone simulator and on the iPad simulator. Three are new (`CameraSwitchTests`).
+- A test of `native-call` failed sometimes under load. Late work of an earlier test pinned an old identity in the shared test store. Each pair of sides now has its own names. This was a fault of the test only.
+- Debug and Release builds for a device succeed.
+- Rendered states of 1 to 9 people, with a share and on its side, on the phone and on the tablet.
+- A run in the simulator with five people (four browser bots, three cameras, two screen shares). It covered these checks:
+  - No tile is wider than tall.
+  - A tile becomes large, and goes back.
+  - A share is large by itself.
+  - Two pages.
+  - Rotation.
+  - The background.
+- A one-to-one run in the simulator with the floating own camera.
+- Not tested in the simulator:
+  - The camera hardware. The simulator has none.
+  - More than five real people. The server limit is 5.
+  - The move of a speaker with real audio.
+
+### Device run
+
+The owner ran the slice on the phone on 29 November 2026. These steps passed:
+
+- The one-to-one layout.
+- The drag of the own camera to each corner.
+- Camera off and on 10 times at different speeds. The own picture was there every time. This also closes the self-view check of 140-5c.
+- A screen share that is large by itself.
+- A double tap on a tile.
+- Rotation.
+- The person sheet, and closing it.
+
+A third account did not run. The owner accepts this without a test, so the checks for three or more people are not done.
+
+### Camera that stayed on
+
+One step failed. The camera button was tapped three times very fast, starting from on. The picture was gone, but the green camera indicator of iOS stayed on. The camera hardware still ran. This is relevant for privacy. It happens in Debug builds only.
+
+Two faults were found by reading the code:
+
+- The page did not block a second tap while the first opening ran, so it sent two camera opens. The app stored its camera only after the open, so each open made its own camera object. The app kept one of them, and nothing closed the other. A web test reproduces this half. It was red before the fix and is green after it.
+- The on and off orders of the camera could overlap, and nothing checked that the hardware stopped.
+
+It is not proven which fault caused the case of the owner. Both are fixed:
+
+- The page opens the camera one time (`cameraOpening` in `native-call.ts`).
+- The app stores the camera before it opens it. `cameraAdded` records that the peers have the track.
+- `CameraSwitch` runs the orders one after the other. The newest order wins.
+- The close checks that the capture session stopped and has no inputs. It tries up to three times. A DEBUG line prints the result.
+- An open whose permission answer comes after a newer request does not start.
+
+### Still open on a device
+
+The phone must confirm that the green indicator goes off after:
+
+- three very fast taps on the camera button
+- a double tap at the first opening
+- leaving the call
+
+The simulator has no camera hardware and cannot show this.
+
+Not run: a call with three or more people, the pages (swipe, dots, speaker button, and the move of a speaker), a new share, and the choice of everybody.
 
 ## Open points
 

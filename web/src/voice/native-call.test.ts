@@ -434,11 +434,14 @@ test("an app that refuses the screen volume does not stop the call", async () =>
   assert.equal(alice.app.ops.filter((o) => o === "volume").length, 2);
 });
 
+let pairs = 0;
 async function pair(camera: boolean | null, startWithVideo = false) {
-  const bob = await makeSide("bob", "BB");
-  const alice = await makeSide("alice", "AA");
+  // Each pair has its own names. Late work of an earlier test can pin an old identity in the shared test store, and a test with the same names would read it.
+  const n = ++pairs;
+  const bob = await makeSide(`bob${n}`, "BB");
+  const alice = await makeSide(`alice${n}`, "AA");
   alice.app.camera = camera;
-  connect([alice, bob], new Map([[alice, [bob]]]), new Map([["alice", alice.ident.wire], ["bob", bob.ident.wire]]));
+  connect([alice, bob], new Map([[alice, [bob]]]), new Map([[alice.user, alice.ident.wire], [bob.user, bob.ident.wire]]));
   (alice.call as unknown as { o: VoiceCallOptions }).o.startWithVideo = startWithVideo;
   const offers = () => bob.app.ops.filter((o) => o === "answer").length;
   const videoOn = () => alice.requests.filter((r) => r.type === "voice_state").map((r) => (r.payload as { video_on: boolean }).video_on);
@@ -513,4 +516,11 @@ test("the budget is sent on a change only, and never above the limit of a phone"
   const b = alice.app.budgets;
   assert.ok(b.length >= 1 && new Set(b).size === b.length, b.join(" "));
   for (const x of b) assert.ok(Number(x.split("/")[1]) <= 1_500_000, x);
+});
+
+test("two quick taps at the first opening open the camera only one time", async () => {
+  const { alice, offers } = await pair(true);
+  const both = await Promise.all([alice.call!.enableCameraMidCall(), alice.call!.enableCameraMidCall()]);
+  await settle();
+  assert.deepEqual([both, alice.app.cameras, offers()], [[true, false], ["true true"], 2]);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callViewModel, withNativeVideo, type CallViewInput } from "./call-view";
+import { callViewModel, focusOf, withNativeVideo, type CallViewInput } from "./call-view";
 import type { RailTile } from "./rail-tiles";
 
 const tile = (key: string, over: Partial<RailTile> = {}): RailTile => ({
@@ -56,15 +56,17 @@ test("with video: stage, strip, corner, and the large tile", () => {
   assert.deepEqual([m.mode, m.columns, m.rows, m.corner?.key], ["video", 1, 2, "me:a"]);
   assert.deepEqual([m.stage.map((t) => t.key), m.strip.map((t) => t.key)], [["bob:b", "cat:c"], ["dan:d"]]);
   const large = callViewModel(base({ tiles, focusKey: "cat:c", personKey: "cat:c" }));
+  assert.deepEqual([large.focus, large.tiles.map((t) => t.key)], ["cat:c", ["me:a", "bob:b", "cat:c", "dan:d"]]);
   assert.deepEqual([large.stage.map((t) => t.key), large.person?.large], [["cat:c"], "show everybody"]);
 });
 
 test("the person sheet: voice and screen sound are apart, and it never opens for yourself", () => {
   const tiles = [tile("me:a", { isSelf: true }), tile("bob:b"), tile("bob:b:screen", { userID: "bob", isScreen: true, hasLiveVideo: true })];
   const voice = callViewModel(base({ tiles, personKey: "bob:b" })).person;
-  assert.deepEqual([voice?.title, voice?.volume, voice?.muted, voice?.large], ["bob", 0.5, true, ""]);
+  assert.deepEqual([voice?.title, voice?.volume, voice?.muted, voice?.large], ["bob", 0.5, true, "show large"]);
   const screen = callViewModel(base({ tiles, personKey: "bob:b:screen" })).person;
-  assert.deepEqual([screen?.title, screen?.volume, screen?.muted, screen?.large], ["bob's screen", 1.5, false, "show large"]);
+  assert.deepEqual([screen?.title, screen?.volume, screen?.muted, screen?.large], ["bob's screen", 1.5, false, "show everybody"]);
+  assert.equal(callViewModel(base({ personKey: "bob:b" })).person?.large, "", "two people need no large tile");
   assert.equal(callViewModel(base({ tiles, personKey: "me:a" })).person, null);
   assert.equal(callViewModel(base({ tiles, personKey: "gone:x" })).person, null);
   assert.equal(callViewModel(base({ tiles, personKey: "bob:b", phase: "idle" })).person, null);
@@ -78,7 +80,7 @@ test("the videos of the native engine become tiles of the call screen only", () 
   assert.deepEqual(out.map((t) => [t.key, t.hasLiveVideo, t.source ?? ""]), [["me:a", false, ""], ["bob:b", true, "bob:b|1"], ["cat:c", false, ""], ["bob:b:screen", true, "bob:b|2"]]);
   assert.equal(bob.hasLiveVideo, false);
   assert.equal(withNativeVideo(tiles, session, { "bob:b": true }, { on: false, mirror: true }).length, 3);
-  const m = callViewModel(base({ tiles: out, personKey: "bob:b:screen" }));
+  const m = callViewModel(base({ tiles: out, personKey: "bob:b:screen", focusKey: "" }));
   assert.deepEqual([m.mode, m.stage.map((t) => [t.name, t.source, t.badge])], ["video", [["bob", "bob:b|1", "muted"], ["bob's screen", "bob:b|2", "screen"]]]);
   assert.equal(m.person?.volume, 1.5);
 });
@@ -92,4 +94,13 @@ test("the own camera goes into the corner, or onto the own card, and can be flip
   assert.deepEqual([both.mode, both.corner?.source, both.corner?.mirror, both.stage.map((t) => t.key)], ["video", "self", false, ["bob:b"]]);
   assert.equal(callViewModel(base({ canCamera: true, camOn: false })).canFlip, false);
   assert.equal(callViewModel(base({ canCamera: false, camOn: true })).canFlip, false);
+});
+
+test("a screen share is large until the user chooses", () => {
+  const tiles = [tile("me:a", { isSelf: true }), tile("bob:b"), tile("me:a:screen", { isSelf: true, isScreen: true, hasLiveVideo: true }), tile("bob:b:screen", { isScreen: true, hasLiveVideo: true })];
+  assert.deepEqual([focusOf(tiles, null), focusOf(tiles, ""), focusOf(tiles, "bob:b"), focusOf(tiles, "gone:x"), focusOf(tiles, "me:a")], ["bob:b:screen", "", "bob:b", "bob:b:screen", "bob:b:screen"]);
+  assert.equal(focusOf(tiles.slice(0, 3), null), "");
+  const m = callViewModel(base({ tiles, personKey: "bob:b:screen" }));
+  assert.deepEqual([m.focus, m.person?.large, m.tiles.map((t) => t.key)], ["bob:b:screen", "show everybody", ["me:a", "bob:b", "bob:b:screen"]]);
+  assert.deepEqual([callViewModel(base({ tiles, phase: "idle" })).focus, callViewModel(base({ tiles, phase: "idle" })).tiles], ["", []]);
 });

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useAvatarURL } from "../avatars/use-avatar";
 import type { AttachmentController } from "../attachments/pipeline";
 import type { ChannelSummary, VoiceParticipant } from "../state/types";
-import { callViewModel, withNativeVideo, type CallTheme } from "../voice/call-view";
+import { callViewModel, focusOf, withNativeVideo, type CallTheme } from "../voice/call-view";
 import { colorHex, fontKind, isDark, listenUIActions, nativeViewHandler, type CallUIAction } from "../voice/native-view";
 import { flippedFacing, useDevicePrefs } from "../voice/device-prefs";
 import { railTiles } from "../voice/rail-tiles";
@@ -135,6 +135,11 @@ export function NativeCallView(p: Props) {
   const here = snap.channelID === p.roomID;
   const inCall = snap.phase === "in-call" && here;
   const tiles = inCall ? withNativeVideo(railTiles(snap, p.roster, p.selfUserID, p.selfDeviceID), snap.tiles, snap.screenHidden, { on: snap.camOn, mirror: dev.facing !== "environment" }) : [];
+  // A new screen share is shown large, also after the choice of everybody.
+  const shares = tiles.filter((t) => t.isScreen && !t.isSelf).map((t) => t.key).join(" ");
+  useEffect(() => {
+    if (shares) setFocusKey(null);
+  }, [shares]);
   const model = callViewModel({
     room: p.roomID,
     title: p.room?.name || (here ? snap.channelName : "") || "voice",
@@ -197,7 +202,7 @@ export function NativeCallView(p: Props) {
       case "tile-double": {
         const t = tiles.find((x) => x.key === a.key);
         if (!t || t.isSelf) return;
-        if (a.action === "tile-double" && t.hasLiveVideo) setFocusKey((k) => (k === t.key ? null : t.key));
+        if (a.action === "tile-double" && tiles.length > 2) setFocusKey(focusOf(tiles, focusKey) === t.key ? "" : t.key);
         else setPersonKey(t.key);
         return;
       }
@@ -212,7 +217,7 @@ export function NativeCallView(p: Props) {
         else if (person) voiceSession.setPeerLocalMute(person.userID, !voiceSession.peerAudioFor(person.userID).muted);
         return;
       case "person-large":
-        if (person) setFocusKey((k) => (k === person.key ? null : person.key));
+        if (person) setFocusKey(focusOf(tiles, focusKey) === person.key ? "" : person.key);
         return setPersonKey(null);
     }
   };

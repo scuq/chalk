@@ -59,8 +59,10 @@ final class NativeCallEngine {
     /// 140-5c: the own camera. It exists from the first use to the end of the call.
     private var camera: CallCamera?
     private var cameraOn = false
+    /// The camera track is added to the peer connections. Camera off does not clear it. Leave clears it.
+    private var cameraAdded = false
     private var cameraFront = true
-    /// Counts the camera requests. If a newer request comes during an open, the open does not win.
+    /// Counts the camera requests. If a newer request comes during the permission question or an open, the older request does not win.
     private var cameraWish = 0
     private var cameraWanted = false
     /// Runs when a video starts or stops. The call screen then looks again.
@@ -224,6 +226,7 @@ final class NativeCallEngine {
         camera?.stop()
         camera = nil
         cameraOn = false
+        cameraAdded = false
         cameraWanted = false
         cameraWish += 1
         onVideoChange()
@@ -259,7 +262,7 @@ final class NativeCallEngine {
             throw CallError.peerFailed
         }
         pc.add(track, streamIds: ["chalk"])
-        if let camera {
+        if cameraAdded, let camera {
             pc.add(camera.track, streamIds: ["chalk"])
             peers[key] = (pc, delegate)
             applyBudget(pc)
@@ -339,7 +342,7 @@ final class NativeCallEngine {
 
     // MARK: camera
 
-    /// Opens, turns, or closes the own camera. After the first open, the page must send a new offer to each peer.
+    /// Opens, turns, or closes the own camera. The newest request wins. After the first open, the page must send a new offer to each peer.
     private func setCamera(on: Bool, front: Bool) async throws {
         guard let factory else { throw CallError.notStarted }
         cameraWish += 1
@@ -356,7 +359,11 @@ final class NativeCallEngine {
         #endif
         // The call can end while the system asks.
         guard self.factory === factory else { throw CallError.notStarted }
+        // A newer request came while the system asked.
+        guard wish == cameraWish else { return }
+        // The camera is stored before it opens. A second request must not make a second camera, which nothing would close.
         let camera = self.camera ?? CallCamera(factory: factory)
+        self.camera = camera
         try await camera.start(front: front)
         guard self.factory === factory else {
             camera.stop()
@@ -370,8 +377,8 @@ final class NativeCallEngine {
         cameraOn = true
         onVideoChange()
         cameraFront = front
-        if self.camera == nil {
-            self.camera = camera
+        if !cameraAdded {
+            cameraAdded = true
             // The stream is the one of the microphone. That tells a web client that this is the camera.
             for entry in peers.values {
                 entry.pc.add(camera.track, streamIds: ["chalk"])

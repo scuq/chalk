@@ -91,7 +91,13 @@ struct CallViewModel: Codable, Equatable {
     var canFlip: Bool?
     var controls: [CallControl]
     var person: CallPerson?
+    /// All tiles in their order, and the key of the one to show large (140-5d).
+    var tiles: [CallTile]?
+    var focus: String?
     var theme: CallTheme
+
+    /// The tiles of the call. A page from before 140-5d sends them in three parts.
+    var allTiles: [CallTile] { tiles ?? (stage + strip + (corner.map { [$0] } ?? [])) }
 
     /// Returns the description in `json`, or nil for another version or a shape that the app cannot draw.
     static func parse(_ json: String) -> CallViewModel? {
@@ -100,6 +106,7 @@ struct CallViewModel: Codable, Equatable {
               m.v == version, ["lobby", "audio", "video"].contains(m.mode),
               (0...4).contains(m.columns), (0...4).contains(m.rows), m.stage.count <= 32, m.strip.count <= 32,
               Set((m.stage + m.strip).map(\.key)).count == m.stage.count + m.strip.count,
+              m.tiles.map({ $0.count <= 64 && Set($0.map(\.key)).count == $0.count }) ?? true,
               m.theme.scale.isFinite, m.theme.scale > 0.4, m.theme.scale < 3, m.joinedAt.isFinite,
               [m.theme.bg, m.theme.elev, m.theme.fg, m.theme.dim, m.theme.bright, m.theme.deco, m.theme.border,
                m.theme.accent, m.theme.warn, m.theme.error, m.theme.unread].allSatisfy({ CallTheme.rgb($0) != nil })
