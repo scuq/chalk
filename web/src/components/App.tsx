@@ -331,6 +331,8 @@ import {
 import { VoiceCallPanel } from "./VoiceCallPanel";
 import { PhoneCallBar } from "./PhoneCallBar"; // 135-5
 import { PhoneCallSheet } from "./PhoneCallSheet"; // 135-5
+import { NativeCallView } from "./NativeCallView"; // 140-5a
+import { nativeViewHandler } from "../voice/native-view";
 import { PhoneRowSheet } from "./PhoneRowSheet"; // 135-8
 import { VoiceSinks, useVoiceRoom } from "./VoiceDock";
 import { CallRail } from "./CallRail"; // 131-1
@@ -926,20 +928,26 @@ export function App() {
   );
   // 135-5: the room whose call view covers the phone screen, or null.
   const [callView, setCallView] = useState<string | null>(null);
+  // 140-5a: the app draws the call view. It also does so in the desktop layout of an iPad.
+  const [nativeCallView] = useState(() => nativeViewHandler() !== null);
   // 135-8: the list row whose sheet is open, or null.
   const [rowMenu, setRowMenu] = useState<string | null>(null);
   useEffect(() => {
     if (!zuckerActive) {
-      setCallView(null);
+      if (!nativeCallView) setCallView(null);
       setRowMenu(null);
     }
-  }, [zuckerActive]);
+  }, [zuckerActive, nativeCallView]);
   // A leave closes the call view of the room you left.
   const prevCallRoom = useRef<string | null>(railChannelID);
   useEffect(() => {
     if (prevCallRoom.current !== null && railChannelID === null) {
       const left = prevCallRoom.current;
       setCallView((v) => (v === left ? null : v));
+    }
+    // 140-5a: the desktop layout has no call view of its own, so a new call opens the native one.
+    if (nativeCallView && !zuckerActive && railChannelID !== null && prevCallRoom.current !== railChannelID) {
+      setCallView(railChannelID);
     }
     prevCallRoom.current = railChannelID;
   }, [railChannelID]);
@@ -6662,7 +6670,10 @@ export function App() {
         <CallRail
           activeChannelID={state.activeChannelID}
           onOpenMicSettings={() => setMicSettingsOpen(true)}
-          onJumpToChannel={(id) => dispatch({ kind: "set_active_channel", channelID: id })}
+          onJumpToChannel={(id) => {
+            dispatch({ kind: "set_active_channel", channelID: id });
+            if (nativeCallView) setCallView(id); // 140-5a
+          }}
           channels={state.channels}
           voiceRosters={state.voiceRosters}
           avatars={state.avatars}
@@ -7484,10 +7495,14 @@ export function App() {
       })()}
 
       {/* 135-5: the phone's call view, over the screen under it. */}
-      {zuckerActive && callView !== null && state.user && (
-        <PhoneCallSheet
+      {(zuckerActive || nativeCallView) && callView !== null && state.user && (() => {
+        const CallView = nativeCallView ? NativeCallView : PhoneCallSheet;
+        const room = state.channels[callView];
+        return (
+        <CallView
+          key={callView}
           roomID={callView}
-          room={state.channels[callView]}
+          room={room}
           roster={state.voiceRosters[callView] ?? []}
           avatars={state.avatars[callView] ?? {}}
           attachmentController={attControllerRef.current ?? null}
@@ -7514,12 +7529,13 @@ export function App() {
           onOpenChat={() => {
             dispatch({ kind: "set_active_channel", channelID: callView });
             dispatch({ kind: "unread_mark_refresh", channelID: callView });
-            setZuckerScreen("chat");
+            if (zuckerActive) setZuckerScreen("chat");
             setCallView(null);
           }}
           onOpenSettings={() => setMicSettingsOpen(true)}
         />
-      )}
+        );
+      })()}
 
 
       {state.createModalOpen && (

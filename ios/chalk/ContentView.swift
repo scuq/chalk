@@ -1,7 +1,10 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @State private var model = AppModel()
+    // 140-5a: the state of the call screen. The screen lies over the web view while it has a description.
+    @State private var call = CallScreenState()
 
     var body: some View {
         if let server = model.server {
@@ -9,9 +12,23 @@ struct ContentView: View {
                 model.loadFailed(reason)
             }, onSwitchServer: {
                 model.chooseServer()
-            })
+            }, callScreen: call)
             .id(server)
             .ignoresSafeArea(.container)
+            // The web view is hidden from VoiceOver while the call screen is on.
+            .accessibilityHidden(call.model != nil)
+            .overlay {
+                if let screen = call.model {
+                    CallScreen(model: screen, faces: call.faces) { call.send($0) }
+                        .transition(.move(edge: .bottom))
+                }
+            }
+            .animation(.easeOut(duration: 0.16), value: call.model == nil)
+            .onChange(of: call.model == nil) { _, hidden in
+                // The keyboard of the page must not stay above the call screen.
+                if !hidden { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+            }
+            .onDisappear { call.reset() }
         } else {
             ServerScreen(model: model)
         }

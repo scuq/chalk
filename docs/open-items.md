@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done, slice 140-3a is built, and the device checks of 140-1 and 140-3a passed.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, and 140-5a are built. The device checks of 140-1, 140-3a, and 140-3b passed. The device checks of 140-5a are open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -90,7 +90,7 @@ the others are muted. Record in
   (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
   list in the picker".
 
-## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a and 140-3b built
+## Phase 140 — native call engine for iOS: IN PROGRESS, 140-1 and 140-2 done, 140-3a, 140-3b, and 140-5a built
 
 The call of the iOS app moves from the web view into Swift. Record in
 [phases/PHASE-140-NATIVECALL.md](phases/PHASE-140-NATIVECALL.md).
@@ -142,7 +142,12 @@ The call of the iOS app moves from the web view into Swift. Record in
 - The package links into release builds. The export record of phase 136 is not
   reviewed yet, and the license notice of the package is not in the app. Do both
   before an upload.
-- Slices 140-4 to 140-9 are not started.
+- Slice 140-5a is built: a native SwiftUI call screen replaces the phone call
+  view of the page, in Debug builds only. It shows no video yet. Simulator
+  tests passed with the audio unit off, and the device checks are open: audio
+  both ways, the speaking mark, the speaker button, an avatar picture, a theme
+  change, lock and background, and leave. The record is in the phase doc.
+- Slices 140-4, 140-5b, 140-5c, and 140-6 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

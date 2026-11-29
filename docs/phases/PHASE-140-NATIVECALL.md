@@ -4,13 +4,13 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slices 140-4 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device checklist is open (see "140-5a record"). Slices 140-4, 140-5b, 140-5c, and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
 
 - Swift owns capture, the peer connections, the audio session, playback, the video views, and PiP.
-- Native video views lie on top of the web call tiles. The web call UI stays the only call UI.
+- A native SwiftUI call screen replaces the phone call view of the page. The page computes the complete view model, and Swift draws it and reports taps. Chat, crypto, settings, and signaling stay in the page (option B, see "Call screen").
 - The WebRTC library is the prebuilt Swift package `stasel/WebRTC`, at the current stable version, with its checksum.
 - No web-only fix for the stutter comes first.
 - Voice-activity mode, background blur, and screen share are part of the first version.
@@ -50,7 +50,8 @@ New folder `ios/chalk/Call/` (iOS target only):
 - `CallMic.swift`: input gain, the voice-activity gate, and the microphone level, on the captured samples.
 - `CallCamera.swift`: the camera capturer, front and back, and camera access in the background.
 - `CallBlur.swift`: person segmentation with the Vision framework, between the capturer and the video source.
-- `CallVideoViews.swift`: one Metal video view for each tile, above the web view.
+- `CallScreen.swift`, `CallViewModel.swift`, and `CallViewBridge.swift`: the call screen (slice 140-5a, see "140-5a record").
+- `CallVideoViews.swift`: one Metal video view for each video tile, inside the call screen (slice 140-5b).
 - `CallPiP.swift`: `AVPictureInPictureController` with the video-call view controller and a sample buffer layer.
 - `CallBridge.swift`: the `chalkCall` message handler.
 - `CallRules.swift`: Foundation-only types for the operation parser, the gate, and the event names. The tests cover this file.
@@ -99,15 +100,15 @@ The native flow keeps this rule:
 Swift gets the ICE servers and the TURN credentials from the page.
 This is new data on the bridge, and the threat model must say so.
 
-### Video on the tiles
+### Call screen
 
-The tile types get a second stream form: a native reference `{native: true, id, kind}` in place of a `MediaStream`.
-For a native reference, `VideoSurface`, `RailVideo`, and `TileVideo` render an empty slot.
-A new module `web/src/voice/native-slot.ts` reports the rectangle, the visibility, the fit, and the mirror flag of each slot to Swift.
-`VoiceSinks` skips native tiles, because Swift plays the audio.
-Volume, mute, and deafen go through the bridge.
-
-Known limit: a web menu or toast that opens above a tile is behind the native video.
+A native SwiftUI call screen replaces the phone call view of the page.
+The owner chose this design (option B).
+The page computes a complete view model with a pure function (`callViewModel` in `web/src/voice/call-view.ts`).
+Swift draws the model and reports taps to the page.
+Chat, crypto, settings, and signaling stay in the page.
+Native video is drawn inside the call screen (slices 140-5b and 140-5c), not over the web tiles.
+The record of slice 140-5a is in "140-5a record".
 
 ### Rules from the gate
 
@@ -130,7 +131,8 @@ The parked media of a dropped WebSocket stays in Swift for the same 30 s that `p
 ## Rejected
 
 - A web-only fix for the stutter first. The owner rejected it. The cause is the web view design, and the owner wants the native engine.
-- A native SwiftUI call screen. Native video views over the web tiles keep one call UI, and the web components stay the only call UI.
+- Native video views laid over the web call tiles. A web menu or toast that opens above a tile would be behind the video, and the rectangles must follow the scrolling of the page.
+- A full rewrite of the app in Swift. Chat, crypto, and settings stay in the page.
 - A self-built WebRTC framework. The prebuilt package `stasel/WebRTC` is the choice.
 - The LiveKit package. The prebuilt package is the choice.
 - CallKit and PushKit. chalk has no ring, and the reasons of phase 136 stay (see [PHASE-136-IOS.md](PHASE-136-IOS.md)).
@@ -150,14 +152,16 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-3a | Bridge and audio call: join, mesh, mute, deafen, speaking marks, interruptions, and the speaker switch. | built, device checks passed (see "140-3a record") |
 | 140-3b | Volume for each person, and native call sounds (rule 2 of the gate). | built, device run passed (see "140-3b record") |
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
-| 140-5 | Camera, native video on the tiles, camera flip, the bitrate budget, and the diagnostics drawer. | not started |
+| 140-5a | The native call screen. | built, device checklist open (see "140-5a record") |
+| 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | not started |
+| 140-5c | Own camera and flip, the bitrate budget, and diagnostics. | not started |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
 | 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
 
 The native engine stays off in release builds until the last slice.
-Only a DEBUG build adds the `chalkCall` message handler.
+Only a DEBUG build adds the `chalkCall` and `chalkCallView` message handlers.
 The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
 
 ## 140-1 gate
@@ -581,6 +585,64 @@ This was not recorded:
 
 - A call through the TURN relay. The test network could not reach the relay. So the candidate fix is not tested where only a relay path exists.
 
+## 140-5a record
+
+Slice 140-5a adds the native call screen.
+It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
+The screen shows no video yet. A tile shows the face of the person, and slice 140-5b adds the video.
+
+### Design
+
+- The page builds the view model in `web/src/voice/call-view.ts`. `web/src/components/NativeCallView.tsx` sends it to the app and does what the user did there.
+- Swift draws the model in `ios/chalk/Call/CallScreen.swift` and decides nothing. `CallViewModel.swift` has the types and the parser. `CallViewBridge.swift` has the handler and `CallScreenState`.
+- The page uses the native screen only if the `chalkCallView` handler exists (`nativeViewHandler()` in `web/src/voice/native-view.ts`).
+- On an iPad, the app opens the same full-screen view over the desktop layout. A new call opens it, and a tap on the call rail opens it.
+- The colors, the text scale, and the font kind (`mono`, `sans`, or `serif`) follow the theme of the page. Web fonts, special theme shapes, and seasons do not.
+- The screen hides while a page dialog, a lightbox, or the pinwall is open. It also hides while the privacy screen, the what's-new dialog, or the avatar-nudge dialog is open.
+- A phone on its side shows at least two columns, with the chat button and the controls in one row.
+
+### Bridge
+
+The handler `chalkCallView` answers only the main frame of the server origin.
+The version is 1.
+
+| Request | Meaning |
+| --- | --- |
+| `show` | The `model` is a JSON string of at most 64 KiB. The app refuses another version or a shape that it cannot draw. |
+| `hide` | Hides the screen. |
+| `face` | A JPEG picture, base64 text of at most 256 KiB. The app keeps at most 64 pictures. |
+
+The app reports what the user did as the window event `chalk-ios-call-ui`.
+The page checks each event (`parseUIAction`).
+
+The leave button has a fallback.
+After the app reports a leave, the page has 3 s to hide the screen.
+If the screen is still on, Swift stops the call and hides the screen.
+A page load, a crash of the web content process, and a switch of the server clear the screen.
+
+### Tests
+
+- `web/src/voice/call-view.test.ts` and `web/src/voice/native-view.test.ts` test the model and the event parser. `ios/chalkTests/CallViewTests.swift` tests the parser, the requests, the actions, and the leave fallback.
+- `xcodebuild test` passes 58 Swift tests on the iPhone simulator and on the iPad simulator. A Release build succeeds.
+- A UI test with real taps ran in the simulator against a browser in the same room. The UI test project is not in the repository.
+  - The iPhone run covered sign-in, the lobby, join, mute, and deafen. It also covered the person sheet and volume, settings, chat, the call bar, the swipe, rotation, the background for 8 s, and leave.
+  - The iPad run covered opening the room, join into the native screen, and the person sheet (open and close). It also covered settings, chat, the call rail button back to the screen, rotation, and leave.
+  - The iPad run did not cover mute, deafen, the volume slider, the swipe, the lobby, the composer, or the background.
+  - A join from a second device of the same account was refused during a run. This is expected.
+  - The error text on the native screen was not looked at.
+- Limit: in the simulator, WebRTC aborts in `AURemoteIO::Initialize` (RPC timeout). This run used a temporary copy with the audio unit off. The cause is unknown beyond this.
+- Not tested: audio and the speaking mark. Video layouts with real video. Faces from real avatars. The screen on a device.
+
+### Device checklist (open)
+
+1. Audio in both directions.
+2. The speaking ring and the level bars.
+3. The speaker and earpiece button.
+4. An avatar picture.
+5. A theme change.
+6. Lock and background.
+7. Leave.
+
 ## Open points
 
 - The runs lasted about 3.5 min, not 5 min. A longer run, for example 30 min, is not measured.
@@ -592,6 +654,6 @@ This was not recorded:
   - The LiveKit package, which has the hook. The owner chose `stasel/WebRTC` over it.
   - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
 - The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
-- `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and slice 140-3b added two requests. The entry is in the section "The iOS shell (phase 136)".
+- `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, slice 140-3b added two requests, and slice 140-5a added the `chalkCallView` handler. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` read the identity with `fetchIdentity` and not through the pin store. Slice 142-4 fixed this for both engines: they now get the key through `peerKey`, and a member uses the pin store. A guest trusts the first key of each person in the session. The native engine in the iOS app was not run with a replaced identity.
 - A call through the TURN relay is not tested, because the test network could not reach the relay (see "140-3b record"). The candidate fix is not tested where only a relay path exists.

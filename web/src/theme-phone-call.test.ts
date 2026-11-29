@@ -51,5 +51,6 @@ test("the old phone call surfaces are gone, and the room page is desktop only", 
   }
   assert.match(app, /ccReady && !isMobile && \(\s*<VoiceCallPanel/);
   assert.match(app, /<PhoneCallBar\b/);
-  assert.match(app, /<PhoneCallSheet\b/);
+  assert.match(app, /nativeCallView \? NativeCallView : PhoneCallSheet;/);
+  assert.match(app, /<CallView\b/);
 });

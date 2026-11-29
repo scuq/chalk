@@ -494,6 +494,13 @@ The native engine runs the media of a voice call in the app process:
   Interruptions and the audio route also cross.
 - The app plays a sound only if its URL is https and has the server origin. The bridge refuses any other sound request.
   The download of a sound refuses redirects, so a redirect cannot lead to another origin.
+- Slice 140-5a adds a fourth handler, `chalkCallView`, for the native call screen.
+  It exists in Debug builds only, until slice 140-9.
+  It answers only the main frame of the server origin.
+  These cross from the page to Swift: the room title, the display names, and the face pictures.
+  The mute state, the speaking state, the error text, and the theme colors also cross.
+  The user actions cross from Swift to the page.
+  No key and no message text cross.
 - The page keeps the WebSocket, the `voice_*` frames, the space key, and the Ed25519 identity key.
   The page also seals every signal, and it signs and checks the fingerprints.
   Swift never gets the space key or the identity key.

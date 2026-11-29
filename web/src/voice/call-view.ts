@@ -1,0 +1,196 @@
+// 140-5a: the native call screen of the iOS app, as data.
+//
+// callViewModel turns the state of a call into a complete description of the
+// screen. The app draws the description and decides nothing. The layout rules
+// are the ones of the web call view (phone-call.ts). The Swift side is
+// ios/chalk/Call/CallViewModel.swift.
+
+import { callLayout, cardColumns, stageGrid } from "./phone-call";
+import type { RailTile } from "./rail-tiles";
+import type { AudioRoute } from "./native-bridge";
+
+/** The version of the description. The app refuses another version. */
+export const CALL_VIEW_VERSION = 1;
+
+/** The mark on a tile. */
+export type CallBadge = "" | "muted" | "deafened" | "screen";
+
+/** One person or one screen share on the screen. */
+export interface CallViewTile {
+  key: string;
+  name: string;
+  letter: string;
+  /** The id of the picture, or "" for the letter. */
+  face: string;
+  badge: CallBadge;
+  speaking: boolean;
+  self: boolean;
+  video: boolean;
+}
+
+/** The id of a button of the foot row. */
+export type CallControlID = "mute" | "deafen" | "speaker" | "camera" | "leave";
+
+/** One button of the foot row. */
+export interface CallViewControl {
+  id: CallControlID;
+  label: string;
+  look: "normal" | "on" | "off" | "leave";
+  pressed: boolean;
+}
+
+/** The complete description of the screen. The app refuses a description above 64 KiB. */
+export interface CallViewModel {
+  v: number;
+  room: string;
+  title: string;
+  /** Unix milliseconds, or 0 outside the call. The app counts the time itself. */
+  joinedAt: number;
+  mode: "lobby" | "audio" | "video";
+  columns: number;
+  rows: number;
+  stage: CallViewTile[];
+  strip: CallViewTile[];
+  corner: CallViewTile | null;
+  lobby: { people: string; join: string; canJoin: boolean; notes: string[] };
+  error: string;
+  chatUnread: boolean;
+  controls: CallViewControl[];
+  person: { key: string; title: string; volume: number; muted: boolean; large: string } | null;
+  theme: CallTheme;
+}
+
+/** The colors as #rrggbb, and the kind of the font. */
+export interface CallTheme {
+  bg: string;
+  elev: string;
+  fg: string;
+  dim: string;
+  bright: string;
+  deco: string;
+  border: string;
+  accent: string;
+  warn: string;
+  error: string;
+  unread: string;
+  font: "mono" | "sans" | "serif";
+  scale: number;
+  dark: boolean;
+}
+
+/** The state of the page that callViewModel reads. */
+export interface CallViewInput {
+  room: string;
+  title: string;
+  phase: "idle" | "joining" | "in-call";
+  /** The room of the session, which can be another one. */
+  sessionRoom: string | null;
+  sessionName: string;
+  joinedAt: number | null;
+  tiles: RailTile[];
+  focusKey: string | null;
+  personKey: string | null;
+  nameOf: (userID: string) => string;
+  faces: Record<string, string>;
+  roster: { userID: string; deviceID: string }[];
+  speaking: Record<string, boolean>;
+  micOpen: boolean;
+  muted: boolean;
+  deafened: boolean;
+  camOn: boolean;
+  /** The engine can send a camera. */
+  canCamera: boolean;
+  audioRoute: AudioRoute | null;
+  routeLabel: (r: AudioRoute) => string;
+  keyReady: boolean;
+  error: string;
+  chatUnread: boolean;
+  audioFor: (userID: string) => { volume: number; muted: boolean; screenVolume?: number; screenMuted?: boolean };
+  theme: CallTheme;
+}
+
+/** callViewModel returns the description of the screen. */
+export function callViewModel(i: CallViewInput): CallViewModel {
+  const here = i.sessionRoom === i.room;
+  const inCall = i.phase === "in-call" && here;
+  const joining = i.phase === "joining" && here;
+  const elsewhere = i.phase !== "idle" && !here;
+  const tileName = (t: RailTile) => (t.isScreen ? `${i.nameOf(t.userID)}'s screen` : i.nameOf(t.userID));
+  const tile = (t: RailTile): CallViewTile => ({
+    key: t.key,
+    name: tileName(t),
+    letter: tileName(t).slice(0, 1).toUpperCase(),
+    face: t.isScreen ? "" : (i.faces[t.userID] ?? ""),
+    badge: t.isScreen ? "screen" : t.part?.deafened ? "deafened" : t.part?.muted ? "muted" : "",
+    speaking: !t.isScreen && (t.isSelf ? i.micOpen && !i.muted : !!i.speaking[t.key]),
+    self: t.isSelf,
+    video: t.hasLiveVideo,
+  });
+  const layout = callLayout(inCall ? i.tiles : [], i.focusKey);
+  const n = layout.stage.length;
+  const grid = layout.mode === "video" ? stageGrid(n) : { cols: cardColumns(n), rows: 0 };
+
+  // Before the join, the same list shows who is in the room.
+  const waiting: CallViewTile[] = inCall
+    ? []
+    : i.roster.slice(0, 8).map((r) => ({
+        key: `${r.userID}:${r.deviceID}`,
+        name: i.nameOf(r.userID),
+        letter: i.nameOf(r.userID).slice(0, 1).toUpperCase(),
+        face: i.faces[r.userID] ?? "",
+        badge: "",
+        speaking: false,
+        self: false,
+        video: false,
+      }));
+  const notes: string[] = [];
+  if (elsewhere) notes.push(`you are in ${i.sessionName || "another room"}. join moves you here.`);
+  if (!i.keyReady) notes.push("waiting for the room key…");
+
+  const controls: CallViewControl[] = [];
+  if (inCall) {
+    controls.push({ id: "mute", label: i.muted ? "muted" : "mute", look: i.muted ? "off" : "normal", pressed: i.muted });
+    controls.push({ id: "deafen", label: i.deafened ? "deafened" : "deafen", look: i.deafened ? "off" : "normal", pressed: i.deafened });
+    if (i.audioRoute !== null) {
+      const on = i.audioRoute === "speaker";
+      controls.push({ id: "speaker", label: i.routeLabel(i.audioRoute), look: on ? "on" : "normal", pressed: on });
+    }
+    if (i.canCamera) controls.push({ id: "camera", label: "camera", look: i.camOn ? "on" : "normal", pressed: i.camOn });
+    controls.push({ id: "leave", label: "leave", look: "leave", pressed: false });
+  }
+
+  const who = inCall && i.personKey ? i.tiles.find((t) => t.key === i.personKey && !t.isSelf) : undefined;
+  const audio = who ? i.audioFor(who.userID) : null;
+  return {
+    v: CALL_VIEW_VERSION,
+    room: i.room,
+    title: i.title,
+    joinedAt: inCall ? (i.joinedAt ?? 0) : 0,
+    mode: inCall ? layout.mode : "lobby",
+    columns: grid.cols,
+    rows: grid.rows,
+    stage: inCall ? layout.stage.map(tile) : waiting,
+    strip: layout.strip.map(tile),
+    corner: layout.corner ? tile(layout.corner) : null,
+    lobby: {
+      people: i.roster.length === 0 ? "nobody is here yet" : i.roster.length === 1 ? "1 person is here" : `${i.roster.length} people are here`,
+      join: joining ? "joining…" : "join",
+      canJoin: !inCall && !joining && i.keyReady,
+      notes: inCall ? [] : notes,
+    },
+    error: i.error,
+    chatUnread: i.chatUnread,
+    controls,
+    person:
+      who && audio
+        ? {
+            key: who.key,
+            title: tileName(who),
+            volume: (who.isScreen ? audio.screenVolume : audio.volume) ?? 1,
+            muted: !!(who.isScreen ? audio.screenMuted : audio.muted),
+            large: who.hasLiveVideo ? (i.focusKey === who.key ? "show everybody" : "show large") : "",
+          }
+        : null,
+    theme: i.theme,
+  };
+}

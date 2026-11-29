@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { callViewModel, type CallViewInput } from "./call-view";
+import type { RailTile } from "./rail-tiles";
+
+const tile = (key: string, over: Partial<RailTile> = {}): RailTile => ({
+  key, userID: key.split(":")[0], deviceID: key.split(":")[1] ?? "d", isSelf: false, stream: null,
+  hasLiveVideo: false, isScreen: false, hasAudio: false, connState: null, ...over,
+});
+const theme = { bg: "#000000", elev: "#111111", fg: "#ffffff", dim: "#aaaaaa", bright: "#ffffff", deco: "#333333", border: "#222222", accent: "#00ff00", warn: "#ffaa00", error: "#ff0000", unread: "#00ff00", font: "mono" as const, scale: 1, dark: true };
+const base = (over: Partial<CallViewInput> = {}): CallViewInput => ({
+  room: "r", title: "lounge", phase: "in-call", sessionRoom: "r", sessionName: "lounge", joinedAt: 1000,
+  tiles: [tile("me:a", { isSelf: true }), tile("bob:b", { part: { muted: true } as RailTile["part"] })],
+  focusKey: null, personKey: null, nameOf: (u) => (u === "me" ? "you" : u), faces: { bob: "pic" }, roster: [],
+  speaking: {}, micOpen: true, muted: false, deafened: false, camOn: false, canCamera: false, audioRoute: "speaker",
+  routeLabel: (r) => (r === "receiver" ? "earpiece" : r), keyReady: true, error: "", chatUnread: false,
+  audioFor: () => ({ volume: 0.5, muted: true, screenVolume: 1.5, screenMuted: false }), theme, ...over,
+});
+
+test("in the call: tiles, badges, faces, and who speaks", () => {
+  const m = callViewModel(base());
+  assert.equal(m.mode, "audio");
+  assert.equal(m.columns, 1);
+  assert.equal(m.joinedAt, 1000);
+  assert.deepEqual(m.stage.map((t) => [t.name, t.badge, t.speaking, t.face, t.self]), [["you", "", true, "", true], ["bob", "muted", false, "pic", false]]);
+  assert.equal(callViewModel(base({ muted: true })).stage[0].speaking, false);
+  assert.equal(callViewModel(base({ speaking: { "bob:b": true } })).stage[1].speaking, true);
+  const three = callViewModel(base({ tiles: [tile("a:1"), tile("b:1"), tile("c:1")] }));
+  assert.equal(three.columns, 2);
+});
+
+test("the controls follow the state, and the camera shows only for an engine that can send one", () => {
+  const ids = (o: Partial<CallViewInput>) => callViewModel(base(o)).controls.map((c) => `${c.id}:${c.label}:${c.look}`);
+  assert.deepEqual(ids({}), ["mute:mute:normal", "deafen:deafen:normal", "speaker:speaker:on", "leave:leave:leave"]);
+  assert.deepEqual(ids({ muted: true, deafened: true, audioRoute: "receiver", canCamera: true, camOn: true }),
+    ["mute:muted:off", "deafen:deafened:off", "speaker:earpiece:normal", "camera:camera:on", "leave:leave:leave"]);
+  assert.deepEqual(ids({ audioRoute: null }), ["mute:mute:normal", "deafen:deafen:normal", "leave:leave:leave"]);
+});
+
+test("the lobby: people, join, another room, and the key", () => {
+  const roster = [{ userID: "bob", deviceID: "b" }];
+  const idle = callViewModel(base({ phase: "idle", sessionRoom: null, roster }));
+  assert.deepEqual([idle.mode, idle.joinedAt, idle.lobby.people, idle.lobby.join, idle.lobby.canJoin, idle.controls.length], ["lobby", 0, "1 person is here", "join", true, 0]);
+  assert.deepEqual(idle.stage.map((t) => t.name), ["bob"]);
+  const joining = callViewModel(base({ phase: "joining", roster }));
+  assert.deepEqual([joining.lobby.join, joining.lobby.canJoin, joining.mode], ["joining…", false, "lobby"]);
+  const other = callViewModel(base({ sessionRoom: "x", sessionName: "den", keyReady: false }));
+  assert.deepEqual(other.lobby.notes, ["you are in den. join moves you here.", "waiting for the room key…"]);
+  assert.equal(other.lobby.canJoin, false);
+  assert.equal(other.mode, "lobby");
+});
+
+test("with video: stage, strip, corner, and the large tile", () => {
+  const tiles = [tile("me:a", { isSelf: true, hasLiveVideo: true }), tile("bob:b", { hasLiveVideo: true }), tile("cat:c", { hasLiveVideo: true }), tile("dan:d")];
+  const m = callViewModel(base({ tiles }));
+  assert.deepEqual([m.mode, m.columns, m.rows, m.corner?.key], ["video", 1, 2, "me:a"]);
+  assert.deepEqual([m.stage.map((t) => t.key), m.strip.map((t) => t.key)], [["bob:b", "cat:c"], ["dan:d"]]);
+  const large = callViewModel(base({ tiles, focusKey: "cat:c", personKey: "cat:c" }));
+  assert.deepEqual([large.stage.map((t) => t.key), large.person?.large], [["cat:c"], "show everybody"]);
+});
+
+test("the person sheet: voice and screen sound are apart, and it never opens for yourself", () => {
+  const tiles = [tile("me:a", { isSelf: true }), tile("bob:b"), tile("bob:b:screen", { userID: "bob", isScreen: true, hasLiveVideo: true })];
+  const voice = callViewModel(base({ tiles, personKey: "bob:b" })).person;
+  assert.deepEqual([voice?.title, voice?.volume, voice?.muted, voice?.large], ["bob", 0.5, true, ""]);
+  const screen = callViewModel(base({ tiles, personKey: "bob:b:screen" })).person;
+  assert.deepEqual([screen?.title, screen?.volume, screen?.muted, screen?.large], ["bob's screen", 1.5, false, "show large"]);
+  assert.equal(callViewModel(base({ tiles, personKey: "me:a" })).person, null);
+  assert.equal(callViewModel(base({ tiles, personKey: "gone:x" })).person, null);
+  assert.equal(callViewModel(base({ tiles, personKey: "bob:b", phase: "idle" })).person, null);
+});

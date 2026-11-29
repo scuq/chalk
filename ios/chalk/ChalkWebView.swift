@@ -7,6 +7,8 @@ struct ChalkWebView: UIViewRepresentable {
     let server: URL
     let onFailure: (String) -> Void
     var onSwitchServer: @MainActor () -> Void = {}
+    /// 140-5a: the state of the native call screen. If it is nil, the web view has no `chalkCallView` handler.
+    var callScreen: CallScreenState?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(server: server, onFailure: onFailure)
@@ -47,6 +49,14 @@ struct ChalkWebView: UIViewRepresentable {
         config.userContentController.addScriptMessageHandler(
             CallBridge(serverOrigin: context.coordinator.serverOrigin, engine: engine),
             contentWorld: .page, name: CallProtocol.handlerName)
+        // 140-5a: the native call screen, for the main frame of the server origin only.
+        if let callScreen {
+            context.coordinator.callScreen = callScreen
+            callScreen.stopCall = { [weak engine] in engine?.stop() }
+            config.userContentController.addScriptMessageHandler(
+                CallViewBridge(serverOrigin: context.coordinator.serverOrigin, state: callScreen),
+                contentWorld: .page, name: CallViewBridge.name)
+        }
         #endif
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
@@ -65,6 +75,8 @@ struct ChalkWebView: UIViewRepresentable {
         private weak var main: WKWebView?
         /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page stops it.
         var callEngine: NativeCallEngine?
+        /// 140-5a: the call screen of this web view. The same events clear it.
+        weak var callScreen: CallScreenState?
         private var children: [Coordinator] = []
         private var downloads: [ObjectIdentifier: URL] = [:]
         // 136-3: observes phone calls and does not provide them, so it does not conflict with the web call.
@@ -144,7 +156,7 @@ struct ChalkWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             // 140-3a: the page that drove the call is going away, so the call must not continue without it.
-            if !isChild { callEngine?.stop() }
+            if !isChild { callEngine?.stop(); callScreen?.reset() }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -165,7 +177,7 @@ struct ChalkWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            if !isChild { callEngine?.stop() }
+            if !isChild { callEngine?.stop(); callScreen?.reset() }
             webView.reload()
         }
 
