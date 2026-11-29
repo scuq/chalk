@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.13.1 — 29 November 2026 — Account security fixes, and more than one server in the iOS app
 
 ### Added
 - The iOS app remembers more than one server. If it knows several, it shows them at start, most recent first. Select a server to open it, or select × to forget it. If it knows one server, it opens that server directly.
@@ -21,9 +21,10 @@ The engineering-level history (which slice shipped what) lives in
 - The iOS app no longer has a setting in the iOS Settings to choose the server at the next start. Use **switch server** in the user menu instead.
 
 ### Fixed
-- In some cases, an account could act as another account on an open connection. Update the server. A device id now stays with its account. If a browser holds the device id of another account, the page reloads once and gets a new id.
+- Update the server now. In some cases, an account could act as another account on an open connection. A device id now stays with its account. If a browser holds the device id of another account, the page reloads once and gets a new id.
 - A stolen session could replace the identity of its account, and then receive new channel keys. The server now refuses to replace an identity.
 - A person whose key changed gets no new channel keys until you confirm them in the members panel. The channel shows a warning for them.
+- A call refuses a person whose key changed until you confirm them in the members panel.
 - If production runs a release older than the review instance support, `chalkctl review init` now says to update production first and how to recover. Before, it showed only a database error.
 - After `chalkctl review remove`, a new `chalkctl review init` no longer fails because the review network is missing.
 

@@ -5,11 +5,11 @@ What is **not** done. Shipped history lives in [phase-log.md](phase-log.md)
 is the authority on what is still open, and `CLAUDE.md` points here rather than
 carrying it.
 
-Latest release: **v0.13.0** — keep this in step with the topmost `## vX.Y.Z`
+Latest release: **v0.13.1** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 142 is in progress. Slices 142-1, 142-2, 142-3, and 142-5 are built and not released. Slice 142-4 is not started.
+Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is in progress. Slices 140-1 and 140-2 are done, slice 140-3a is built, and the device checks of 140-1 and 140-3a passed.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
@@ -21,30 +21,38 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
-## Phase 142 — pins: IN PROGRESS, 142-1, 142-2, 142-3, and 142-5 built
+## Phase 142 — pins: SHIPPED in v0.13.1, phone checks open
 
 A fix for a device id and an identity that changed their owner, and for channel
 keys that went to a replaced identity. Record in
-[phases/PHASE-142-PINS.md](phases/PHASE-142-PINS.md). The record is local until
-the fix is released.
+[phases/PHASE-142-PINS.md](phases/PHASE-142-PINS.md).
 
-- Slices 142-1, 142-2, 142-3, and 142-5 are built and not committed. They go in
-  one release. Slice 142-4 goes in the next release.
-- Slice 142-4 is not started: the voice fingerprint check must read the
-  identity through the pin store. A test for the native engine shows the
-  defect, and it is marked `todo` until the slice lands. The web engine is read
-  in the code and not run. The slice must also give a rule for guests.
+- Slices 142-1 to 142-5 shipped in v0.13.1, with phase 140 as built (slices
+  140-1 to 140-3b). Slices 140-4 to 140-9 come later.
+- Slice 142-4 closed D4: the voice fingerprint check of both engines reads the
+  key through the pin store for a member. A guest has no pins and trusts the
+  first key of each person in the session. This is a limit.
 - The integration job of CI runs only by hand and does not create the schema or
   the fixtures. 12 of the 13 skipped integration tests need running servers
   (`CHALK_TEST_HTTP_1` and `CHALK_TEST_HTTP_2`), and the other needs `pg_dump`.
-  `connUser` has 33 uses, and two are tested directly.
-- Run in two desktop browsers on the present code (`identity-pins.mjs`, 48 of
-  48 checks): the key-changed warning, the identity wall, the confirm button
+  `connUser` has 33 uses, and two are tested directly. A test of the source
+  (`caller_guard_test.go`) covers the rest: it fails if a function outside a
+  short list takes the caller from the device. It does not run the handlers.
+- Run in two desktop browsers on the present code (`identity-pins.mjs`, 51 of
+  51 checks): the key-changed warning, the identity wall, the confirm button
   in the members panel, and the page reload with a new device id. The same test
   fails on the code before phase 142, so D1 (upload path and authorship of
   stored messages) and D3 (the silent notice) are shown, not only read.
-- Not run: the same checks on a phone and in the iOS app, and the web voice
-  engine with a replaced identity (slice 142-4). The list is in the phase doc.
+- Run on 29 November 2026 on an iPhone in the iOS app (Debug build, native
+  call engine) against the fixed server: sign-in after a close and reopen,
+  the author of messages, messages both ways, a picture upload, a profile
+  picture, and a voice call. All passed.
+- Run in a browser: ann refuses the voice call of a replaced identity, and with
+  the right pin the same call connects. On the code before 142-4 the same test
+  gives 50 of 51, and the call connected.
+- Not run, and open: two accounts in one app on the phone, the key-changed
+  warning and the confirm button on the phone, and one call on the native
+  engine in the iOS app after 142-4. The list is in the phase doc.
 - No flow replaces an identity. The server refuses every replacement
   (`identity_exists`). The flow must ask for the password and a TOTP code, and
   the peers must confirm the key. It is a later phase.
@@ -130,7 +138,7 @@ The call of the iOS app moves from the web view into Swift. Record in
 - The voice fingerprint check in `call.ts` and `native-call.ts` reads the
   identity with `fetchIdentity` and not through the pin store. A test shows
   this for the native engine. The web engine is read in the code and not run.
-  Slice 142-4 fixes it. Do slice 142-4 before slice 140-9.
+  Slice 142-4 fixed it for both engines, in v0.13.1.
 - The package links into release builds. The export record of phase 136 is not
   reviewed yet, and the license notice of the package is not in the app. Do both
   before an upload.
