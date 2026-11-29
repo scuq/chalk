@@ -15,6 +15,7 @@ Every frame has a `type` (string) and an optional `ref` (correlation ID for requ
 1. Client connects with a session cookie (`chalk_sid`) obtained via passkey auth.
 2. Client sends `hello { device_id }`.
 3. Server replies `welcome { user_id, device_id, channels: [...] }`.
+   If the device id belongs to another account, the server closes the connection with code 1008 and the reason `device unavailable`. The web client makes a new device id and reloads the page.
 4. Steady-state frame exchange.
 5. Either side closes; server reaps state.
 

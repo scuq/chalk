@@ -61,6 +61,10 @@ export interface WSClientOptions {
   onFrame: (f: Frame) => void;
   // logger is optional; defaults to console.
   logger?: { log: (...a: unknown[]) => void; warn: (...a: unknown[]) => void };
+  // 142-5: onDeviceRefused fires when the device id belongs to another account,
+  // for example after a second person signed in on this browser. The caller
+  // must make a new id and a new client.
+  onDeviceRefused?: () => void;
   // 83-6: onServerPinWall fires when the server proves a DIFFERENT identity
   // than the one this device pinned -- a MITM toward home, or an operator
   // rotation. The connection is refused and not retried; the UI shows the
@@ -520,6 +524,7 @@ export class WSClient {
     if (e.code === 1002 || e.code === 1008) {
       this.stopped = true;
       this.setState("error", `closed (code=${e.code}, reason=${e.reason || "policy"})`);
+      if (e.code === 1008 && e.reason === "device unavailable") this.opts.onDeviceRefused?.();
       return;
     }
     // 80-13: carry the server's goodbye text. The guest room matches on it
@@ -597,8 +602,7 @@ export function randomUuid(): string {
 
 // 48-3: when localStorage itself is unavailable (private browsing with a
 // zero quota, storage blocked by policy) the id lives here instead --
-// stable for this page load, regenerated on reload. The server tolerates
-// the churn via ensureDeviceForUser's rebind path (see below).
+// stable for this page load, regenerated on reload.
 let memoryDeviceId: string | null = null;
 
 export function getOrCreateDeviceId(): string {
@@ -627,10 +631,9 @@ export function getOrCreateDeviceId(): string {
 // user from inheriting the first user's devices row on the server,
 // which would mis-route their friend/presence operations.
 //
-// The server's ensureDeviceForUser ALSO rebinds the row on conflict
-// (see Phase 9.6f server change) as defense in depth, but clearing
-// here means the rebind path is rare and the server log line for it
-// is genuinely interesting when it fires.
+// 142-5: the server never moves a device row to another account. If a sign-in
+// finds an id that belongs to another account, the server refuses it, and
+// onDeviceRefused starts the page again with a new id.
 export function clearDeviceId(): void {
   memoryDeviceId = null;
   try {

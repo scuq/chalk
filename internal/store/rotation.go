@@ -36,7 +36,7 @@ func (e *StaleRotationError) Error() string {
 	return fmt.Sprintf("stale rotation: current_key_version is %d", e.Current)
 }
 
-// ErrRosterMismatch: the wraps do not cover exactly the current roster.
+// ErrRosterMismatch: the wraps and the omitted members are not exactly the current roster.
 var ErrRosterMismatch = errors.New("rotation wraps must cover exactly the current roster")
 
 // ErrWrapUnsigned: a rotation wrap was not a signed suite.
@@ -45,11 +45,15 @@ var ErrWrapUnsigned = errors.New("rotation wraps must be signed")
 // RotateChannelKeyAtomic performs the whole rotation in one transaction:
 // lock the channel row; require the caller is a member and
 // current_key_version == expected (and, when a rotation is due, that it is
-// due from exactly expected); require the wraps name exactly the current
-// roster, every one signed (suite >= 2) and within maxBlobBytes; insert all
-// wraps at expected+1 (a winner's wraps overwrite any piecemeal row an older
-// client may have parked there); advance the version and clear the due mark.
-// Returns the new version.
+// due from exactly expected); require that the wraps and the omitted members
+// together are exactly the current roster, with the caller in the wraps and
+// every wrap signed (suite >= 2) and within maxBlobBytes; insert all wraps at
+// expected+1 (a winner's wraps overwrite any piecemeal row an older client may
+// have parked there) and delete the rows of the omitted members at expected+1;
+// advance the version and clear the due mark. Returns the new version.
+//
+// A responder names a member in omitted when it does not trust the identity
+// of that member (142-2). That member gets no wrap.
 //
 // Any member may rotate -- nobody special is required, which is what keeps
 // a 2-person channel or an owner-leaves channel from freezing (the product
@@ -60,6 +64,7 @@ func (s *Store) RotateChannelKeyAtomic(
 	expected int,
 	wraps []RotationWrap,
 	maxBlobBytes int,
+	omitted ...uuid.UUID,
 ) (int, error) {
 	if expected < 1 {
 		return 0, fmt.Errorf("expected_version must be >= 1")
@@ -107,8 +112,15 @@ func (s *Store) RotateChannelKeyAtomic(
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		if len(wraps) != len(roster) {
+		if len(wraps)+len(omitted) != len(roster) {
 			return ErrRosterMismatch
+		}
+		for _, id := range omitted {
+			seen, ok := roster[id]
+			if !ok || seen || id == callerID {
+				return ErrRosterMismatch // stranger, a duplicate, or the caller
+			}
+			roster[id] = true
 		}
 		for _, w := range wraps {
 			seen, ok := roster[w.RecipientID]
@@ -134,6 +146,17 @@ func (s *Store) RotateChannelKeyAtomic(
 				channelID, newVersion, w.RecipientID, w.WrapSuite, w.Blob,
 			); err != nil {
 				return fmt.Errorf("insert rotation wrap: %w", err)
+			}
+		}
+		// A row that an older client parked for an omitted member holds another
+		// key. It also stops the later handout, so it must go.
+		if len(omitted) > 0 {
+			if _, err := tx.Exec(ctx,
+				`DELETE FROM channel_keys
+				  WHERE channel_id = $1 AND key_version = $2 AND recipient_id = ANY($3)`,
+				channelID, newVersion, omitted,
+			); err != nil {
+				return fmt.Errorf("clear omitted wraps: %w", err)
 			}
 		}
 		if _, err := tx.Exec(ctx,

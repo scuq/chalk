@@ -944,11 +944,15 @@ type RotateChannelKeyPayload struct {
 	NewVersion int `json:"new_version,omitempty"`
 	// 83-5: the atomic form. ExpectedVersion is the current version the
 	// responder built against; Wraps carries one SIGNED wrap of the new key
-	// per current member -- exactly the roster, no more, no fewer. The
+	// per current member, except the members named in Omitted. The
 	// server inserts them all and advances to expected+1 in one transaction,
 	// or refuses with stale_key_version naming the current version.
 	ExpectedVersion int                `json:"expected_version,omitempty"`
 	Wraps           []RotationWrapWire `json:"wraps,omitempty"`
+	// 142-2: Omitted names the members that get no wrap because the responder
+	// does not trust their current identity. Wraps and Omitted together are
+	// exactly the roster.
+	Omitted []string `json:"omitted,omitempty"`
 }
 
 // RotationWrapWire is one recipient's wrap inside the atomic rotation.

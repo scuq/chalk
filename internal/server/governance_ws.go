@@ -586,12 +586,7 @@ func (h *WSHandler) handleListProposals(ctx context.Context, c *websocket.Conn, 
 // callerForConn resolves the authenticated user behind a connection, sending
 // the appropriate error frame and returning uuid.Nil on failure.
 func (h *WSHandler) callerForConn(ctx context.Context, c *websocket.Conn, conn *Conn, f proto.Frame) uuid.UUID {
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return uuid.Nil
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return uuid.Nil

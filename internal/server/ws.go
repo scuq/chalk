@@ -304,7 +304,12 @@ func (h *WSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// anymore. The ensureDeviceForTesting shim that tied unknown
 	// devices to alice was removed in this sub-step.
 	if h.store != nil && sessionUser != nil && !isGuest {
-		if err := ensureDeviceForUser(ctx, h.store, deviceID, sessionUser.UserID); err != nil {
+		if err := h.store.EnsureDeviceForUser(ctx, deviceID, sessionUser.UserID, "phase-09b-session"); errors.Is(err, store.ErrDeviceOwned) {
+			// The client makes a new id and reloads the page (ws-client.ts).
+			h.logger.Printf("security: device_refused device=%s user=%s", deviceID, sessionUser.UserID)
+			_ = c.Close(websocket.StatusPolicyViolation, "device unavailable")
+			return
+		} else if err != nil {
 			h.logger.Printf("ensure device: %v", err)
 			_ = c.Close(websocket.StatusInternalError, "ensure device failed")
 			return
@@ -508,7 +513,7 @@ func (h *WSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// surface at all (device_presence is not even granted to their role).
 	var presenceCleanup func()
 	if h.presence != nil && !isGuest {
-		userID := h.lookupUserForDevice(ctx, deviceID)
+		userID := connUserUUID
 		if userID != uuid.Nil {
 			err := h.presence.SetDevicePresence(ctx, presence.DevicePresence{
 				DeviceID:   deviceID,
@@ -916,11 +921,12 @@ func (h *WSHandler) handleSend(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id must be a UUID")
 		return
 	}
-	// Phase 09b sub-step 5: ensureDeviceForUser ensures the device
-	// row's user_id matches the authenticated user from the WS
-	// upgrade. Idempotent (ON CONFLICT DO NOTHING); the row already
-	// exists from the hello-time ensure call, this is defensive
-	// against rare reconnect / migration paths.
+	// Phase 09b sub-step 5: EnsureDeviceForUser makes sure that the
+	// device row exists and belongs to the authenticated user from the
+	// WS upgrade. It never moves a row (142-5), and it fails if the row
+	// belongs to another account. The row already exists from the
+	// hello-time ensure call, so this is defensive against rare
+	// reconnect / migration paths.
 	var sendUserUUID uuid.UUID
 	if conn.UserID != "" {
 		if u, perr := uuid.Parse(conn.UserID); perr == nil {
@@ -931,7 +937,7 @@ func (h *WSHandler) handleSend(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "no authenticated user on conn")
 		return
 	}
-	if err := ensureDeviceForUser(ctx, h.store, deviceID, sendUserUUID); err != nil {
+	if err := h.store.EnsureDeviceForUser(ctx, deviceID, sendUserUUID, "phase-09b-session"); err != nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "ensure device: "+err.Error())
 		return
 	}
@@ -949,7 +955,7 @@ func (h *WSHandler) handleSend(
 		// Membership check (skipped for default channel -- phase 07 fallback).
 		// The sender is a real user lookup; if connUserUUID is Nil
 		// (anonymous), reject.
-		userID := h.lookupUserForDevice(ctx, deviceID)
+		userID := connUser(conn)
 		if userID == uuid.Nil {
 			h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember, "anonymous senders cannot post to channels")
 			return
@@ -1290,46 +1296,6 @@ func writeOne(ctx context.Context, c *websocket.Conn, data []byte, timeout time.
 	return c.Write(wctx, websocket.MessageText, data)
 }
 
-// ensureDeviceForUser upserts a minimal device row tied to userID.
-// Phase 09b sub-step 5: replaces ensureDeviceForTesting (which
-// hardcoded alice). Idempotent; safe to call multiple times for
-// the same (deviceID, userID) pair.
-func ensureDeviceForUser(ctx context.Context, st *store.Store, deviceID, userID uuid.UUID) error {
-	// Phase 9.6f: rebind on conflict instead of skipping. When two
-	// distinct users log in via the same browser, the second login
-	// inherited the first's device row under the old DO NOTHING
-	// behavior, causing lookupUserForDevice to return the wrong
-	// user_id for the second account.
-	//
-	// SECURITY: device_id is non-secret (lives in localStorage,
-	// visible to JS). What gates access is the session cookie on
-	// the WS upgrade; by the time we're here, that's already been
-	// validated. So rebinding to whoever's currently authenticated
-	// is correct. The Phase 9.6f SPA change ALSO clears device_id
-	// on logout so this rebind path is rare in practice (it only
-	// fires on edge cases like cookie-cleared-but-localStorage-
-	// retained).
-	tag, err := st.Pool.Exec(ctx,
-		`INSERT INTO devices (id, user_id, device_type, device_label)
-		 VALUES ($1, $2, 'browser-unknown', 'phase-09b-session')
-		 ON CONFLICT (id) DO UPDATE
-		   SET user_id   = EXCLUDED.user_id,
-		       last_seen = now()
-		   WHERE devices.user_id IS DISTINCT FROM EXCLUDED.user_id`,
-		deviceID, userID,
-	)
-	if err == nil && tag.RowsAffected() > 0 {
-		// RowsAffected is 1 for both INSERT and the rebinding UPDATE;
-		// the WHERE clause on the UPDATE means we only log when
-		// something actually changed. We don't have a logger here
-		// (this is a free function); the caller logs ensure failures.
-		// A more elaborate version could return a sentinel for
-		// "rebound" vs "inserted" so the caller can audit-log it.
-		_ = tag
-	}
-	return err
-}
-
 // ===== merged from ws_phase06.go =====
 
 // This file holds the phase-06 frame handlers: presence and friend
@@ -1393,7 +1359,7 @@ func (h *WSHandler) repairDevicePresence(
 	deviceID uuid.UUID,
 	dt presence.DeviceType,
 ) {
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.logger.Printf("repair presence: no user for device %s", deviceID)
 		return
@@ -1495,9 +1461,23 @@ func (h *WSHandler) reassertLocalPresence(ctx context.Context) {
 	}
 }
 
+// connUser returns the account of conn, or uuid.Nil. It is the account of the
+// session from the upgrade request. Every handler takes the caller from here
+// and not from the device id, which the client only claims (142-5).
+func connUser(conn *Conn) uuid.UUID {
+	id, err := uuid.Parse(conn.UserID)
+	if err != nil {
+		return uuid.Nil
+	}
+	return id
+}
+
 // lookupUserForDevice returns the user_id for a device. Best-effort;
-// returns uuid.Nil if the device isn't in the devices table (which
-// shouldn't happen since ensureDeviceForTesting creates one in phase 05).
+// returns uuid.Nil if the device isn't in the devices table.
+//
+// It serves two cases: the fallback for a connection without a session in a
+// test, and the search for the uploader of an attachment. A handler must not
+// use it for the caller. A handler must use [connUser] (142-5).
 func (h *WSHandler) lookupUserForDevice(ctx context.Context, deviceID uuid.UUID) uuid.UUID {
 	if h.store == nil {
 		return uuid.Nil
@@ -1534,7 +1514,7 @@ func (h *WSHandler) handlePresenceSubscribe(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
 		return
 	}
-	myUser := h.lookupUserForDevice(ctx, myDevice)
+	myUser := connUser(conn)
 	if myUser == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -1706,7 +1686,7 @@ func (h *WSHandler) handlePresenceUpdate(
 
 	// Publish NOTIFY only on actual transitions.
 	if string(prev) != p.State {
-		userID := h.lookupUserForDevice(ctx, myDevice)
+		userID := connUser(conn)
 		if userID != uuid.Nil && h.publishPresenceChange != nil {
 			pubCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			defer cancel()
@@ -1733,7 +1713,7 @@ func (h *WSHandler) handleFriendRequest(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	from, to, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.ToUserID)
+	from, to, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.ToUserID)
 	if !ok {
 		return
 	}
@@ -1782,7 +1762,7 @@ func (h *WSHandler) handleFriendAccept(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	us, from, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.FromUserID)
+	us, from, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.FromUserID)
 	if !ok {
 		return
 	}
@@ -1813,7 +1793,7 @@ func (h *WSHandler) handleFriendDecline(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	us, from, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.FromUserID)
+	us, from, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.FromUserID)
 	if !ok {
 		return
 	}
@@ -1842,7 +1822,7 @@ func (h *WSHandler) handleFriendRemove(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	us, them, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.UserID)
+	us, them, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.UserID)
 	if !ok {
 		return
 	}
@@ -1871,7 +1851,7 @@ func (h *WSHandler) handleFriendBlock(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	us, them, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.UserID)
+	us, them, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.UserID)
 	if !ok {
 		return
 	}
@@ -1900,7 +1880,7 @@ func (h *WSHandler) handleFriendUnblock(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	us, them, ok := h.parseUserPair(ctx, c, f.Ref, conn.DeviceID, p.UserID)
+	us, them, ok := h.parseUserPair(ctx, c, conn, f.Ref, p.UserID)
 	if !ok {
 		return
 	}
@@ -1923,12 +1903,7 @@ func (h *WSHandler) handleFriendList(
 	if !h.requirePresenceAndFriends(ctx, c, f.Ref) {
 		return
 	}
-	myDevice, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	myUser := h.lookupUserForDevice(ctx, myDevice)
+	myUser := connUser(conn)
 	if myUser == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -2021,18 +1996,15 @@ func (h *WSHandler) hydrateSummaries(
 func (h *WSHandler) parseUserPair(
 	ctx context.Context,
 	c *websocket.Conn,
-	ref, deviceIDStr, targetUserIDStr string,
+	conn *Conn,
+	ref, targetUserIDStr string,
 ) (us, target uuid.UUID, ok bool) {
-	deviceID, err := uuid.Parse(deviceIDStr)
-	if err != nil {
-		h.sendError(ctx, c, ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return uuid.Nil, uuid.Nil, false
-	}
-	us = h.lookupUserForDevice(ctx, deviceID)
+	us = connUser(conn)
 	if us == uuid.Nil {
 		h.sendError(ctx, c, ref, proto.ErrCodeInternal, "unknown user")
 		return uuid.Nil, uuid.Nil, false
 	}
+	var err error
 	target, err = uuid.Parse(targetUserIDStr)
 	if err != nil {
 		h.sendError(ctx, c, ref, proto.ErrCodeBadPayload, "user_id not a UUID")
@@ -2273,12 +2245,7 @@ func (h *WSHandler) handleCreateChannel(
 		return
 	}
 
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember,
 			"anonymous senders cannot create channels")
@@ -2506,12 +2473,7 @@ func (h *WSHandler) handleListChannels(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "no store configured")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		// Anonymous callers get an empty list -- not an error.
 		ack, _ := proto.NewFrame(proto.TypeListChannelsAck, f.Ref,
@@ -2578,12 +2540,7 @@ func (h *WSHandler) handleFetchHistory(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id must be a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember,
 			"anonymous senders cannot fetch history")
@@ -2789,12 +2746,7 @@ func (h *WSHandler) handleFetchThread(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "thread_id must be a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember,
 			"anonymous senders cannot fetch threads")
@@ -2977,12 +2929,7 @@ func (h *WSHandler) handleSubscribeChannel(
 		return
 	}
 
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember,
 			"anonymous senders cannot subscribe")
@@ -3071,12 +3018,7 @@ func (h *WSHandler) handlePrefsGet(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "no store configured")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3123,12 +3065,7 @@ func (h *WSHandler) handlePrefsSet(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "patch too large")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3202,13 +3139,10 @@ func (h *WSHandler) handlePublishIdentity(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "self_sig must be base64 of 64 bytes")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
+	// 142-3: the account of the session. A device id is only a claim of the
+	// client, so the account does not come from the device row.
+	userID, err := uuid.Parse(conn.UserID)
 	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
-	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
 	}
@@ -3217,38 +3151,18 @@ func (h *WSHandler) handlePublishIdentity(
 		gen = 1
 	}
 	if gen >= 2 {
-		// 83-4: a generation >= 2 is a ROTATION and must carry the cert the
-		// retiring generation signed; the store retires-and-inserts
-		// atomically. The server stores the cert blind -- it is what clients
-		// verify, and the server is the party it defends against.
-		cert, cErr := base64.StdEncoding.DecodeString(p.GenCert)
-		if cErr != nil || len(cert) != 64 {
-			h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "gen_cert must be base64 of 64 bytes for generation >= 2")
+		// 142-3: a session alone cannot replace an identity. No client rotates
+		// yet (83-4 has the store half), so the only legal request is a
+		// re-publish of the active generation. A rotation flow must ask for the
+		// password and a TOTP code first.
+		active, aErr := h.store.GetActiveIdentityKey(ctx, userID)
+		if aErr != nil && !errors.Is(aErr, store.ErrNotFound) {
+			h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "read identity: "+aErr.Error())
 			return
 		}
-		rErr := h.store.RotateIdentityKey(ctx, store.IdentityKey{
-			UserID:     userID,
-			Generation: gen,
-			X25519Pub:  x,
-			Ed25519Pub: ed,
-			SelfSig:    sig,
-			GenCert:    cert,
-		})
-		if errors.Is(rErr, store.ErrRotationOutOfSequence) {
-			// Idempotent re-publish of the already-active generation (another
-			// device, a reload): same key material, nothing to do.
-			if active, aErr := h.store.GetActiveIdentityKey(ctx, userID); aErr == nil &&
-				active.Generation == gen && bytes.Equal(active.Ed25519Pub, ed) {
-				rErr = nil
-			}
-		}
-		if rErr != nil {
-			switch {
-			case errors.Is(rErr, store.ErrRotationOutOfSequence), errors.Is(rErr, store.ErrNotFound):
-				h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "identity rotation out of sequence")
-			default:
-				h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "rotate identity: "+rErr.Error())
-			}
+		if aErr != nil || active.Generation != gen ||
+			!bytes.Equal(active.Ed25519Pub, ed) || !bytes.Equal(active.X25519Pub, x) {
+			h.sendError(ctx, c, f.Ref, proto.ErrCodeIdentityExists, store.ErrIdentityExists.Error())
 			return
 		}
 	} else if err := h.store.PutIdentityKey(ctx, store.IdentityKey{
@@ -3257,7 +3171,10 @@ func (h *WSHandler) handlePublishIdentity(
 		X25519Pub:  x,
 		Ed25519Pub: ed,
 		SelfSig:    sig,
-	}); err != nil {
+	}); errors.Is(err, store.ErrIdentityExists) {
+		h.sendError(ctx, c, f.Ref, proto.ErrCodeIdentityExists, err.Error())
+		return
+	} else if err != nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "store identity: "+err.Error())
 		return
 	}
@@ -3466,12 +3383,7 @@ func (h *WSHandler) handlePublishChannelKey(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "blob must be non-empty base64")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3563,12 +3475,7 @@ func (h *WSHandler) handleFetchChannelKey(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3635,12 +3542,7 @@ func (h *WSHandler) handleFetchChannelKeyRecipients(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3708,19 +3610,15 @@ func (h *WSHandler) handleRotateChannelKey(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
 	}
 
-	// 83-5: the atomic first-responder form -- every wrap in one request,
-	// any member, one transaction. See store.RotateChannelKeyAtomic.
+	// 83-5: the atomic first-responder form -- every wrap in one request
+	// (except the members named in omitted, 142-2), any member, one
+	// transaction. See store.RotateChannelKeyAtomic.
 	if len(p.Wraps) > 0 {
 		if p.ExpectedVersion < 1 {
 			h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "expected_version must be >= 1")
@@ -3740,7 +3638,16 @@ func (h *WSHandler) handleRotateChannelKey(
 			}
 			wraps = append(wraps, store.RotationWrap{RecipientID: rid, WrapSuite: w.WrapSuite, Blob: blob})
 		}
-		newVersion, rErr := h.store.RotateChannelKeyAtomic(ctx, channelID, callerID, p.ExpectedVersion, wraps, maxWrapBlobBytes)
+		omitted := make([]uuid.UUID, 0, len(p.Omitted))
+		for _, o := range p.Omitted {
+			id, perr := uuid.Parse(o)
+			if perr != nil {
+				h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "omitted id not a UUID")
+				return
+			}
+			omitted = append(omitted, id)
+		}
+		newVersion, rErr := h.store.RotateChannelKeyAtomic(ctx, channelID, callerID, p.ExpectedVersion, wraps, maxWrapBlobBytes, omitted...)
 		if rErr != nil {
 			var stale *store.StaleRotationError
 			switch {
@@ -3871,12 +3778,7 @@ func (h *WSHandler) handleRemoveMember(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "target_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -3999,12 +3901,7 @@ func (h *WSHandler) handleAddMember(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "target_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -4173,12 +4070,7 @@ func (h *WSHandler) handleEditMessage(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "message_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -4343,12 +4235,7 @@ func (h *WSHandler) handleSetReactions(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "message_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -4450,12 +4337,7 @@ func (h *WSHandler) handleFetchReactions(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -4534,12 +4416,7 @@ func (h *WSHandler) handleFetchRevisions(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "message_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -4647,12 +4524,7 @@ func (h *WSHandler) handleDeleteMessage(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "message_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return

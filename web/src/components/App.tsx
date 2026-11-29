@@ -1123,6 +1123,18 @@ export function App() {
             ed25519Private: id.ed25519Private,
             ed25519Public: id.ed25519Public,
           },
+          {
+            // 142-2: the member got no key, so the warning must not wait for a roster change.
+            onIdentityRefused: (cid, userID) => {
+              const handle = channelsRef.current[cid]?.members?.find((m) => m.userID === userID)?.handle;
+              rosterObserver()
+                .noteRefusal(cid, userID, handle)
+                .then((notices) => {
+                  if (notices) dispatch({ kind: "roster_notices_set", channelID: cid, notices });
+                })
+                .catch((err) => console.error("refusal notice failed:", err));
+            },
+          },
         );
         // att-2: bind the receive-side attachment pipeline to this crypto.
         attControllerRef.current = makeAttachmentController(ccRef.current);
@@ -1667,11 +1679,19 @@ export function App() {
           ...prev,
           [userID]: { ...prev[userID], state: "verified" },
         }));
+        // 142-2: the member was possibly left out of a key while unconfirmed.
+        // reshareKey does nothing in a channel whose key this device lacks.
+        for (const ch of Object.values(channelsRef.current)) {
+          if (!ch.memberIDs.includes(userID) || !ccRef.current) continue;
+          await observeRosterFor(ch.id, ch.memberIDs);
+          await ccRef.current.reshareKey(ch.id, ch.memberIDs);
+        }
+        await refreshMemberKeyStatus();
       } catch (err) {
         console.error("saveVerification failed:", err);
       }
     },
-    [memberVerify],
+    [memberVerify, observeRosterFor, refreshMemberKeyStatus],
   );
 
   const onReshareKey = useCallback(async () => {
@@ -2720,6 +2740,11 @@ export function App() {
       url,
       deviceId: getOrCreateDeviceId(),
       deviceType: classifyDevice(),
+      // 142-5: several parts of the page hold the id, so the page starts again with a new one.
+      onDeviceRefused: () => {
+        clearDeviceId();
+        window.location.reload();
+      },
       onState: (s, detail) => dispatch({ kind: "ws_state", state: s, detail }),
       onWelcome: (w: WelcomePayload) => {
         dispatch({

@@ -326,6 +326,7 @@ const (
 	ErrCodeFrameTooLarge      = "frame_too_large"
 	// Phase 26 (governance prereq: message deletion):
 	ErrCodeMessageNotFound = "message_not_found"
+	ErrCodeIdentityExists  = "identity_exists" // 142-3: publish_identity does not replace an identity
 	ErrCodeDeleteForbidden = "delete_forbidden"
 	// Phase 37-2: edit refused -- not the sender, already tombstoned, or past
 	// the edit window. Deliberately one code for all three: telling a caller

@@ -42,13 +42,17 @@ type IdentityKey struct {
 // IsRetired reports whether this identity generation has been rotated out.
 func (k IdentityKey) IsRetired() bool { return !k.RetiredAt.IsZero() }
 
-// PutIdentityKey inserts a user's identity for the given generation. The
-// caller supplies already-validated key material (lengths are also
-// enforced by DB CHECK constraints). Used at first registration
-// (generation 1) and, later, by rotation. Idempotent per
-// (user_id, generation): re-publishing the same generation updates the
-// stored material in place (a device re-deriving from the same phrase
-// produces identical keys, so this is a safe no-op overwrite).
+// ErrIdentityExists is returned by PutIdentityKey when the user already has a
+// different identity.
+var ErrIdentityExists = errors.New("the account already has a different identity")
+
+// PutIdentityKey stores the first identity of a user. The caller supplies
+// already-validated key material (lengths are also enforced by DB CHECK
+// constraints). It is idempotent for the same keys, because each device of the
+// user derives them from the same phrase.
+//
+// It never replaces a stored identity (142-3). A session alone does not prove
+// that the caller owns the account.
 func (s *Store) PutIdentityKey(ctx context.Context, k IdentityKey) error {
 	if len(k.X25519Pub) != 32 {
 		return fmt.Errorf("PutIdentityKey: x25519_pub must be 32 bytes, got %d", len(k.X25519Pub))
@@ -63,18 +67,31 @@ func (s *Store) PutIdentityKey(ctx context.Context, k IdentityKey) error {
 	if gen < 1 {
 		gen = 1
 	}
-	_, err := s.Pool.Exec(ctx,
+	// No conflict target: the statement yields to the primary key and also to
+	// the one-active-per-user index.
+	tag, err := s.Pool.Exec(ctx,
 		`INSERT INTO identity_keys
 		   (user_id, generation, x25519_pub, ed25519_pub, self_sig, created_at)
 		 VALUES ($1, $2, $3, $4, $5, now())
-		 ON CONFLICT (user_id, generation) DO UPDATE
-		   SET x25519_pub  = EXCLUDED.x25519_pub,
-		       ed25519_pub = EXCLUDED.ed25519_pub,
-		       self_sig    = EXCLUDED.self_sig`,
+		 ON CONFLICT DO NOTHING`,
 		k.UserID, gen, k.X25519Pub, k.Ed25519Pub, k.SelfSig,
 	)
 	if err != nil {
 		return fmt.Errorf("put identity key: %w", err)
+	}
+	if tag.RowsAffected() == 1 {
+		return nil
+	}
+	var same bool
+	if err := s.Pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM identity_keys
+		   WHERE user_id = $1 AND generation = $2 AND x25519_pub = $3 AND ed25519_pub = $4)`,
+		k.UserID, gen, k.X25519Pub, k.Ed25519Pub,
+	).Scan(&same); err != nil {
+		return fmt.Errorf("compare identity key: %w", err)
+	}
+	if !same {
+		return ErrIdentityExists
 	}
 	return nil
 }

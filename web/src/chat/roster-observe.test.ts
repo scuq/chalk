@@ -153,3 +153,18 @@ test("concurrent observations of one channel coalesce", async () => {
   assert.deepEqual(x, y);
   assert.equal(loads, 1);
 });
+
+test("a refused wrap adds one key-changed notice, keeps the baseline, and can repeat after a dismiss", async () => {
+  const { deps, store } = makeDeps();
+  const o = new RosterObserver(deps);
+  assert.equal(await o.noteRefusal("ch", B), null); // no baseline yet
+  await o.observe("ch", [A, B, C]);
+  const before = store.get("ch")!.members;
+  const [first, second] = await Promise.all([o.noteRefusal("ch", B, "bob"), o.noteRefusal("ch", C, "carol")]);
+  assert.deepEqual(first?.map((n) => n.userID), [B]);
+  assert.deepEqual(second?.map((n) => `${n.userID}/${n.kind}`), [`${B}/key-changed`, `${C}/key-changed`]);
+  assert.equal(await o.noteRefusal("ch", B, "bob"), null);
+  assert.deepEqual(store.get("ch")!.members, before);
+  await o.dismiss("ch");
+  assert.equal((await o.noteRefusal("ch", B, "bob"))?.length, 1);
+});

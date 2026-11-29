@@ -9,6 +9,7 @@ Latest release: **v0.13.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 142 is in progress. Slices 142-1, 142-2, 142-3, and 142-5 are built and not released. Slice 142-4 is not started.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is in progress. Slices 140-1 and 140-2 are done, slice 140-3a is built, and the device checks of 140-1 and 140-3a passed.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
@@ -19,6 +20,44 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 142 — pins: IN PROGRESS, 142-1, 142-2, 142-3, and 142-5 built
+
+A fix for a device id and an identity that changed their owner, and for channel
+keys that went to a replaced identity. Record in
+[phases/PHASE-142-PINS.md](phases/PHASE-142-PINS.md). The record is local until
+the fix is released.
+
+- Slices 142-1, 142-2, 142-3, and 142-5 are built and not committed. They go in
+  one release. Slice 142-4 goes in the next release.
+- Slice 142-4 is not started: the voice fingerprint check must read the
+  identity through the pin store. A test for the native engine shows the
+  defect, and it is marked `todo` until the slice lands. The web engine is read
+  in the code and not run. The slice must also give a rule for guests.
+- The integration job of CI runs only by hand and does not create the schema or
+  the fixtures. 12 of the 13 skipped integration tests need running servers
+  (`CHALK_TEST_HTTP_1` and `CHALK_TEST_HTTP_2`), and the other needs `pg_dump`.
+  `connUser` has 33 uses, and two are tested directly.
+- Run in two desktop browsers on the present code (`identity-pins.mjs`, 48 of
+  48 checks): the key-changed warning, the identity wall, the confirm button
+  in the members panel, and the page reload with a new device id. The same test
+  fails on the code before phase 142, so D1 (upload path and authorship of
+  stored messages) and D3 (the silent notice) are shown, not only read.
+- Not run: the same checks on a phone and in the iOS app, and the web voice
+  engine with a replaced identity (slice 142-4). The list is in the phase doc.
+- No flow replaces an identity. The server refuses every replacement
+  (`identity_exists`). The flow must ask for the password and a TOTP code, and
+  the peers must confirm the key. It is a later phase.
+- The client protects the members that it already pinned. At first sight, it
+  trusts what the server returns.
+- An older server refuses a rotation that names omitted members, so the
+  rotation fails there.
+- If another account already took a device row, the row stays with that
+  account, and the real owner gets a new device id.
+- No flow exists for a user who lost the encryption phrase.
+- Unknown: if anyone used the defects. The server did not log a device move.
+  The phase doc has a read-only query for wraps from a signer without a stored
+  identity. It found none on the development database.
 
 ## Phase 141 — servers: IN PROGRESS, 141-1 built
 
@@ -89,8 +128,9 @@ The call of the iOS app moves from the web view into Swift. Record in
   cause is probable, not proven, because the audio log lines were not recorded.
   The microphone indicator stays on while the user is alone in a room.
 - The voice fingerprint check in `call.ts` and `native-call.ts` reads the
-  identity with `fetchIdentity` and not through the pin store. A code search
-  reported this. It is not verified. Settle it before slice 140-9.
+  identity with `fetchIdentity` and not through the pin store. A test shows
+  this for the native engine. The web engine is read in the code and not run.
+  Slice 142-4 fixes it. Do slice 142-4 before slice 140-9.
 - The package links into release builds. The export record of phase 136 is not
   reviewed yet, and the license notice of the package is not in the app. Do both
   before an upload.
@@ -503,7 +543,9 @@ Caveats that remain open (all in the phase doc's slice record):
 - **The user-facing phrase-rotation flow is not built** — 83-4 shipped the
   primitive (`publishRotatedIdentity`) and all verification, but nothing
   calls it in production yet: rotating means a new phrase, re-wrapping every
-  channel key and the auth seed. Its own phase when wanted.
+  channel key and the auth seed. Since 142-3 the server refuses a
+  `publish_identity` that replaces an identity, so the flow needs a server
+  change too, with the password and a TOTP code. Its own phase when wanted.
 - `proto.MinSigningBuild` is pinned to `v0.8.0` — the release that ships
   phase 83 must actually get that tag, or the constant needs the one-line
   fix before cutting it.

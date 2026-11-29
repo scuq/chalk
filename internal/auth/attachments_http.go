@@ -153,10 +153,13 @@ func (d *HTTPDeps) handleAttachInit(w http.ResponseWriter, r *http.Request, su *
 		return
 	}
 
-	// Bind the client-supplied device_id to this session's user before we
+	// Make sure that the client-supplied device_id is this session's own before we
 	// stamp it as uploader_device_id (the HTTP path has no WS hello-time
 	// ensure to lean on).
-	if err := d.Store.EnsureDeviceForUser(ctx, deviceID, su.UserID); err != nil {
+	if err := d.Store.EnsureDeviceForUser(ctx, deviceID, su.UserID, "att-1-upload"); errors.Is(err, store.ErrDeviceOwned) {
+		writeError(w, http.StatusForbidden, "device_unavailable", "the device id belongs to another account")
+		return
+	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "device_ensure_failed", "internal error")
 		d.Logger.Printf("attach init: ensure device: %v", err)
 		return

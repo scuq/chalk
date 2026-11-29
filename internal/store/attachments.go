@@ -607,24 +607,34 @@ func (s *Store) OrphanAttachmentJanitorLoop(
 	}
 }
 
-// EnsureDeviceForUser upserts a minimal device row bound to userID, rebinding on
-// conflict (same semantics as the WS hello-time ensure in package server). att-1:
-// the chunked HTTP upload runs outside the WS, so it needs its own device-ensure
-// to bind the client-supplied device_id to the session user before an attachment
-// records its uploader_device_id. device_id is non-secret; the session cookie on
-// the request is what gates access, and it's already validated by the time we're
-// here.
-func (s *Store) EnsureDeviceForUser(ctx context.Context, deviceID, userID uuid.UUID) error {
-	_, err := s.Pool.Exec(ctx,
+// ErrDeviceOwned is returned by EnsureDeviceForUser when the device id belongs
+// to another account.
+var ErrDeviceOwned = errors.New("the device id belongs to another account")
+
+// EnsureDeviceForUser makes sure that the device row exists and belongs to
+// userID. The label names the source of a new row. If the row belongs to
+// another account, it returns [ErrDeviceOwned].
+//
+// A device id is not a secret, and the author of a stored message is the
+// owner of its device row. So a device id never changes its owner (142-5).
+func (s *Store) EnsureDeviceForUser(ctx context.Context, deviceID, userID uuid.UUID, label string) error {
+	if _, err := s.Pool.Exec(ctx,
 		`INSERT INTO devices (id, user_id, device_type, device_label)
-		 VALUES ($1, $2, 'browser-unknown', 'att-1-upload')
-		 ON CONFLICT (id) DO UPDATE
-		   SET user_id = EXCLUDED.user_id, last_seen = now()
-		   WHERE devices.user_id IS DISTINCT FROM EXCLUDED.user_id`,
-		deviceID, userID,
-	)
-	if err != nil {
+		 VALUES ($1, $2, 'browser-unknown', $3)
+		 ON CONFLICT (id) DO NOTHING`,
+		deviceID, userID, label,
+	); err != nil {
 		return fmt.Errorf("ensure device: %w", err)
+	}
+	var owned bool
+	if err := s.Pool.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM devices WHERE id = $1 AND user_id = $2)`,
+		deviceID, userID,
+	).Scan(&owned); err != nil {
+		return fmt.Errorf("verify device owner: %w", err)
+	}
+	if !owned {
+		return ErrDeviceOwned
 	}
 	return nil
 }

@@ -307,3 +307,18 @@ test("a second nudge while a ping waits sends no second ping", async () => {
   client.nudge();
   assert.equal(ws.sent.filter((d) => JSON.parse(d).type === "ping").length, 1);
 });
+
+test("a refused device id is reported once, and other policy violations are not", async () => {
+  for (const [code, reason, want] of [
+    [1008, "device unavailable", 1],
+    [1008, "session expired", 0],
+    [1006, "device unavailable", 0],
+  ] as const) {
+    reset();
+    const { client, ws } = await openClient([]);
+    let refused = 0;
+    (client as unknown as { opts: { onDeviceRefused: () => void } }).opts.onDeviceRefused = () => refused++;
+    ws.onclose!({ code, reason });
+    assert.equal(refused, want, `${code} ${reason}`);
+  }
+});

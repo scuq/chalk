@@ -98,7 +98,7 @@ func (h *WSHandler) voiceCallerFor(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id invalid")
 		return uuid.Nil, uuid.Nil, false
 	}
-	userID = h.lookupUserForDevice(ctx, deviceID)
+	userID = connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember,
 			"anonymous senders cannot use voice")

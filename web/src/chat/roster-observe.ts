@@ -90,6 +90,8 @@ export class RosterObserver {
   // one observation at a time per channel; concurrent observers of the same
   // roster would double-report a diff.
   private inFlight = new Map<string, Promise<RosterNotice[]>>();
+  // 142-2: one refusal at a time per channel, so that no notice is lost.
+  private refusals = new Map<string, Promise<RosterNotice[] | null>>();
   // additions/removals already rendered from a NORMAL membership event this
   // session (the 82-8 event-sourced notice): the observed diff skips them --
   // "distinct from an event-sourced notice" cuts both ways.
@@ -180,6 +182,25 @@ export class RosterObserver {
     // and every wrap path awaits observe. The record precedes the key.
     await this.deps.save({ channelID, members: next, notices, observedAt: now });
     return notices;
+  }
+
+  /**
+   * noteRefusal (142-2) adds a key-changed notice for a member who got no key,
+   * unless one is already waiting. The baseline stays, because the pin stays.
+   * It returns null when there is nothing to show.
+   */
+  async noteRefusal(channelID: string, userID: string, handle?: string): Promise<RosterNotice[] | null> {
+    const prior = this.refusals.get(channelID) ?? Promise.resolve(null);
+    const run = prior.catch(() => null).then(async () => {
+      await this.inFlight.get(channelID)?.catch(() => {});
+      const stored = await this.deps.load(channelID);
+      if (!stored || stored.notices.some((n) => n.kind === "key-changed" && n.userID === userID)) return null;
+      const notices: RosterNotice[] = [...stored.notices, { kind: "key-changed" as const, userID, handle, at: Date.now() }].slice(-MAX_NOTICES);
+      await this.deps.save({ ...stored, notices });
+      return notices;
+    });
+    this.refusals.set(channelID, run);
+    return run;
   }
 
   /** dismiss clears the channel's stored notices (the user has seen them). */

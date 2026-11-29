@@ -14,7 +14,9 @@ import (
 	"net/http"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 
+	"github.com/scuq/chalk/internal/auth"
 	"github.com/scuq/chalk/internal/innerchan"
 	"github.com/scuq/chalk/internal/proto"
 	"github.com/scuq/chalk/internal/server"
@@ -63,8 +65,16 @@ func TestInnerSealedChannelEndToEnd(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	st := openStore(t)
+	session, err := st.CreateSession(ctx, newUser(t, st), "inner-test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	wsURL := strings.Replace(url, "http://", "ws://", 1) + "/ws"
-	c, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{Subprotocols: []string{proto.Subprotocol}})
+	c, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+		Subprotocols: []string{proto.Subprotocol},
+		HTTPHeader:   http.Header{"Cookie": []string{auth.CookieName + "=" + base64.RawURLEncoding.EncodeToString(session.Token)}},
+	})
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -104,7 +114,7 @@ func TestInnerSealedChannelEndToEnd(t *testing.T) {
 	}
 
 	// hello, sealed
-	h, _ := proto.NewFrame(proto.TypeHello, "", proto.HelloPayload{DeviceID: "11111111-1111-4111-8111-111111111111"})
+	h, _ := proto.NewFrame(proto.TypeHello, "", proto.HelloPayload{DeviceID: uuid.NewString()})
 	hb, _ := json.Marshal(h)
 	sealed, err := sess.SealFromClient(hb)
 	if err != nil {

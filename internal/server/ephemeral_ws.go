@@ -51,12 +51,7 @@ func (h *WSHandler) requireEphemeralOwner(
 		h.sendError(ctx, c, ref, proto.ErrCodeBadPayload, "channel_id not a uuid")
 		return store.Channel{}, uuid.Nil, false
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, ref, proto.ErrCodeBadPayload, "device_id invalid")
-		return store.Channel{}, uuid.Nil, false
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, ref, proto.ErrCodeNotAMember, "anonymous senders cannot manage invites")
 		return store.Channel{}, uuid.Nil, false

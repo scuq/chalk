@@ -204,7 +204,7 @@ func TestDevicesCascadeOnUserDelete(t *testing.T) {
 	// Create a throwaway user with a device, delete the user, verify the
 	// device is gone (CASCADE).
 	uid := uuid.New()
-	if _, err := st.CreateUser(c, uid, "throwaway-"+uid.String()[:8]); err != nil {
+	if _, err := st.CreateUser(c, uid, "throwaway_"+uid.String()[:8]); err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	d, err := st.CreateDevice(c, uid, store.DeviceTablet, "iPad")

@@ -4,6 +4,7 @@
 // fingerprint of its side into each SDP. The signatures and the identity checks
 // are the real ones (node's WebCrypto has Ed25519).
 
+import "fake-indexeddb/auto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NativeVoiceCall } from "./native-call";
@@ -11,6 +12,7 @@ import { CALL_EVENT } from "./native-bridge";
 import { bytesToBase64, type VoiceEnvelopeCrypto } from "./signal-crypto";
 import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
 import type { Frame } from "../proto";
+import { saveVerification, clearVerification } from "../crypto/idb";
 
 const CHANNEL = "11111111-1111-1111-1111-111111111111";
 
@@ -324,3 +326,28 @@ test("a local candidate never overtakes the first description of its peer", asyn
   assert.deepEqual(kinds, ["offer", "ice", "ice", "ice"]);
   assert.equal(bob.app.ops.filter((op) => op === "candidate").length, 3);
 });
+
+for (const swapped of [false, true]) {
+  const name = swapped
+    ? "an offer signed by the served key is refused when that key replaced the pinned one"
+    : "control: an offer signed by the pinned key is applied";
+  test(name, swapped ? { todo: "142-4" } : {}, async () => {
+    const bob = await makeSide("bob", "BB");
+    const alice = await makeSide("alice", "AA");
+    const pinned = swapped ? (await makeIdentity()).wire : alice.ident.wire;
+    await saveVerification({ peerUserID: "alice", digestHex: "", generation: 1, verifiedAt: 0, ed25519PubB64: pinned.ed25519_pub, source: "tofu", pinnedAt: 1 });
+    try {
+      const ids = new Map([
+        ["alice", alice.ident.wire],
+        ["bob", bob.ident.wire],
+      ]);
+      connect([alice, bob], new Map([[alice, [bob]]]), ids);
+      await bob.call!.join();
+      await alice.call!.join();
+      await settle();
+      assert.equal(bob.app.remote.has(key(alice)), !swapped, "VOICE ACCEPTED");
+    } finally {
+      await clearVerification("alice");
+    }
+  });
+}

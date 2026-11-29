@@ -134,12 +134,7 @@ func (h *WSHandler) handleUpdateChannel(
 		bannerPatch = bp
 	}
 
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	callerID := h.lookupUserForDevice(ctx, deviceID)
+	callerID := connUser(conn)
 	if callerID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return

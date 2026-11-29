@@ -1,7 +1,9 @@
 package integration
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,9 +12,11 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 
 	"github.com/scuq/chalk/internal/proto"
 	"github.com/scuq/chalk/internal/server"
+	"github.com/scuq/chalk/internal/store"
 )
 
 // startTestServer spins a server on a random port backed by the test PG.
@@ -86,43 +90,77 @@ func startTestServer(t *testing.T) (string, func()) {
 	return url, cleanup
 }
 
-// dial connects a WebSocket client identified by deviceID. Reads the Welcome
-// frame and returns the conn for further use.
-func dial(t *testing.T, baseURL, deviceID string) *websocket.Conn {
+// newUser makes a user with a unique name. The test removes it at the end.
+func newUser(t *testing.T, st *store.Store) uuid.UUID {
 	t.Helper()
-	wsURL := strings.Replace(baseURL, "http://", "ws://", 1) + "/ws"
+	id := uuid.New()
+	name := "it_" + strings.ReplaceAll(id.String(), "-", "")[:12]
+	if _, err := st.Pool.Exec(ctx(t),
+		`INSERT INTO users (id, handle, username, display_name, email) VALUES ($1,$2,$3,$4,$5)`,
+		id, name, name, name, name+"@localhost.invalid"); err != nil {
+		t.Fatalf("new user: %v", err)
+	}
+	t.Cleanup(func() { _, _ = st.Pool.Exec(context.Background(), `DELETE FROM users WHERE id = $1`, id) })
+	return id
+}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+// newChannel makes a channel whose members are users. The first one owns it.
+func newChannel(t *testing.T, st *store.Store, users ...uuid.UUID) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	if _, err := st.Pool.Exec(ctx(t), `INSERT INTO channels (id, name, created_by) VALUES ($1,$2,$3)`,
+		id, "it-"+id.String()[:8], users[0]); err != nil {
+		t.Fatalf("new channel: %v", err)
+	}
+	t.Cleanup(func() { _, _ = st.Pool.Exec(context.Background(), `DELETE FROM channels WHERE id = $1`, id) })
+	if _, err := st.Pool.Exec(ctx(t), `INSERT INTO channel_seq (channel_id) VALUES ($1)`, id); err != nil {
+		t.Fatalf("new channel_seq: %v", err)
+	}
+	for n, u := range users {
+		role := "member"
+		if n == 0 {
+			role = "owner"
+		}
+		if _, err := st.Pool.Exec(ctx(t), `INSERT INTO channel_members (channel_id, user_id, role) VALUES ($1,$2,$3)`, id, u, role); err != nil {
+			t.Fatalf("new member: %v", err)
+		}
+	}
+	return id
+}
 
-	c, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
-		Subprotocols: []string{proto.Subprotocol},
-	})
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	c.SetReadLimit(proto.MaxFrameBytes)
+// sealedBody stands for ciphertext. The server does not open a body.
+var sealedBody = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 64))
 
-	// Send hello.
-	hello, _ := proto.NewFrame(proto.TypeHello, "", proto.HelloPayload{DeviceID: deviceID})
-	hb, _ := json.Marshal(hello)
-	if err := c.Write(ctx, websocket.MessageText, hb); err != nil {
-		t.Fatalf("write hello: %v", err)
+// sendSealed sends one message and returns the body of the request.
+func sendSealed(t *testing.T, c *websocket.Conn, channel uuid.UUID) string {
+	t.Helper()
+	v := 1
+	frame, _ := proto.NewFrame(proto.TypeSend, "s1", proto.SendPayload{ChannelID: channel.String(), Body: sealedBody, KeyVersion: &v})
+	data, _ := json.Marshal(frame)
+	if err := c.Write(ctx(t), websocket.MessageText, data); err != nil {
+		t.Fatalf("write send: %v", err)
 	}
+	return sealedBody
+}
 
-	// Read welcome.
-	_, data, err := c.Read(ctx)
-	if err != nil {
-		t.Fatalf("read welcome: %v", err)
+// readMessage reads frames until a message arrives. It fails on an error frame.
+func readMessage(t *testing.T, c *websocket.Conn) proto.MessagePayload {
+	t.Helper()
+	for i := 0; i < 20; i++ {
+		f := readFrame(t, c, 3*time.Second)
+		switch f.Type {
+		case proto.TypeError:
+			t.Fatalf("server error: %s", f.Payload)
+		case proto.TypeMessage:
+			var p proto.MessagePayload
+			if err := f.DecodePayload(&p); err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
 	}
-	var f proto.Frame
-	if err := json.Unmarshal(data, &f); err != nil {
-		t.Fatalf("decode welcome: %v", err)
-	}
-	if f.Type != proto.TypeWelcome {
-		t.Fatalf("expected welcome, got %s", f.Type)
-	}
-	return c
+	t.Fatal("no message among 20 frames")
+	return proto.MessagePayload{}
 }
 
 func readFrame(t *testing.T, c *websocket.Conn, timeout time.Duration) proto.Frame {
@@ -140,83 +178,128 @@ func readFrame(t *testing.T, c *websocket.Conn, timeout time.Duration) proto.Fra
 	return f
 }
 
-func writeSend(t *testing.T, c *websocket.Conn, body string) {
-	t.Helper()
-	frame, _ := proto.NewFrame(proto.TypeSend, "", proto.SendPayload{Body: body})
-	data, _ := json.Marshal(frame)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := c.Write(ctx, websocket.MessageText, data); err != nil {
-		t.Fatalf("write send: %v", err)
-	}
-}
-
 // ---- tests ---------------------------------------------------------------
 
 func TestWebSocketHelloAndWelcome(t *testing.T) {
 	url, stop := startTestServer(t)
 	defer stop()
-	c := dial(t, url, "00000000-0000-0000-0000-00000000000a")
+	st := openStore(t)
+	c := dialAs(t, st, url, uuid.NewString(), newUser(t, st))
 	defer c.Close(websocket.StatusNormalClosure, "test done")
+}
+
+func TestWebSocketWithoutSessionIsRefused(t *testing.T) {
+	url, stop := startTestServer(t)
+	defer stop()
+	c, _, err := websocket.Dial(ctx(t), strings.Replace(url, "http://", "ws://", 1)+"/ws",
+		&websocket.DialOptions{Subprotocols: []string{proto.Subprotocol}})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close(websocket.StatusNormalClosure, "")
+	hello, _ := proto.NewFrame(proto.TypeHello, "", proto.HelloPayload{DeviceID: uuid.NewString()})
+	hb, _ := json.Marshal(hello)
+	if err := c.Write(ctx(t), websocket.MessageText, hb); err != nil {
+		t.Fatalf("write hello: %v", err)
+	}
+	_, _, err = c.Read(ctx(t))
+	var ce websocket.CloseError
+	if !errors.As(err, &ce) || ce.Code != websocket.StatusPolicyViolation || ce.Reason != "no session" {
+		t.Fatalf("want 1008 no session, got %v", err)
+	}
 }
 
 func TestWebSocketBroadcastBetweenClients(t *testing.T) {
 	url, stop := startTestServer(t)
 	defer stop()
-
-	a := dial(t, url, "00000000-0000-0000-0000-00000000000a")
+	st := openStore(t)
+	alice, bob, eve := newUser(t, st), newUser(t, st), newUser(t, st)
+	ch := newChannel(t, st, alice, bob)
+	device := uuid.NewString()
+	a := dialAs(t, st, url, device, alice)
 	defer a.Close(websocket.StatusNormalClosure, "")
-	b := dial(t, url, "00000000-0000-0000-0000-00000000000b")
+	b := dialAs(t, st, url, uuid.NewString(), bob)
 	defer b.Close(websocket.StatusNormalClosure, "")
+	e := dialAs(t, st, url, uuid.NewString(), eve)
+	defer e.Close(websocket.StatusNormalClosure, "")
 
-	writeSend(t, a, "hello from A")
+	body := sendSealed(t, a, ch)
+	p := readMessage(t, b)
+	if p.Body != body || p.Sender != device || p.SenderUserID != alice.String() || p.ChannelID != ch.String() || p.ID == "" || p.TS == 0 {
+		t.Errorf("message: %+v", p)
+	}
+	// The message reached bob, so it is out. A stranger must not have it.
+	short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	for {
+		_, data, err := e.Read(short)
+		if err != nil {
+			break
+		}
+		if bytes.Contains(data, []byte(body)) {
+			t.Fatal("a user who is not a member received the message")
+		}
+	}
+}
 
-	got := readFrame(t, b, 2*time.Second)
-	if got.Type != proto.TypeMessage {
-		t.Fatalf("expected message, got %s", got.Type)
-	}
-	var p proto.MessagePayload
-	if err := got.DecodePayload(&p); err != nil {
-		t.Fatalf("decode payload: %v", err)
-	}
-	if p.Body != "hello from A" {
-		t.Errorf("body: %q", p.Body)
-	}
-	if p.Sender != "00000000-0000-0000-0000-00000000000a" {
-		t.Errorf("sender: %q", p.Sender)
-	}
-	if p.ID == "" {
-		t.Error("missing message id")
-	}
-	if p.TS == 0 {
-		t.Error("missing timestamp")
+func TestWebSocketRefusesPlaintextAndStrangers(t *testing.T) {
+	url, stop := startTestServer(t)
+	defer stop()
+	st := openStore(t)
+	alice, eve := newUser(t, st), newUser(t, st)
+	ch := newChannel(t, st, alice)
+	v := 1
+	for name, tc := range map[string]struct {
+		user uuid.UUID
+		p    proto.SendPayload
+		code string
+	}{
+		"plaintext": {alice, proto.SendPayload{ChannelID: ch.String(), Body: "hello"}, proto.ErrCodeEncryptionRequired},
+		"stranger":  {eve, proto.SendPayload{ChannelID: ch.String(), Body: sealedBody, KeyVersion: &v}, proto.ErrCodeNotAMember},
+	} {
+		c := dialAs(t, st, url, uuid.NewString(), tc.user)
+		f, _ := proto.NewFrame(proto.TypeSend, "r", tc.p)
+		data, _ := json.Marshal(f)
+		if err := c.Write(ctx(t), websocket.MessageText, data); err != nil {
+			t.Fatal(err)
+		}
+		for got := readFrame(t, c, 3*time.Second); ; got = readFrame(t, c, 3*time.Second) {
+			if got.Ref == "r" {
+				if !bytes.Contains(got.Payload, []byte(`"`+tc.code+`"`)) {
+					t.Errorf("%s: want %s, got %s %s", name, tc.code, got.Type, got.Payload)
+				}
+				break
+			}
+		}
+		c.Close(websocket.StatusNormalClosure, "")
 	}
 }
 
 func TestWebSocketSenderDoesNotEcho(t *testing.T) {
 	url, stop := startTestServer(t)
 	defer stop()
-
-	a := dial(t, url, "00000000-0000-0000-0000-00000000000a")
+	st := openStore(t)
+	alice, bob := newUser(t, st), newUser(t, st)
+	ch := newChannel(t, st, alice, bob)
+	a := dialAs(t, st, url, uuid.NewString(), alice)
 	defer a.Close(websocket.StatusNormalClosure, "")
-	b := dial(t, url, "00000000-0000-0000-0000-00000000000b")
+	b := dialAs(t, st, url, uuid.NewString(), bob)
 	defer b.Close(websocket.StatusNormalClosure, "")
 
-	writeSend(t, a, "should not echo")
+	sendSealed(t, a, ch)
+	readMessage(t, b)
 
-	// b receives.
-	_ = readFrame(t, b, 2*time.Second)
-
-	// a should NOT receive (broadcast excludes sender). Read with a short
-	// timeout; expect a timeout error.
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	_, _, err := a.Read(ctx)
-	if err == nil {
-		t.Fatal("sender unexpectedly received its own message")
-	}
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Logf("note: read returned non-deadline error %v (still treated as no echo)", err)
+	for {
+		_, data, err := a.Read(short)
+		if err != nil {
+			break
+		}
+		var f proto.Frame
+		if json.Unmarshal(data, &f) == nil && f.Type == proto.TypeMessage {
+			t.Fatal("the sender received its own message")
+		}
 	}
 }
 
@@ -273,44 +356,26 @@ func TestWebSocketRejectsMissingSubprotocol(t *testing.T) {
 	// Dial returned an error: also acceptable.
 }
 
-func TestWebSocketReregisterClosesPriorConnection(t *testing.T) {
+// Two tabs of one browser share a device id. Neither closes the other, and
+// both receive (phase 09a step 4 removed the eviction).
+func TestWebSocketTwoTabsShareADevice(t *testing.T) {
 	url, stop := startTestServer(t)
 	defer stop()
+	st := openStore(t)
+	alice, bob := newUser(t, st), newUser(t, st)
+	ch := newChannel(t, st, alice, bob)
+	device := uuid.NewString()
+	one := dialAs(t, st, url, device, alice)
+	defer one.Close(websocket.StatusNormalClosure, "")
+	two := dialAs(t, st, url, device, alice)
+	defer two.Close(websocket.StatusNormalClosure, "")
+	b := dialAs(t, st, url, uuid.NewString(), bob)
+	defer b.Close(websocket.StatusNormalClosure, "")
 
-	// First connection: full handshake including welcome read.
-	first := dial(t, url, "aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa")
-	// Don't defer first.Close -- we want to observe the server-initiated
-	// close on it.
-
-	// Second connection: open a raw WebSocket and send hello, but DO NOT
-	// rely on reading welcome through the helper. The server processes the
-	// new hello, register-evicts the old conn, and writes welcome to the
-	// new socket. Independently, we assert the *first* conn's read fails,
-	// which is the actual behavior under test.
-	wsURL := strings.Replace(url, "http://", "ws://", 1) + "/ws"
-	dialCtx, dialCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer dialCancel()
-	second, _, err := websocket.Dial(dialCtx, wsURL, &websocket.DialOptions{
-		Subprotocols: []string{proto.Subprotocol},
-	})
-	if err != nil {
-		t.Fatalf("second dial: %v", err)
-	}
-	defer second.Close(websocket.StatusNormalClosure, "")
-
-	hello, _ := proto.NewFrame(proto.TypeHello, "", proto.HelloPayload{DeviceID: "aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa"})
-	hb, _ := json.Marshal(hello)
-	if err := second.Write(dialCtx, websocket.MessageText, hb); err != nil {
-		t.Fatalf("second write hello: %v", err)
-	}
-
-	// First connection should now be closed by the server. A read returns
-	// an error well before the timeout. Allow up to 3 seconds for goroutine
-	// scheduling.
-	readCtx, readCancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer readCancel()
-	if _, _, err := first.Read(readCtx); err == nil {
-		t.Fatal("expected first connection to be closed after duplicate device_id login")
+	sendSealed(t, b, ch)
+	first, second := readMessage(t, one), readMessage(t, two)
+	if first.ID == "" || first.ID != second.ID {
+		t.Errorf("the tabs received %q and %q", first.ID, second.ID)
 	}
 }
 

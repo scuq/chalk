@@ -170,6 +170,7 @@ interface RotateChannelKeyPayload {
   new_version?: number; // pre-83 two-step form
   expected_version?: number; // 83-5 atomic form
   wraps?: Array<{ recipient_id: string; wrap_suite: number; blob: string }>;
+  omitted?: string[]; // 142-2: members left out until their identity is confirmed
 }
 interface RotateChannelKeyAck {
   channel_id: string;
@@ -202,12 +203,15 @@ export async function commitRotation(
  * current version; rejects with an Error whose message starts with
  * "stale_key_version" (naming the current version) when another responder
  * won -- the caller then fetches the winner's wrap instead of retrying.
+ * `omitted` names the members that get no wrap (142-2). The wraps and
+ * `omitted` together must be the whole roster.
  */
 export async function rotateChannelKeyAtomic(
   ws: ChannelKeyTransport,
   channelID: string,
   expectedVersion: number,
   wraps: Array<{ recipientID: string; wrap: WrappedKey }>,
+  omitted: string[] = [],
 ): Promise<number> {
   const ack = await ws.request<RotateChannelKeyPayload, RotateChannelKeyAck>(TYPE_ROTATE_CHANNEL_KEY, {
     channel_id: channelID,
@@ -217,6 +221,7 @@ export async function rotateChannelKeyAtomic(
       wrap_suite: w.wrap.suite,
       blob: bytesToBase64(w.wrap.blob),
     })),
+    ...(omitted.length > 0 ? { omitted } : {}),
   });
   return ack.current_key_version;
 }

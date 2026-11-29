@@ -464,7 +464,7 @@ Reason: the dispatch in `call.ts` is interwoven with media and screen share, and
 ### Tests
 
 - `native-bridge.test.ts` has 5 tests, and `native-call.test.ts` has 5 tests.
-- The `native-call` tests run two `NativeVoiceCall` objects against each other with real Ed25519 signatures. They reach the stable state and refuse an SDP signed by a key other than the published one.
+- The `native-call` tests run two `NativeVoiceCall` objects against each other with real Ed25519 signatures. They reach the stable state and refuse an SDP signed by a key other than the published one. This covers a served key that the sender does not hold. A key that the server swaps and also uses to sign is not covered (defect D4 of phase 142).
 - `node test.mjs` passes 2080 tests. `tsc`, the build, `go build`, `go vet`, and `gofmt` are clean.
 - `xcodebuild test` on the simulator passes 47 tests in 10 suites. `CallRulesTests.swift` covers the request parser and the event builders.
 
@@ -593,5 +593,5 @@ This was not recorded:
   - The current lean is the statistics option first. The own audio device follows only if the gate is too slow in practice.
 - The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and slice 140-3b added two requests. The entry is in the section "The iOS shell (phase 136)".
-- The voice fingerprint check in `call.ts` and `native-call.ts` reads the identity with `fetchIdentity` and not through the pin store. A code search reported this. It is not verified. Settle it before slice 140-9.
+- The voice fingerprint check in `call.ts` and `native-call.ts` reads the identity with `fetchIdentity` and not through the pin store. A test shows this for the native engine. The web engine is read in the code and not run. Slice 142-4 fixes it. Do slice 142-4 before slice 140-9.
 - A call through the TURN relay is not tested, because the test network could not reach the relay (see "140-3b record"). The candidate fix is not tested where only a relay path exists.

@@ -49,12 +49,7 @@ func (h *WSHandler) handleMarkRead(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "channel_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -120,12 +115,7 @@ func (h *WSHandler) handleMarkThreadRead(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "thread_id not a UUID")
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "unknown user")
 		return
@@ -188,12 +178,7 @@ func (h *WSHandler) handleThreadInbox(
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
 		return
 	}
-	deviceID, err := uuid.Parse(conn.DeviceID)
-	if err != nil {
-		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, "device_id not a UUID")
-		return
-	}
-	userID := h.lookupUserForDevice(ctx, deviceID)
+	userID := connUser(conn)
 	if userID == uuid.Nil {
 		h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember, "anonymous senders have no thread inbox")
 		return

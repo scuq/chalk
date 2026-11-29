@@ -77,7 +77,12 @@ once and referenced below rather than hedged in every section.
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **Voice and video** ship (phase 30) and are E2E encrypted by WebRTC's DTLS,
   with the peer fingerprints signed by each side's Ed25519 identity key and
-  verified before media flows (`web/src/voice/signal-crypto.ts`).
+  verified before media flows (`web/src/voice/signal-crypto.ts`). The check
+  reads the identity of the peer from the server and does not use the pin store
+  (`fetchIdentity`). A peer whose identity replaced the pinned one therefore
+  passes the check. A test shows this for the native engine. The web engine is
+  read in the code and not run. Slice 142-4 changes the check to use the pin
+  store, and it is not built.
 - **Transport** is TLS 1.3; the SPA is served with a restrictive CSP
   (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
 - **Every message, edit and reaction is a signed sealed envelope**
@@ -91,8 +96,11 @@ once and referenced below rather than hedged in every section.
   "retired identity" (`web/src/crypto/envelope.ts`, `idgen.ts`,
   `revisions.ts`).
 - **Key rotation on membership shrink is first-responder and atomic**
-  (83-5): the next sender uploads every member's signed wrap and the
-  version bump in one transaction; sends are gated (`rotation_required`)
+  (83-5): the next sender uploads a signed wrap for every member and the
+  version bump in one transaction. Since 142-2 a member whose identity
+  differs from the pinned one gets no wrap. The sender names that member in
+  `omitted`, and the server accepts the rotation only if `wraps` and `omitted`
+  together are the exact roster; sends are gated (`rotation_required`)
   until it commits, so content is never sealed under a key a removed
   member still holds.
 - **The home server's identity is pinned** at registration and proven
@@ -274,6 +282,12 @@ removing a passkey each require the current password plus a live code, so a
 stolen session cannot be escalated into permanent account takeover. Sessions
 also expire 90 days after sign-in regardless of activity.
 
+This sentence did not hold for the identity key before phase 142. A session
+alone could replace the identity of its account with `publish_identity`.
+Since 142-3 the server stores an identity once and refuses every replacement
+with `identity_exists`. No client has a flow that replaces an identity. The
+flow must ask for the password and a TOTP code, and a later phase builds it.
+
 ### Identity-key substitution
 
 Two defences, at two assurance levels, sharing one record since phase 82:
@@ -283,6 +297,15 @@ Two defences, at two assurance levels, sharing one record since phase 82:
   members panel, behind a wall that says what it means, and the crypto path
   refuses to adopt key material signed by a repudiated pin. This is automatic
   and needs no user action.
+- **Sender-side pin check** (142-2). Before 142-2, a client wrapped a channel
+  key to the identity that the server returned, and did not check the pin. A
+  member whose identity replaced the pinned one then got the key. Now every
+  wrap path (handout, re-share, and rotation) gives a key only to an identity
+  with the pin `first_seen`, `pinned`, or `manually_verified`. A member with a
+  `changed` pin gets no key, and the client shows a key-changed notice. The
+  member gets the key after the user confirms the new identity in the members
+  panel. This protects the members that the device already pinned. At first
+  sight, the device trusts what the server returns.
 - **Picture-word verification** (phase 24): an out-of-band comparison that both
   sides see the same fingerprint. Since 82-2 this upgrades the same pin rather
   than living in a parallel store the crypto path could not read.
@@ -311,6 +334,29 @@ out-of-band comparison wins, and between two uncompared sightings the earlier
 one stands. A peer who genuinely reinstalled therefore reads as "key changed"
 until someone compares the new number out of band — an alarm rather than a
 silent adoption, and one comparison settles it for every device at once.
+
+### Device ids (phase 142)
+
+A device id is not a secret. The client makes it, and other members get it in
+voice rooms. Before 142-5, a `hello` with the device id of another account
+moved that device row to the account of the session. Handlers found the caller
+through the device row, so the session then acted as the other account on its
+open connection. The author of a stored message also comes from the device row.
+A test shows the first effect. The effect on the author is read in the code and
+not run.
+
+Since 142-5 a device id never changes its owner:
+
+- A `hello` with a device id of another account closes the connection with
+  code 1008 and the reason "device unavailable". The attachment upload answers
+  HTTP 403 with `device_unavailable`.
+- A handler takes the caller from the session of the connection (`connUser`),
+  and not from the device row.
+- The client then makes a new device id and reloads the page. If another
+  account already took a device row, the row stays with that account.
+
+It is unknown if anyone used the earlier behavior. The server did not log a
+device move.
 
 ### Online guessing and resource exhaustion
 

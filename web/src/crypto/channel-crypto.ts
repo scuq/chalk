@@ -43,8 +43,8 @@ import {
   staleRotationVersion,
   type ChannelKeyRecipients,
 } from "./spacekey-sync";
-import { fetchIdentity, fetchVerifiedChain } from "./identity-sync";
-import { fetchTrustedIdentity, resolveSigner } from "./trust";
+import { fetchVerifiedChain } from "./identity-sync";
+import { fetchTrustedIdentity, resolveSigner, trusted } from "./trust";
 import { chainStanding, type VerifiedGeneration } from "./idgen"; // 83-4
 import {
   loadSpaceKey,
@@ -255,6 +255,7 @@ export class ChannelCrypto {
   // safety-net cap on how long a decrypt waits for the key to settle. Normal
   // resolution is event-driven (ensureChannelKey settling), not this timeout.
   private readonly keyWaitMs: number;
+  private readonly onIdentityRefused: (channelID: string, userID: string) => void;
   // Phase 25: the current key version per channel, as told to us by the server
   // (channels.current_key_version). New encryption uses this version; absence
   // defaults to CURRENT_KEY_VERSION (1). OLD messages still decrypt under the
@@ -287,11 +288,16 @@ export class ChannelCrypto {
   constructor(
     transport: CryptoTransport,
     identity: ChannelCryptoIdentity,
-    opts: { keyWaitMs?: number } = {},
+    opts: {
+      keyWaitMs?: number;
+      /** 142-2: a member got no key because their identity is not the pinned one. */
+      onIdentityRefused?: (channelID: string, userID: string) => void;
+    } = {},
   ) {
     this.transport = transport;
     this.identity = identity;
     this.keyWaitMs = opts.keyWaitMs ?? 8000;
+    this.onIdentityRefused = opts.onIdentityRefused ?? (() => {});
     this.signer = {
       userID: identity.userID,
       ed25519Private: identity.ed25519Private,
@@ -447,9 +453,24 @@ export class ChannelCrypto {
   }
 
   /**
+   * wrapTarget returns the X25519 key to wrap a channel key for (142-2). It is
+   * the only way to choose one. The result is "refused" when the identity of
+   * the member is not the pinned one, and null when the member has no identity.
+   */
+  private async wrapTarget(channelID: string, userID: string): Promise<Uint8Array | "refused" | null> {
+    if (userID === this.identity.userID) return this.identity.x25519Public;
+    const seen = await fetchTrustedIdentity(this.transport, userID);
+    if (!seen) return null;
+    if (trusted(seen.pin)) return seen.identity.x25519Public;
+    this.onIdentityRefused(channelID, userID);
+    return "refused";
+  }
+
+  /**
    * rotateChannelKeyAtomic is the 83-5 first-responder rotation: mint the
-   * next space key, wrap it -- signed -- for EVERY current member including
-   * ourselves, and commit all wraps plus the version bump in one server
+   * next space key, wrap it -- signed -- for every current member including
+   * ourselves, except a member whose identity is not the pinned one (142-2),
+   * and commit all wraps plus the version bump in one server
    * transaction against `expectedVersion`. Nobody special is required; any
    * member holding the key can be the next sender.
    *
@@ -458,6 +479,9 @@ export class ChannelCrypto {
    *            caller fetches that version's wrap through the normal path
    *   failed   a member's identity could not be fetched, or the request
    *            failed for another reason -- nothing was committed
+   *
+   * A refused member is named in `omitted` and gets no wrap. The server
+   * accepts the request only if the wraps and `omitted` are the whole roster.
    *
    * Wraps are built BEFORE the request and never published piecemeal: that
    * is what makes a mixed key generation impossible (R16-2).
@@ -470,17 +494,23 @@ export class ChannelCrypto {
     const newVersion = expectedVersion + 1;
     const sk = generateSpaceKey();
     const wraps: Array<{ recipientID: string; wrap: WrappedKey }> = [];
+    const omitted: string[] = [];
     const seen = new Set<string>();
     for (const m of members) {
       if (seen.has(m)) continue;
       seen.add(m);
-      let pub: Uint8Array | undefined;
+      let pub: Uint8Array | "refused" | null;
       try {
-        pub = m === this.identity.userID ? this.identity.x25519Public : (await fetchIdentity(this.transport, m))?.x25519Public;
+        pub = await this.wrapTarget(channelID, m);
       } catch {
-        pub = undefined;
+        pub = null;
       }
-      if (!pub) return { kind: "failed" }; // the roster must be covered exactly
+      if (pub === "refused") {
+        // 142-2: named in the request, so the server can still compare the roster exactly.
+        omitted.push(m);
+        continue;
+      }
+      if (!pub) return { kind: "failed" }; // every member needs a wrap or a name in omitted
       wraps.push({
         recipientID: m,
         wrap: await wrapSpaceKey(sk, pub, { channelID, keyVersion: newVersion, recipientID: m }, this.signer),
@@ -488,7 +518,7 @@ export class ChannelCrypto {
     }
     let confirmed: number;
     try {
-      confirmed = await rotateChannelKeyAtomic(this.transport, channelID, expectedVersion, wraps);
+      confirmed = await rotateChannelKeyAtomic(this.transport, channelID, expectedVersion, wraps, omitted);
     } catch (err) {
       const current = staleRotationVersion(err);
       if (current !== null || (err instanceof Error && err.message.includes("stale_key_version"))) {
@@ -965,10 +995,8 @@ export class ChannelCrypto {
       if (held.has(m) && !(typeof suite === "number" && suite < CURRENT_WRAP_SUITE)) continue;
       try {
         // Our own slot needs no identity fetch; peers are resolved as before.
-        const recipientPub =
-          m === this.identity.userID
-            ? this.identity.x25519Public
-            : (await fetchIdentity(this.transport, m))?.x25519Public;
+        const recipientPub = await this.wrapTarget(channelID, m);
+        if (recipientPub === "refused") continue; // 142-2: until the user confirms the new identity
         if (!recipientPub) continue; // peer hasn't published an identity yet; rewrap later
         const wrap = await wrapSpaceKey(
           sk,

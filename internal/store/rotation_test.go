@@ -154,3 +154,42 @@ func TestRotateChannelKeyAtomic(t *testing.T) {
 		t.Fatalf("solo rotate: v=%d err=%v", v, err)
 	}
 }
+
+// 142-2: a responder can leave out members whose identity it does not trust,
+// but only by name: wraps and omitted members together are the exact roster.
+func TestRotateChannelKeyOmitsNamedMembers(t *testing.T) {
+	pool := openProbeDB(t, "chalk_probe_rotation_omit")
+	s := &Store{Pool: pool}
+	ctx := context.Background()
+	seedRotation(t, pool)
+	for name, c := range map[string]struct {
+		wraps   []RotationWrap
+		omitted []uuid.UUID
+	}{
+		"not named":       {[]RotationWrap{wrap(rtAlice, 1), wrap(rtBob, 1)}, nil},
+		"wrapped as well": {[]RotationWrap{wrap(rtAlice, 1), wrap(rtBob, 1)}, []uuid.UUID{rtBob}},
+		"named twice":     {[]RotationWrap{wrap(rtAlice, 1)}, []uuid.UUID{rtBob, rtBob}},
+		"stranger":        {[]RotationWrap{wrap(rtAlice, 1), wrap(rtBob, 1)}, []uuid.UUID{uuid.New()}},
+		"the caller":      {[]RotationWrap{wrap(rtBob, 1), wrap(rtCarol, 1)}, []uuid.UUID{rtAlice}},
+		"too few":         {[]RotationWrap{wrap(rtAlice, 1)}, []uuid.UUID{rtBob}},
+	} {
+		if _, err := s.RotateChannelKeyAtomic(ctx, rtChan, rtAlice, 1, c.wraps, 4096, c.omitted...); !errors.Is(err, ErrRosterMismatch) {
+			t.Errorf("%s: want ErrRosterMismatch, got %v", name, err)
+		}
+	}
+	// A row parked for the omitted member would block the later handout.
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO channel_keys (channel_id, key_version, recipient_id, wrap_suite, wrap_blob, created_at)
+		 VALUES ($1, 2, $2, 2, $3, now())`, rtChan, rtCarol, bytes.Repeat([]byte{9}, 188)); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.RotateChannelKeyAtomic(ctx, rtChan, rtAlice, 1, []RotationWrap{wrap(rtAlice, 5), wrap(rtBob, 5)}, 4096, rtCarol)
+	if err != nil || v != 2 {
+		t.Fatalf("rotate: v=%d err=%v", v, err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM channel_keys WHERE channel_id = $1 AND key_version = 2 AND recipient_id = $2`,
+		rtChan, rtCarol).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("omitted member holds %d rows, err=%v", n, err)
+	}
+}
