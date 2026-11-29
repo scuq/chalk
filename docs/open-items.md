@@ -27,8 +27,10 @@ A fix for a device id and an identity that changed their owner, and for channel
 keys that went to a replaced identity. Record in
 [phases/PHASE-142-PINS.md](phases/PHASE-142-PINS.md).
 
-- Slices 142-1 to 142-5 shipped in v0.13.1, with phase 140 as built (slices
-  140-1 to 140-3b). Slices 140-4 to 140-9 come later.
+- Slices 142-1 to 142-5 shipped in v0.13.1, with the slices of phase 140
+  that were built at that time (140-1 to 140-3b). This line is a record of
+  that release, not the state today. For the state today, see the phase 140
+  section.
 - Slice 142-4 closed D4: the voice fingerprint check of both engines reads the
   key through the pin store for a member. A guest has no pins and trusts the
   first key of each person in the session. This is a limit.
@@ -238,7 +240,7 @@ The call of the iOS app moves from the web view into Swift. Record in
   long PiP, a speaker change with real voices, a physical iPad, and other
   browsers as the other side. Hardware H.264 decoding is not confirmed,
   because the run did not record the codec. The record is in the phase doc.
-- Slices 140-4, 140-7, 140-8, and 140-9 are not started.
+- Slices 140-4, 140-7, 140-8, and 140-9 are not started. Decision of the owner, 29 November 2026: slice 140-9 (the switch for release builds) comes before 140-7 (background blur) and 140-8 (screen share from the phone). Slice 140-4 stays before 140-9. Background blur and screen share from the phone are not part of the first release of the native engine. Before the switch, a parity check must show what the native engine cannot do.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
 

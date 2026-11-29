@@ -13,7 +13,8 @@ Decisions from the owner:
 - A native SwiftUI call screen replaces the phone call view of the page. The page computes the complete view model, and Swift draws it and reports taps. Chat, crypto, settings, and signaling stay in the page (option B, see "Call screen").
 - The WebRTC library is the prebuilt Swift package `stasel/WebRTC`, at the current stable version, with its checksum.
 - No web-only fix for the stutter comes first.
-- Voice-activity mode, background blur, and screen share are part of the first version.
+- Voice-activity mode is part of the first version. Background blur and screen share from the phone are not. Decision of 29 November 2026: slice 140-9 (the switch for release builds) comes before slices 140-7 and 140-8. The slice numbers stay. Slice 140-4 stays before 140-9. Reason: people get native calls and PiP sooner.
+- Before the switch, a parity check must show what calls in the app can do with the web engine that the native engine cannot.
 - CallKit and PushKit stay rejected, because chalk has no ring.
 - The macOS app and all other clients keep the web engine.
 
@@ -57,7 +58,7 @@ New folder `ios/chalk/Call/` (iOS target only):
 - `CallRules.swift`: Foundation-only types for the operation parser, the gate, and the event names. The tests cover this file.
 
 New target `chalkBroadcast`: a ReplayKit broadcast extension that sends the screen frames to the app through an app group.
-The first version sends the screen video only, not the program audio.
+The first version of the extension sends the screen video only, not the program audio.
 
 ### The seam
 
@@ -136,7 +137,7 @@ The parked media of a dropped WebSocket stays in Swift for the same 30 s that `p
 - A self-built WebRTC framework. The prebuilt package `stasel/WebRTC` is the choice.
 - The LiveKit package. The prebuilt package is the choice.
 - CallKit and PushKit. chalk has no ring, and the reasons of phase 136 stay (see [PHASE-136-IOS.md](PHASE-136-IOS.md)).
-- Dropping voice-activity mode, background blur, or screen share on iOS. All three are in the first version.
+- Dropping voice-activity mode, background blur, or screen share on iOS. Voice-activity mode is in the first version. Background blur and screen share from the phone follow after the switch, in slices 140-7 and 140-8.
 
 This phase retires the rejection "Native WebRTC in Swift" of phase 136.
 That rejection gave two reasons: a copy of `web/src/voice/`, and key handling outside the page.
@@ -157,11 +158,12 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
 | 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
 | 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, device run passed, six checks open (see "140-6 record") |
-| 140-7 | Background blur. | not started |
-| 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
-| 140-9 | Parked media, page reload, then the switch: the mark in release builds, and the remaining paperwork. | not started |
+| 140-7 | Background blur. It comes after 140-9 and is not part of the first release of the native engine. | not started |
+| 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It comes after 140-9 and is not part of the first release of the native engine. | not started |
+| 140-9 | Parked media, page reload, a parity check, then the switch: the mark in release builds, and the remaining paperwork. It comes before 140-7 and 140-8. | not started |
 
-The native engine stays off in release builds until the last slice.
+The native engine stays off in release builds until slice 140-9. Slices 140-7 and 140-8 follow the switch.
+The parity check of slice 140-9 lists what calls in the app can do with the web engine that the native engine cannot. Until slices 140-7 and 140-8 are built, this list includes background blur and screen share from the phone.
 Only a DEBUG build adds the `chalkCall` and `chalkCallView` message handlers.
 The development machine has no Swift toolchain, so the owner compiles each slice on the Mac before the next slice starts.
 
