@@ -141,4 +141,30 @@ struct CallRulesTests {
         #expect(CallEvent.camera(running: false)["running"] as? Bool == false)
         #expect([1_500_000, 900_000, 800_000, 300_000].map(CallProtocol.cameraScale) == [1, 1, 2, 4])
     }
+
+    @Test func theCameraGateClosesForGoodAndSendsOnlySafeBuffers() throws {
+        final class Sink: NSObject, RTCVideoCapturerDelegate {
+            var frames: [RTCVideoFrame] = []
+            func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) { frames.append(frame) }
+        }
+        let sink = Sink()
+        let gate = CameraGate(sink: sink)
+        let source = RTCVideoCapturer(delegate: gate)
+        let picture = RTCVideoFrame(buffer: try #require(CameraGate.buffer(width: 1280, height: 720, luma: { _, _ in 99 })), rotation: ._90, timeStampNs: 1)
+        gate.capturer(source, didCapture: picture)
+        #expect(sink.frames.isEmpty)
+        gate.setOpen(true)
+        gate.sendBlack(source)
+        gate.capturer(source, didCapture: picture)
+        #expect(sink.frames.count == 1)
+        gate.setOpen(false)
+        gate.sendBlack(source)
+        gate.capturer(source, didCapture: picture)
+        #expect(sink.frames.count == 2)
+        let black = try #require(sink.frames.last)
+        #expect(black.width == 1280 && black.height == 720 && black.rotation == ._90)
+        // A larger I420 buffer writes past the end of the buffer of the H.264 encoder.
+        #expect(black.buffer is RTCCVPixelBuffer)
+        #expect(FrameWatcher.isBlack(black.buffer.toI420()))
+    }
 }

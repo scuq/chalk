@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built, and its device checks are open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its device run of 29 November 2026 found a crash, and the fix is built. Device checks are open (see "140-5c record"). Slices 140-4 and 140-6 to 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -154,7 +154,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-4 | Microphone processing: input gain, voice-activity gate, level meter. The gate is a port of `nextGate` in `vad.ts` with the same test vectors. | not started |
 | 140-5a | The native call screen. | built, device run passed, five checks open (see "140-5a record") |
 | 140-5b | Receive video: a `recvonly` m-line, liveness, and a Metal view. | built, device run passed, six checks open (see "140-5b record") |
-| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, device check open (see "140-5c record") |
+| 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, device checks open (see "140-5c record") |
 | 140-6 | PiP: automatic when the app goes to the background with video on, and a button on the tile. | not started |
 | 140-7 | Background blur. | not started |
 | 140-8 | Screen share: the tile of a remote share, and the `chalkBroadcast` extension for the local screen. | not started |
@@ -790,11 +790,12 @@ It is in Debug builds only until slice 140-9, so it has no `CHANGELOG.md` entry.
 - The self-view is mirrored for the front camera only. It is in the corner or on the own card.
 - Camera off, the app in the background, and leave close the camera.
 - Camera off and the background send black pictures. A track without frames freezes on the other side.
+- A black picture is a pixel buffer with the size and the rotation of the last camera picture, never an I420 buffer. `CameraGate` sends it (see "Device run and crash").
 - The page announces the background and the return with `video_on`.
 - The budget uses `divideBudget` of the web engine, with the join probe. One peer gets at most 1.5 Mbit/s.
   The app halves the picture size below 900 kbit/s, and quarters it below 350 kbit/s.
 - The capture is 720p at 30 frames each second.
-- The app sets no codec preference (VP8 in the test), so the phone can encode in software. Heat is a device check.
+- The app sets no codec preference. The simulator run used VP8. On the phone, H.264 hardware encoding was in use.
 - In the simulator, a generated moving bar stands for the camera. It is compiled for the simulator only.
 
 ### Bridge
@@ -825,9 +826,6 @@ Both bridge versions stay 1, because the additions are not breaking.
   - both cameras at once with the corner view, in landscape
 - No crash.
 - Not tested:
-  - a real camera
-  - the orientation of a real picture
-  - heat
   - the limits of the budget under load
   - more than one other person
   - receivers in Firefox or Safari
@@ -860,3 +858,56 @@ Both bridge versions stay 1, because the additions are not breaking.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, slice 140-3b added two requests, and slice 140-5a added the `chalkCallView` handler. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` read the identity with `fetchIdentity` and not through the pin store. Slice 142-4 fixed this for both engines: they now get the key through `peerKey`, and a member uses the pin store. A guest trusts the first key of each person in the session. The native engine in the iOS app was not run with a replaced identity.
 - A call through the TURN relay is not tested, because the test network could not reach the relay (see "140-3b record"). The candidate fix is not tested where only a relay path exists.
+
+### Device run and crash
+
+The device run was on 29 November 2026, on an iPhone 17 Pro, with a Debug build.
+Steps 1 to 9 passed:
+
+- Camera
+- Orientation
+- Flip
+- Mirror
+- Both cameras
+- Off and on
+- Background
+- Lock
+- 5 min with both cameras: smooth, and the phone was not warm
+
+Step 10 (a phone call that was declined) crashed the app.
+Xcode held the app, so it looked frozen.
+Steps 11 and 12 (rejoin with the camera on, and the camera indicator after leave) were not tested.
+
+The crash was on the thread `VideoEncoderQueue`, with `EXC_BAD_ACCESS`.
+The H.264 encoder of WebRTC (`RTCVideoEncoderH264`) copies an I420 picture into its pixel buffer without a check of the size.
+The black picture of this slice was I420 640x360, and the encoder was set to a smaller picture.
+So the copy wrote past the end of the buffer.
+The encoder scales a `CVPixelBuffer` correctly.
+
+Two checks support this cause:
+
+- The machine code of the encoder.
+- A temporary test that gives a large I420 picture to the encoder. The app crashed. The same size as a pixel buffer did not crash.
+
+A smaller overrun does not crash and corrupts memory.
+So a run without a crash proves nothing.
+The earlier passes of camera off, background, and lock (VP8 in the simulator, H.264 on the phone) must be read in that light.
+Why only step 10 crashed is unknown.
+
+The fix has three parts:
+
+- Black pictures are pixel buffers with the size and the rotation of the last camera picture.
+- `CameraGate` drops late camera pictures after close.
+- `CameraGate` lets only one thread send at a time.
+
+Rule for later slices, blur (140-7) and screen share (140-8): never give an I420 buffer to a video source that is sent.
+
+After the fix, 66 Swift tests pass, and the simulator camera run passed again.
+
+Open device checks:
+
+- A declined phone call, and an answered one
+- Unmute after the phone call
+- Rejoin with the camera on
+- The camera indicator after camera off, and after leave
+- Camera off, background, and lock, once more

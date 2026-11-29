@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The device checks of 140-5c are open.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-5a, 140-5b, and 140-5c are built. The device checks of 140-1, 140-3a, 140-3b, 140-5a, and 140-5b passed, except open checks of 140-5a and 140-5b. The device run of 140-5c found a crash, which is fixed. Six device checks of 140-5c are open.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -175,12 +175,18 @@ The call of the iOS app moves from the web view into Swift. Record in
   the camera copy down while a share runs.
 - Slice 140-5c is built: a native call sends the own camera, with a flip
   between the front and the back camera and a bit rate budget, in Debug builds
-  only. Simulator runs passed against a browser bot. Eight device checks are
-  open: the permission question, both cameras, an upright picture in both
-  orientations, the mirror in the self-view only, background and lock, a system
-  phone call, heat after 5 min, and the camera indicator off after camera off
-  and after leave. The diagnostics drawer for a native call moves to 140-9. The
-  record is in the phase doc.
+  only. Simulator runs passed against a browser bot. The device run of 29
+  November 2026 (iPhone 17 Pro, Debug build) passed the camera, the orientation,
+  the flip, the mirror, both cameras, off and on, background, lock, and 5 min
+  with both cameras (smooth, the phone was not warm). A declined phone call
+  crashed the app. The H.264 encoder of WebRTC copies an I420 picture without a
+  check of the size, and the black picture was I420. The fix sends black
+  pictures as pixel buffers. Rule for slices 140-7 and 140-8: never give an
+  I420 buffer to a video source that is sent. Open device checks: a declined
+  phone call and an answered one, unmute after it, rejoin with the camera on,
+  the camera indicator after camera off and after leave, and camera off,
+  background, and lock once more. The diagnostics drawer for a native call moves
+  to 140-9. The record is in the phase doc.
 - Slices 140-4 and 140-6 to 140-9 are not started.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
