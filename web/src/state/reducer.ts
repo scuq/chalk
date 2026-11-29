@@ -672,6 +672,23 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     }
 
+    case "restore_place": {
+      // 143-2: the target must exist, and a selection of the user wins. The
+      // pick stays automatic, so a restore never joins a call.
+      const ch = state.channels[action.channelID];
+      if (!ch || ch.channelType === "voice") return state;
+      if (!state.activeChannelAutoPicked) return state;
+      return {
+        ...state,
+        activeChannelID: action.channelID,
+        openThread: null,
+        // 53-1: every session starts parked, so a restore must unpark.
+        parked: false,
+        parkedReturn: null,
+        unreadMarks: markForChannel(state.unread, action.channelID),
+      };
+    }
+
     case "set_active_channel":
       // No-op if same. Switching to a channel triggers fetch_history
       // via a useEffect in App.tsx; reducer stays pure.

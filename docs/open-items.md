@@ -9,6 +9,7 @@ Latest release: **v0.14.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 143 is in progress. Slices 143-1, 143-2, and 143-3 are built, 143-4 is not started, and the device checks are open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
@@ -20,6 +21,34 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 143 — iosplace: IN PROGRESS, 143-1 to 143-3 built
+
+The iOS app reloads a stopped page under a rule, the phone reopens the chat and
+the row where the reader was, and the scroll of the feed is measured. Record in
+[phases/PHASE-143-IOSPLACE.md](phases/PHASE-143-IOSPLACE.md).
+
+- Slices 143-1, 143-2, and 143-3 are built. The checks ran on the iPhone 17
+  simulator only. The device checks of all three are open. The list is in the
+  phase doc.
+- Slice 143-2 also fixes a tap on a notification that reaches the app while the
+  page loads. The measurement used a page that reloaded after a crash. A real tap
+  and a real cold start did not run.
+- Not run: an iPad, and a real push tap.
+- Open point of 143-1: in light mode the cover is white, and it shows as a flash
+  over the dark theme. The owner chooses.
+- Open point of 143-1: `MacWebView` of the Mac app has the same unlimited reload.
+  The plan does not name it, so it is not changed.
+- Open point of 143-3: images that load above a reader with a still finger did
+  not run, because no write happened.
+- Open decision on 143-4: the simulator shows that WebKit takes back a scroll
+  write during a touch or a glide. This contradicts the plan line "Do not delay
+  the prepend correction". A candidate is to hold an older page out of the DOM
+  until the scroll phase is idle, to request it earlier, and to hold the keep
+  corrections until idle. It is not decided. The device run must give the same
+  result first.
+- `reentry-landing` failed in setup by a click timeout in some runs, on HEAD and
+  on the 143 builds. The cause is unknown.
 
 ## Phase 142 — pins: SHIPPED in v0.13.1, phone checks open
 

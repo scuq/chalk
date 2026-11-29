@@ -10,6 +10,8 @@ struct ContentView: View {
         if let server = model.server {
             ChalkWebView(server: server, onFailure: { reason in
                 model.loadFailed(reason)
+            }, onStopped: {
+                model.pageStopped()
             }, onSwitchServer: {
                 model.chooseServer()
             }, callScreen: call)

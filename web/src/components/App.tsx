@@ -39,6 +39,7 @@ import {
 import { installIOSOpenListener, reconcileNativePush, setNativeBadge } from "../notify/ios-push";
 import { iosShellPresent, nativeShellBridge, requestServerSwitch } from "../ios-shell";
 import { wakeKey, wakeSet } from "../chat/reminder-wake"; // 87-7
+import { clearPlace, loadPlace, placeOpens, savePlace, type Place } from "../chat/place"; // 143-2
 import { parseOpenURL } from "../sw-logic";
 import { titleController } from "../notify/title";
 import { actionsFor, resolvePriority, type RulesConfig } from "../notify/rules";
@@ -716,6 +717,9 @@ export function App() {
   const jumpReminderRef = useRef<((reminderID: string) => void) | null>(null);
   const openFromNotification = useCallback(
     (nav: { channelID?: string; threadID?: string; reminderID?: string }) => {
+      // 143-2: a target replaces the place, also before the channel list arrives.
+      placeCheckedRef.current = true;
+      setPlace(null);
       if (nav.reminderID) {
         jumpReminderRef.current?.(nav.reminderID);
         return;
@@ -745,6 +749,47 @@ export function App() {
       history.replaceState(history.state, "", location.pathname + location.hash);
     }
   }, []);
+  // 143-2: the place that the message list must restore, or null.
+  const [place, setPlace] = useState<Place | null>(null);
+  // A page load restores once, on the first channel list.
+  const placeCheckedRef = useRef(false);
+  // The place is kept only while the chat is on the phone screen.
+  const placeShown =
+    zuckerActive && zuckerScreen === "chat" && !state.parked && state.authStage === "authed";
+  const placeCtxRef = useRef({ list: false, shown: placeShown, userID: "" });
+  placeCtxRef.current = {
+    list: zuckerActive && zuckerScreen === "list",
+    shown: placeShown,
+    userID: state.user?.id ?? "",
+  };
+  const placeWasShownRef = useRef(false);
+  useEffect(() => {
+    if (placeWasShownRef.current && !placeShown) {
+      clearPlace();
+      setPlace(null);
+    }
+    placeWasShownRef.current = placeShown;
+  }, [placeShown]);
+  useEffect(() => {
+    if (place && place.channelID !== state.activeChannelID) setPlace(null);
+  }, [place, state.activeChannelID]);
+  const onPlaceDone = useCallback(() => setPlace(null), []);
+  const restorePlace = (channels: readonly { id: string; channelType: string }[]) => {
+    const { list, userID } = placeCtxRef.current;
+    if (placeCheckedRef.current || userID === "") return;
+    placeCheckedRef.current = true;
+    // A notification or reminder target wins, and so does a screen that the user opened.
+    if (!list || pendingOpenRef.current) return;
+    const p = loadPlace(userID);
+    if (!p) return;
+    if (!placeOpens(channels.find((c) => c.id === p.channelID))) {
+      clearPlace();
+      return;
+    }
+    dispatch({ kind: "restore_place", channelID: p.channelID });
+    setPlace(p);
+    setZuckerScreen("chat");
+  };
   // 65-9: wait until state holds the channel, then open the target once.
   // A reminder target has no channelID. The 87-8 effect that follows the
   // wake set opens it.
@@ -2719,7 +2764,10 @@ export function App() {
     // 65-7: a click on a push notification, with chalk open, goes to the same place.
     const offWeb = installPushOpenListener(openFromNotification);
     // 136-4d: a tap on a notification of the iOS app goes to the same place.
-    const offIOS = installIOSOpenListener(openFromNotification);
+    const offIOS = installIOSOpenListener(openFromNotification, (t) => {
+      // 143-2: the tap started the page. The target waits for its channel.
+      pendingOpenRef.current = t;
+    });
     return () => {
       offWeb();
       offIOS();
@@ -3514,6 +3562,8 @@ export function App() {
           kind: "channels_loaded",
           channels,
         });
+        // 143-2: in the same tick, so the automatic pick loads no history.
+        restorePlace(channels);
         // 30-5: seed sidebar occupancy for every voice room. The channel
         // list is (re)fetched on every connect, so this also refreshes
         // rosters after a reconnect; joined/left/state pushes keep them
@@ -5908,6 +5958,8 @@ export function App() {
     // 87-2: the local set holds previews in plaintext. The sealed blob on the
     // server restores it at the next login. A change not yet uploaded is lost.
     if (state.user?.id) clearReminders(state.user.id);
+    clearPlace(); // 143-2
+    setPlace(null);
     dispatch({ kind: "auth_logged_out" });
   };
 
@@ -7194,6 +7246,14 @@ export function App() {
               onLoadOlder={onLoadOlder}
               historyComplete={!!state.historyComplete[activeChannel.id]}
               oldestSeq={oldestLoadedSeq}
+              // 143-2: the place of the reader.
+              place={place}
+              onPlaceDone={onPlaceDone}
+              onPlace={(spot) => {
+                const { shown, userID } = placeCtxRef.current;
+                if (!shown || userID === "") return;
+                savePlace({ ...spot, userID, channelID: activeChannel.id, at: Date.now() });
+              }}
               // 33-4: channelID drives the "land on entry" scroll; the mark
               // is the frozen unread window the divider is drawn from.
               channelID={activeChannel.id}

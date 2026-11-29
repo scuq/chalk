@@ -13,6 +13,7 @@ import {
   nextEmptyStreak,
   unreadRunFits,
 } from "../chat/history-paging";
+import { findPlace, PLACE_WRITE_MS, type Place, type PlaceSpot } from "../chat/place"; // 143-2
 import type {
   LastSeenMap,
   Message,
@@ -232,7 +233,8 @@ function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
 // 33-5: where the view should stay while the feed is still settling.
 // "divider" and "end" are the two landing targets; null means the user has
 // taken over and nothing should move the view but the user.
-type Anchor = "divider" | "end" | null;
+// 143-2: "place" is the row of a restored place.
+type Anchor = "divider" | "end" | "place" | null;
 
 // 76-3: does the divider deserve the view at all? Only when the unread run is
 // taller than the screen; a short run is visible from the bottom anyway, and
@@ -340,8 +342,11 @@ function scrollToAnchor(
   divider: HTMLElement | null,
   end: HTMLElement | null,
   scroller: HTMLElement | null,
+  place: KeepAnchor | null,
 ) {
-  if (anchor === "divider" && divider) {
+  if (anchor === "place" && place && scroller) {
+    scroller.scrollTop += placeDelta(place, scroller);
+  } else if (anchor === "divider" && divider) {
     scrollToDivider(divider, scroller);
   } else if (anchor !== null) {
     scrollToEnd(end, scroller, "auto");
@@ -356,8 +361,10 @@ function anchorGap(
   anchor: Anchor,
   divider: HTMLElement | null,
   scroller: HTMLElement | null,
+  place: KeepAnchor | null,
 ): number {
   if (!scroller) return 0;
+  if (anchor === "place" && place) return placeDelta(place, scroller);
   if (anchor === "divider" && divider) {
     const offset =
       divider.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
@@ -376,6 +383,12 @@ function anchorGap(
 interface KeepAnchor {
   row: HTMLElement;
   offset: number;
+}
+
+// 143-2: the scroll that puts the row of a place back at its offset.
+function placeDelta(place: KeepAnchor, scroller: HTMLElement): number {
+  const top = place.row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  return top - place.offset;
 }
 
 // Which row is that? The one under the top edge of the scrollport, found by
@@ -573,6 +586,13 @@ interface Props {
   onLoadOlder?: () => void;
   historyComplete?: boolean;
   oldestSeq?: number | null;
+  // 143-2: where the reader was before the page started again, or null. The
+  // list calls onPlaceDone when the place is spent: the reader touched the
+  // feed, the row is not there, or the place is at the bottom. onPlace gets
+  // the spot of the reader.
+  place?: Place | null;
+  onPlaceDone?: () => void;
+  onPlace?: (spot: PlaceSpot) => void;
 }
 
 // 45-3: how many scratchpad rows are kept in the DOM. Well past what any
@@ -601,7 +621,7 @@ function fmtTimeAs(d: Date, fmt: "hms" | "hm" | "relative", now: Date): string {
   return fmtRelative(d, now);
 }
 
-export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete, oldestSeq }: Props) {
+export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete, oldestSeq, place, onPlaceDone, onPlace }: Props) {
   const messages = ephemeral ? allMessages.slice(-EPHEMERAL_MAX_ROWS) : allMessages;
   const endRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -632,13 +652,87 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // somewhere other than the bottom -- the row they are reading from, and its
   // offset in the scrollport. See KeepAnchor.
   const keepRef = useRef<KeepAnchor | null>(null);
+  // Pages the landing has spent looking for context above the divider, or for
+  // the row of a place (143-2).
+  const landingPagesRef = useRef(0);
+  // 143-2: the row of the place, if the feed holds it. At the bottom, the
+  // normal landing applies. A place at the bottom is spent at once.
+  const placeHere = place && place.channelID === channelID && !place.atBottom ? place : null;
+  const sight = placeHere
+    ? findPlace(
+        messages,
+        placeHere.seq,
+        oldestSeq ?? null,
+        !!historyComplete,
+        landingFillAllowed(landingPagesRef.current),
+      )
+    : null;
+  const placeStep = sight === null ? "" : sight.kind === "row" ? sight.id : sight.kind;
+  // The observers and timers outlive renders, so they read these refs.
+  const placeRowRef = useRef<{ id: string; offset: number } | null>(null);
+  placeRowRef.current =
+    placeHere && sight?.kind === "row" ? { id: sight.id, offset: placeHere.offset } : null;
+  const placeRow = (): KeepAnchor | null => {
+    const p = placeRowRef.current;
+    if (!p) return null;
+    const row = rootRef.current?.querySelector<HTMLElement>(`[data-message-id="${p.id}"]`);
+    return row ? { row, offset: p.offset } : null;
+  };
+  const placeStepRef = useRef("");
+  const onPlaceRef = useRef(onPlace);
+  onPlaceRef.current = onPlace;
+  const onPlaceDoneRef = useRef(onPlaceDone);
+  onPlaceDoneRef.current = onPlaceDone;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  // 143-2: report where the reader is. A landing that still looks for its row has no spot.
+  const reportPlace = () => {
+    const report = onPlaceRef.current;
+    if (!report || landedRef.current === null || landedRef.current !== (channelID ?? null)) return;
+    if (anchorRef.current === "place" && placeRowRef.current === null) return;
+    const sc = scrollParentOf(rootRef.current);
+    if (!sc) return;
+    if (isNearBottom(sc)) {
+      report({ seq: 0, offset: 0, atBottom: true });
+      return;
+    }
+    const keep = topRowAnchor(rootRef.current, sc);
+    const id = keep?.row.dataset.messageId;
+    const seq = messagesRef.current.find((m) => m.id === id)?.seq ?? 0;
+    if (keep && seq > 0) report({ seq, offset: keep.offset, atBottom: false });
+  };
+  const reportPlaceRef = useRef(reportPlace);
+  reportPlaceRef.current = reportPlace;
+  const placeTimerRef = useRef<number | null>(null);
+  const reportPlaceSoon = () => {
+    if (placeTimerRef.current !== null || !onPlaceRef.current) return;
+    placeTimerRef.current = window.setTimeout(() => {
+      placeTimerRef.current = null;
+      reportPlaceRef.current();
+    }, PLACE_WRITE_MS);
+  };
+  useEffect(() => {
+    if (ephemeral || !channelID) return;
+    const now = () => reportPlaceRef.current();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") now();
+    };
+    window.addEventListener("pagehide", now);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", now);
+      document.removeEventListener("visibilitychange", hidden);
+      if (placeTimerRef.current !== null) window.clearTimeout(placeTimerRef.current);
+      placeTimerRef.current = null;
+    };
+  }, [channelID, ephemeral]);
   // 79-10: reapplyAnchor puts the view back on the held anchor. It does
   // nothing if the landing phase is off (no anchor, or the reader touched the
   // screen) or if the view is already on the anchor.
   const reapplyAnchor = (scroller: HTMLElement | null) => {
-    const gap = anchorGap(anchorRef.current, dividerRef.current, scroller);
+    const gap = anchorGap(anchorRef.current, dividerRef.current, scroller, placeRow());
     if (!landingHoldNeeded(anchorRef.current, touchedRef.current, gap)) return;
-    scrollToAnchor(anchorRef.current, dividerRef.current, endRef.current, scroller);
+    scrollToAnchor(anchorRef.current, dividerRef.current, endRef.current, scroller, placeRow());
   };
   // 79-10: A landing write in the mount commit can take effect late, or not
   // at all, on a phone. holdLanding checks the view again on the next frame
@@ -807,6 +901,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       // event. Put the view back. Our own instant writes land on the anchor,
       // so they cause no write here.
       reapplyAnchor(sc);
+      reportPlaceSoon();
     };
     // Release the anchor on a real user gesture, not on scroll events --
     // our own programmatic scrolls fire those too, and couldn't be told
@@ -821,6 +916,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       if (anchorRef.current !== null && !pinnedRef.current) {
         keepRef.current = topRowAnchor(rootRef.current, sc);
       }
+      // 143-2: the reader takes over, so the place is spent.
+      if (anchorRef.current === "place") onPlaceDoneRef.current?.();
       anchorRef.current = null;
       touchedRef.current = true;
     };
@@ -860,6 +957,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
           dividerRef.current,
           endRef.current,
           scrollParentOf(el),
+          placeRow(),
         );
         return;
       }
@@ -871,7 +969,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       // still honestly says "following the feed", and following means
       // staying at the end through that growth.
       if (pinnedRef.current) {
-        scrollToAnchor("end", dividerRef.current, endRef.current, scrollParentOf(el));
+        scrollToAnchor("end", dividerRef.current, endRef.current, scrollParentOf(el), null);
         return;
       }
       // 79-4: anchor released AND parked mid-feed -- the reader is reading.
@@ -968,6 +1066,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // A gesture, or a dropped anchor (the flash target), ends the landing
     // phase.
     const relanding = landedRef.current === (channelID ?? null);
+    const placeChanged = placeStepRef.current !== placeStep;
+    placeStepRef.current = placeStep;
     if (!relanding || (!touchedRef.current && anchorRef.current !== null)) {
       if (!relanding) {
         landedRef.current = channelID ?? null;
@@ -986,10 +1086,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         previous,
         divider !== null,
         () => divider !== null && dividerEarnsTheScroll(divider, endRef.current, scroller),
+        placeStep !== "" && placeStep !== "gone",
       );
       landedWithDividerRef.current = divider !== null;
-      const landOnDivider = target === "divider";
-      pinnedRef.current = !landOnDivider;
+      pinnedRef.current = target === "end";
       // 79-2: hold the target the landing actually used, not "divider
       // whenever one exists". A divider that did not earn the scroll left the
       // anchor claiming the divider anyway, and every later application
@@ -1001,8 +1101,9 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       // scrolled by an image finishing. The cost is landing at the bottom of a
       // run that turns out to be taller than the screen, which still leaves
       // the newest message in view and the divider a scroll away.
-      anchorRef.current = landOnDivider ? "divider" : "end";
-      scrollToAnchor(anchorRef.current, dividerRef.current, endRef.current, scroller);
+      anchorRef.current = target;
+      scrollToAnchor(target, dividerRef.current, endRef.current, scroller, placeRow());
+      reportPlaceSoon();
       // 79-10: Check the landing again after the write. See holdLanding.
       return holdLanding();
     }
@@ -1012,14 +1113,16 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // may re-aim the view at the newest message. pinnedRef is derived from
     // scroll events, and a scrollback page prepending under the landing
     // moves the offset without the reader touching anything.
-    if (anchorRef.current === "divider") return undefined;
+    if (anchorRef.current === "divider" || anchorRef.current === "place") return undefined;
+    // 143-2: a place that ends is not a new message.
+    if (placeChanged) return undefined;
     if (!pinnedRef.current) return undefined;
     // Re-arm the anchor: we're following the feed, so keep following it
     // while this message's images resolve.
     anchorRef.current = "end";
     scrollToEnd(endRef.current, scrollParentOf(rootRef.current), "smooth");
     return undefined;
-  }, [messages.length, channelID, dividerIndex, ephemeral]);
+  }, [messages.length, channelID, dividerIndex, ephemeral, placeStep]);
 
   // 49-1: "show message" -- scroll the flash target into view once it
   // exists. Declared after the landing effect so a channel-switch-and-jump
@@ -1056,8 +1159,6 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   const [olderWaiting, setOlderWaiting] = useState(false);
   const [autoBlocked, setAutoBlocked] = useState(false);
   const emptyStreakRef = useRef(0);
-  // Pages the landing has spent looking for context above the divider.
-  const landingPagesRef = useRef(0);
   const headsAtRequestRef = useRef(0);
   const prevOldestRef = useRef<number | null>(null);
   const prevHeightRef = useRef<number | null>(null);
@@ -1101,12 +1202,21 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // cursor older than the whole channel would otherwise keep the divider on
     // the first row page after page, all the way to the beginning.
     let landingSpent = false;
-    if (anchorRef.current === "divider") {
+    if (anchorRef.current === "divider" || anchorRef.current === "place") {
       landingPagesRef.current += 1;
       landingSpent = !landingFillAllowed(landingPagesRef.current);
     }
     setAutoBlocked(!autoPagingAllowed(emptyStreakRef.current) || landingSpent);
   }, [oldestSeq, historyComplete]);
+
+  // 143-2: look for the row of the place in older pages, or end the search.
+  useEffect(() => {
+    if (placeStep === "gone" || (place && place.channelID === channelID && place.atBottom)) {
+      onPlaceDoneRef.current?.();
+    } else if (placeStep === "wait" && anchorRef.current === "place") {
+      requestOlderRef.current();
+    }
+  }, [placeStep, oldestSeq, olderWaiting, messages.length, channelID]);
 
   // Keep the same rows on screen when a page prepends above them. Manual
   // restoration (Safari has no overflow-anchor): snapshot the scroll height

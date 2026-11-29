@@ -1298,6 +1298,8 @@ export type Action =
   | { kind: "roster_notices_dismissed"; channelID: string }
   | { kind: "channel_member_removed"; channelID: string; userID: string }
   | { kind: "set_active_channel"; channelID: string | null }
+  // 143-2: the phone opens the channel where the reader was. It is not a selection of the user.
+  | { kind: "restore_place"; channelID: string }
   // 53-1: park (hide the conversation pane) or leave the parking lot. Picking
   // any channel or thread unparks on its own; this action is the row itself.
   | { kind: "set_parked"; parked: boolean }

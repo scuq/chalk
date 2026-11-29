@@ -10,6 +10,13 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Fixed
+- iOS app: a page that stops while the app is in the background now reloads when you return. Before, the app reloaded it at once and without a limit. If the page stops three times in 60 seconds, the app shows the server screen with a message.
+- On a phone, chalk now opens the conversation and the row where you were after the page restarts. It forgets this place when you open the list, park, or sign out, and after 24 hours.
+- iOS app: a tap on a notification that starts the app, or that comes while the page loads, now opens its chat. Before, the tap was lost.
+
 ## v0.14.0 — 29 November 2026 — Calls in the iOS app, and a stricter connection to your server
 
 ### Added

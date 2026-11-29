@@ -240,3 +240,21 @@ test("the hold leaves sub-pixel drift alone", () => {
   assert.equal(landingHoldNeeded("end", false, -ANCHOR_SLACK_PX), false);
   assert.equal(landingHoldNeeded("end", false, ANCHOR_SLACK_PX + 1), true);
 });
+
+test("143-2: a held place wins over the divider and over an earlier landing", () => {
+  for (const previous of [null, { target: "divider", hadDivider: true }, { target: "end", hadDivider: true }] as const) {
+    assert.equal(landingTarget(previous, true, () => true, true), "place");
+  }
+});
+
+test("143-2: a landing that ends its place is a first landing", () => {
+  const previous = { target: "place", hadDivider: true } as const;
+  assert.equal(landingTarget(previous, true, () => true), "divider");
+  assert.equal(landingTarget(previous, true, () => false), "end");
+  assert.equal(landingTarget(previous, false, () => true), "end");
+});
+
+test("143-2: the hold applies to a place until a touch", () => {
+  assert.equal(landingHoldNeeded("place", false, -40), true);
+  assert.equal(landingHoldNeeded("place", true, -40), false);
+});

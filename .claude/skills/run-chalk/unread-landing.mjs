@@ -40,7 +40,7 @@ import { createHmac } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 
-const BASE = 'http://localhost:8443';
+const BASE = process.env.CHALK_BASE || 'http://localhost:8443';
 const OUT = '/tmp/chalk-probe/';
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -429,6 +429,11 @@ await pageA.waitForTimeout(600);
 // Reload: start from the list screen with a warm IndexedDB cache, which is
 // the state the phone is actually in when scuq hits this.
 await pageA.addInitScript(TRACE);
+// 143-2: A reload in a chat opens that chat again, so go to the list first.
+if (!(await pageA.locator("[data-testid='zucker-list']").isVisible())) {
+  await pageA.locator("[data-testid='zucker-back']").click();
+  await pageA.waitForSelector("[data-testid='zucker-list']");
+}
 await pageA.reload();
 await pageA.waitForSelector("[data-testid='zucker-list']", { timeout: 40000 });
 await pageA.waitForTimeout(3000);

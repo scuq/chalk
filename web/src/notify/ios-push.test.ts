@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import type { PushStatePayload } from "../proto";
 import {
   apnsPayload,
+  installIOSOpenListener,
+  IOS_OPEN_EVENT,
+  IOS_OPEN_SLOT,
   nativeBadgeMessage,
   nativePushBridge,
   openTargetFromIOS,
@@ -86,4 +89,55 @@ test("the badge message to the app carries a whole count from 0 to 9999", () => 
   assert.deepEqual(nativeBadgeMessage(2.7), { op: "badge", count: 2 });
   assert.deepEqual(nativeBadgeMessage(1e9), { op: "badge", count: 9999 });
   assert.deepEqual(nativeBadgeMessage(Number.NaN), { op: "badge", count: 0 });
+});
+
+// A window with the iOS push bridge.
+function withShellWindow(fn: (w: EventTarget & Record<string, unknown>) => void) {
+  const g = globalThis as { window?: unknown };
+  const before = g.window;
+  const w = new EventTarget() as EventTarget & Record<string, unknown>;
+  w.webkit = { messageHandlers: { chalkPush: { postMessage: async () => null } } };
+  w.chalkIOS = { shell: "chalk-ios/1", platform: "ios" };
+  g.window = w;
+  try {
+    fn(w);
+  } finally {
+    g.window = before;
+  }
+}
+
+test("143-2: a target that came before the listener is not lost", () => {
+  withShellWindow((w) => {
+    w[IOS_OPEN_SLOT] = { channelID: ID };
+    const now: unknown[] = [];
+    const early: unknown[] = [];
+    const off = installIOSOpenListener((t) => now.push(t), (t) => early.push(t));
+    assert.deepEqual(early, [{ channelID: ID }]);
+    assert.deepEqual(now, []);
+    assert.equal(IOS_OPEN_SLOT in w, false);
+    off();
+  });
+});
+
+test("143-2: a target with the listener on goes out once and leaves no copy", () => {
+  withShellWindow((w) => {
+    const now: unknown[] = [];
+    const early: unknown[] = [];
+    const off = installIOSOpenListener((t) => now.push(t), (t) => early.push(t));
+    w[IOS_OPEN_SLOT] = { channelID: ID };
+    w.dispatchEvent(Object.assign(new Event(IOS_OPEN_EVENT), { detail: { channelID: ID } }));
+    off();
+    installIOSOpenListener((t) => now.push(t), (t) => early.push(t))();
+    assert.deepEqual(now, [{ channelID: ID }]);
+    assert.deepEqual(early, []);
+  });
+});
+
+test("143-2: a bad early target is dropped", () => {
+  withShellWindow((w) => {
+    w[IOS_OPEN_SLOT] = { channelID: "javascript:x" };
+    const early: unknown[] = [];
+    installIOSOpenListener(() => {}, (t) => early.push(t))();
+    assert.deepEqual(early, []);
+  });
 });

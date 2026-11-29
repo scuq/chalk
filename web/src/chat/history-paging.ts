@@ -158,7 +158,9 @@ export function firstRowBelow(
 
 // 79-8: A LandingTarget is the place where a landing puts the view: on the
 // divider, or at the end of the feed.
-export type LandingTarget = "divider" | "end";
+//
+// 143-2: "place" is the row where the reader was before the page started again.
+export type LandingTarget = "divider" | "end" | "place";
 
 // 79-8: landingTarget returns the target of a landing. The first landing on a
 // channel uses the rows of the first commit. Rows that a refetch brings later
@@ -211,7 +213,11 @@ export function landingTarget(
   previous: { target: LandingTarget; hadDivider: boolean } | null,
   hasDivider: boolean,
   dividerEarnsIt: () => boolean,
+  holdsPlace = false,
 ): LandingTarget {
+  // 143-2: a saved place wins over the divider. A landing that ends its place is a first landing.
+  if (holdsPlace) return "place";
+  if (previous?.target === "place") previous = null;
   if (previous !== null) {
     if (previous.target === "divider") return hasDivider ? "divider" : "end";
     if (previous.hadDivider) return "end";

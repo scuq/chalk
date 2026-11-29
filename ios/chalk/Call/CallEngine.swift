@@ -81,7 +81,7 @@ final class NativeCallEngine {
     private var gate = MicGate(open: true)
     private var micMuted = false
     /// 140-9b: the page is away, and the audio waits for it.
-    private var parked = false
+    private(set) var parked = false
     /// The page process ended by itself. The page then does not join again if the call was short, so a crash cannot loop.
     private var pageCrashed = false
     private var parkTask: Task<Void, Never>?

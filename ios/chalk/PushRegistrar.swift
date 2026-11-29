@@ -82,6 +82,11 @@ final class PushOpenRouter {
         }
     }
 
+    /// Records that the page stopped. A target waits until the next page has loaded (143-1).
+    func pageStopped() {
+        loaded = false
+    }
+
     /// Delivers target now, or keeps it until the page has loaded.
     func open(_ target: [String: String]) {
         if loaded, webView != nil { deliver(target) } else { pending = target }
@@ -90,8 +95,8 @@ final class PushOpenRouter {
     // deliver dispatches the event in the page content world. The target goes in as an argument, so it is never part of the script text.
     private func deliver(_ target: [String: String]) {
         webView?.callAsyncJavaScript(
-            "window.dispatchEvent(new CustomEvent(name, { detail: detail }));",
-            arguments: ["name": PushOpen.event, "detail": target],
+            PushOpen.script,
+            arguments: ["name": PushOpen.event, "slot": PushOpen.slot, "detail": target],
             in: nil, in: .page, completionHandler: nil)
     }
 }

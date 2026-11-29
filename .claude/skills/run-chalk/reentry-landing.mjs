@@ -426,6 +426,11 @@ say('  seeded');
 // ---- the measured entries --------------------------------------------
 async function freshStart() {
   await pageA.addInitScript(INSTRUMENT);
+  // 143-2: A reload in a chat opens that chat again, so go to the list first.
+  if (!(await pageA.locator("[data-testid='zucker-list']").isVisible())) {
+    await pageA.locator("[data-testid='zucker-back']").click();
+    await pageA.waitForSelector("[data-testid='zucker-list']");
+  }
   await pageA.reload();
   await pageA.waitForSelector("[data-testid='zucker-list']", { timeout: 40000 });
   await dismissWhatsNew(pageA, 3000);

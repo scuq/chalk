@@ -4,8 +4,8 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: planned, not started.** No code exists. The files that this plan names as new (`ios/chalk/PageRecovery.swift`, `web/src/chat/place.ts`) do not exist yet.
-**Tag:** `#ios` → `tools/where.sh -g ios`. A tag line for this phase comes with the first slice.
+**Status: in progress.** Slices 143-1, 143-2, and 143-3 are built, and the simulator checks are done (29 and 30 November 2026). No device check has run. Slice 143-4 is not started: the result of 143-3 contradicts a line of its plan, and the owner must decide.
+**Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
 The working tree then held uncommitted 140-4 work in `ChalkWebView.swift` and `ContentView.swift`, so those numbers can move.
@@ -34,8 +34,6 @@ No message text and no key crosses to Swift, so phase 140 keeps its decision and
 
 ## Order
 
-The working tree holds uncommitted 140-4 work in `ChalkWebView.swift`, `ContentView.swift`, and the call files.
-Phase 143 starts after that work is committed, because 143-1 changes `ChalkWebView.swift`.
 Slice 140-9 (the release switch) is independent of this phase.
 Each slice starts only when the user asks for it.
 
@@ -53,14 +51,15 @@ Each slice starts only when the user asks for it.
 
 - Add `ios/chalk/PageRecovery.swift`, a pure struct with no WebKit import. It returns `reloadNow`, `waitForForeground`, or `giveUp`.
 - In the background, the app waits and reloads once when the scene is active again.
-- After three terminations in 60 seconds, `giveUp` calls `onFailure`, which shows the server screen. The text says that the page stopped repeatedly.
+- After three terminations in 60 seconds, `giveUp` calls `onStopped`, which shows the server screen. The text says that the page stopped repeatedly.
 - Show a plain cover in the system background color from the termination until `didFinish`.
   Do not use a snapshot of the page, because a snapshot holds message text.
-- If the reload fails, hide the cover. Keep the existing `callEngine?.stop()` and `callScreen?.reset()` calls at the termination.
+- If the reload fails, hide the cover.
+- At a termination, call `callEngine?.park(crashed: true)` and `callScreen?.reset()`. Call `callEngine?.stop()` only at `giveUp`. The plan named `stop()` and `reset()` at each termination. The code differs, see the 143-1 record.
 - Set `scrollView.bounces = false` on the main web view. The document does not scroll on a phone (135-4).
 - Add `ios/chalkTests/PageRecoveryTests.swift`.
 
-Files: `ios/chalk/ChalkWebView.swift:100-115, 165-190`, `ios/chalk/ContentView.swift`.
+Files: `ios/chalk/ChalkWebView.swift`, `ios/chalk/ContentView.swift`, `ios/chalk/PushRegistrar.swift`, `ios/Shared/AppModel.swift`.
 
 ### 143-2: the page keeps your place
 
@@ -68,11 +67,13 @@ Files: `ios/chalk/ChalkWebView.swift:100-115, 165-190`, `ios/chalk/ContentView.s
   The functions parse, save, expire after 24 hours, and reject a bad shape or another user.
 - `MessageList` reports the place from `keepRef` and `pinnedRef`. It already computes both on scroll (`MessageList.tsx:799-810`).
   It writes at most once per second, and again on `pagehide` and on `visibilitychange` to hidden.
-- Clear the place when the reader opens the conversation list, parks, or signs out. Find the sign-out path with `codefinder` first.
+- Clear the place when the reader opens the conversation list, parks, signs out, or leaves the phone width.
 - On the first `channels_loaded` of a page load, restore the channel and set `zuckerScreen` to `chat`.
   Restore only on the phone layout, and only if the channel still exists and is not a voice channel.
-- The restore uses its own reducer action. It freezes the unread window like `set_active_channel` (`reducer.ts:676-700`).
-  It keeps `activeChannelAutoPicked` true, so a restore never joins a call.
+- The restore uses its own reducer action, `restore_place`. It freezes the unread window like `set_active_channel`.
+  It unparks, because every session starts parked (53-1).
+  It runs only while `activeChannelAutoPicked` is true, and it leaves the flag true.
+  The flag gates only the automatic join of a voice channel. A restore never targets a voice channel.
 - A push or reminder target wins: no restore while `pendingOpenRef` holds a target, and a later `chalk-ios-open` replaces the restored place.
 - Extend `LandingTarget` with `place`. It must go through `landingTarget`, `landingHoldNeeded`, `anchorGap`, and `scrollToAnchor`.
   At the bottom, the normal landing applies. Otherwise the saved row and offset win over the divider.
@@ -83,7 +84,8 @@ Files: `web/src/components/MessageList.tsx:235-367, 604-661, 792-1022`, `web/src
 
 ### 143-3: measure the scroll (gate)
 
-- Add a Debug-only recorder in the page. It logs each `scrollTop` write with its source (prepend, keep, anchor, smooth), the touch phase, and the distance.
+- Add a Debug-only recorder. It logs each `scrollTop` write with its source (prepend, keep, anchor, smooth), the touch phase, and the distance.
+  The recorder is Swift-side only (`ios/chalk/ScrollProbe.swift`), as a user script. It is not in the web bundle, and the page code did not change.
 - Add a Debug-only Swift sensor. It finds the inner `UIScrollView` below `webView.scrollView` by public type and logs `isTracking` and `isDecelerating`.
   It only reads. It uses no private class name.
 - The user runs four cases on the phone:
@@ -100,6 +102,7 @@ This is the planned change, if the hypothesis holds:
 - Add a pure `scrollPhase` rule to `history-paging.ts`: touching, gliding, or idle, from touch events and `scrollend`. If `scrollend` does not exist, use 120 ms without a scroll event.
 - Outside the landing phase, hold the keep correction while the phase is not idle, and apply one correction at idle.
 - Do not delay the prepend correction. A delay shows the wrong rows. Request older pages earlier instead, with an `IntersectionObserver` root margin of two screens.
+  The 143-3 result contradicts this line. The simulator shows that WebKit takes back a write during a touch or a glide. An earlier request alone does not help. The owner must decide before this slice starts.
 - On a phone, use an instant follow for a new message instead of `smooth`.
   PHASE-79 records that after the key-ready refetch, the late append went through a smooth `scrollToEnd`.
   On the phone the view did not move.
@@ -128,26 +131,25 @@ The user did not select these parts. They are not in scope for this phase.
 
 | Slice | Content | Status |
 | --- | --- | --- |
-| 143-1 | Recovery in Swift: `PageRecovery`, a plain cover during a reload, `bounces = false`. | not started |
-| 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | not started |
-| 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | not started |
-| 143-4 | Change what 143-3 shows: `scrollPhase`, a held keep correction, an earlier page request, and an instant follow. | not started. It waits for the result of 143-3. |
+| 143-1 | Recovery in Swift: `PageRecovery`, a plain cover during a reload, `bounces = false`. | built, simulator checked, device checks open |
+| 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
+| 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run open |
+| 143-4 | Change what 143-3 shows: `scrollPhase`, a held keep correction, an earlier page request, and an instant follow. | not started. It waits for the device run and the decision of the owner. |
 
 ## Paperwork
 
 All text goes through scraibe.
 
-The index row in `docs/phase-log.md`, the line in `docs/tags.md`, and the entry in `docs/open-items.md` are not written yet.
-They come with the first slice.
+The index row in `docs/phase-log.md`, the line in `docs/tags.md`, the entry in `docs/open-items.md`, and the line in `docs/threat-model.md` are written.
 
 Per slice:
 
 - `docs/phases/PHASE-143-IOSPLACE.md`: the status of the slice and the device checklist.
-- `docs/phase-log.md`: 143-1 adds the row, as in progress.
+- `docs/phase-log.md`: the row stays in progress until the phase ships.
 - `docs/tags.md`: the paths of the new files.
 - `docs/threat-model.md`: one line in 143-2 for the channel ID and row seq in `localStorage`.
 - `docs/open-items.md`: the open slices and device checks.
-- `CHANGELOG.md`: one entry each for 143-1, 143-2, and 143-4, in the group `Fixed`.
+- `CHANGELOG.md`: one entry each for 143-1, 143-2, the tap change of 143-2, and 143-4, in the group `Fixed`. Slice 143-3 has none.
 
 ## Verification
 
@@ -160,18 +162,135 @@ A Swift slice also syncs to the Mac build host and runs `xcodebuild test`.
 - 143-3 and 143-4: the same four phone cases before and after, with the counts in this document. The probes run Chromium and cannot prove WebKit.
 - State each device check that did not run as open.
 
+## Slice record: 143-1
+
+### What was built
+
+- `ios/chalk/PageRecovery.swift` is a pure struct with no WebKit import. `terminated(at:background:callWaits:)` returns `reloadNow`, `waitForForeground`, or `giveUp`. `becameActive()` answers true once for each wait.
+- The third termination inside 60 seconds returns `giveUp`. In the background, the rule returns `waitForForeground`, and the app reloads when it becomes active.
+- `ios/chalk/ChalkWebView.swift`: the coordinator shows a plain cover from the termination until `didFinish`. The cover is a `UIView` with `UIColor.systemBackground` on the web view. `ContentView` only passes `onStopped`.
+- `bounces` is false on the main web view.
+- `ios/chalkTests/PageRecoveryTests.swift` tests the rule.
+
+### Deviations from the plan
+
+1. A parked call (140-9b, it waits 30 seconds) reloads at once, also in the background. Otherwise the call would always end.
+2. The plan said `callEngine.stop()` and `callScreen.reset()` at each termination. The code calls `park(crashed: true)` and `reset()`, and calls `stop()` only at `giveUp`.
+3. `PushOpenRouter.pageStopped()` is new. After a crash, `loaded` stayed true, and a tap went to the dead page.
+4. `AppModel.pageStopped()` is new, because `loadFailed` says "Could not reach".
+5. `didFail` (after the commit) also hides the cover.
+6. The Mac app (`MacWebView`) has the same unlimited reload. It is not changed, because the plan does not name it.
+
+### Simulator checks
+
+Setup: iPhone 17 simulator, iOS 27.2, Xcode 27.2, an isolated chalkd, 29 and 30 November 2026.
+
+- A kill of the WebContent process in the foreground: the page reloaded, and the same row came back.
+- A kill in the background: 0 websocket connects until the app was opened, then 1, and the same row.
+- A kill in the background during a native call, alone in the room, after more than 20 s. The app reloaded at once, without the user. The page was connected again and back in the room 1 s later (new row in `voice_participants`).
+- Three kills inside 60 seconds: the server screen showed "The page of localhost stopped repeatedly. Open the server to try again." Opening the server again restored the place.
+
+### Observation
+
+In light mode the cover is white. Over the dark theme of chalk it shows as a flash. This is open, and the owner chooses.
+
+### Not run
+
+A real device, and an iPad.
+
+## Slice record: 143-2
+
+### What was built
+
+- `web/src/chat/place.ts` and `place.test.ts`. The key is `chalk.place.v1`. A place holds user ID, channel ID, row seq, offset, the at-bottom flag, and the time.
+- The action `restore_place` must unpark, because every session starts parked. A restore runs only from the phone list screen, on the first `channels_loaded` with a known user, and in the same tick as the dispatch.
+- The place clears when the list opens, on park, on sign-out, and on leaving the phone width. A record that is expired or of another user is ignored and not deleted. The app deletes the place of a deleted channel or a voice channel.
+- If the row is missing, the next later row stands in.
+- A restore runs only while `activeChannelAutoPicked` is true. The plan said that the restore keeps the flag true so that it never joins a call. The flag gates only the automatic join of a voice channel.
+- A target that arrives after a restore replaces the place. `/?open=` wins over the place.
+- A reload in a chat now opens that chat again on a phone. The probes `reentry-landing.mjs` and `unread-landing.mjs` go to the list before their reload. `unread-landing.mjs` now reads `CHALK_BASE`.
+
+### A tap that arrives while the page loads
+
+This defect is older than phase 143 (136-4d).
+WebKit calls `didFinish` before the page listens for `chalk-ios-open`.
+In 6 of 6 runs, the event came 33 ms to 49 ms before the listener. It also came before the load event. Three runs were before the change, and three after.
+A tap that reached the app in that time was lost.
+
+- The app also leaves the target in `window.chalkIOSOpen` (`PushOpen.slot` and `PushOpen.script`).
+- `installIOSOpenListener` takes the target when it starts, and `App` puts it into `pendingOpenRef`.
+- After the change, 3 of 3 runs opened the tapped channel with the same event order.
+- The runs reloaded the page after a crash. A real notification tap and a real cold start did not run.
+
+### Simulator checks
+
+Setup: as in 143-1, a channel of 260 rows with pictures, an unminified bundle.
+
+- Row 215 at offset 45.8 px came back at 45.8 px after the app ended and opened again.
+- Row 75 needed three older pages. The offset was -17.0 px before and -16.2 px after.
+- A place at the bottom reopened at the bottom.
+- A place older than the limit of four pages (row 1) landed normally at the end.
+- Another user, a deleted channel, a record 24 h and 1 ms old, and a list that was opened: each started on the list.
+- A place in a voice room: the app started on the list, deleted the place, and joined no call.
+- A sign-out deleted the place, and a later move to the background did not write it again.
+
+### Tests
+
+- 105 Swift unit tests passed, with all changes. The Release build and the Mac build succeeded, and the Release binary holds no scroll probe.
+- The web suite passed with 2191 of 2191 tests.
+- Regression probes in Chromium: `reentry-landing` and `unread-landing` gave the same results on HEAD and on the 143 builds.
+  `reentry-landing` also failed in setup by a click timeout in some runs, on both builds (HEAD 1 of 3, phase 143 2 of 5). The cause is unknown. It happens before the measured part.
+
+### Not run
+
+A real push tap, an iPad, and a real device.
+
+## Slice record: 143-3
+
+### What was built
+
+- `ios/chalk/ScrollProbe.swift` (`#if DEBUG`) holds the recorder and the sensor. It is not in the web bundle, which differs from the plan: the page needs no code.
+- Read the result with `await chalkScroll.report()` in the Web Inspector. The bundle must not be minified, because the source of a write comes from the function names on the stack. Source `prepend` also labels any write that the recorder does not know.
+- `scrollend` exists in WebKit on the simulator.
+
+### Simulator result
+
+- A fling up through pages: 5 prepends in each of 3 runs, all in the phase gliding. In 15 of 15 cases the offset 60 ms later was lower by the whole correction. The runs wrote 2301 px and took back about 2300 px. The fifth write was 423 px, and WebKit took back 423 px to 453 px.
+  The `restoreKeep` write in the next frames (778 px to 982 px) was also taken back.
+  The sentinel stays in view, so all older pages load in a cascade, and the reader ends at the first row of the channel.
+- A slow drag with a finger down: 5 of 5 prepend corrections, phase touching, taken back.
+- Control with no finger, offset set by script (2 runs): the same 2301 px prepend write and 778 px keep write stayed.
+- A run before these recorded no writes. It is not counted, and the reason is unknown.
+- Live messages at the bottom (5): the automatic `scrollToEnd` of the `ResizeObserver` moved 35 px to 59 px, and the smooth `scrollToEnd` moved 0 px. The phase was idle.
+- Keyboard: a height change of 396 px, one automatic write, and the feed stayed at the bottom.
+- Images above the reader with the finger still: not exercised. No write happened, because the pictures had their size already. This is open.
+
+### Conclusion
+
+The hypothesis is that the writes stop or shake the glide. The simulator does not show this.
+WebKit takes the write back while a finger or a glide is active.
+This contradicts the line "Do not delay the prepend correction" in the plan of 143-4.
+An earlier page request alone does not help, because the write still falls in a glide.
+
+A candidate for 143-4 is not decided. It holds a fetched page out of the DOM until the scroll phase is idle. It requests the page earlier, and it holds the keep corrections until idle.
+The device run must give the same result before 143-4 starts.
+
 ## Device checklist
 
-No device check has run. Each item is open.
+No device check has run. The simulator checks above do not count. Each item is open.
 
 - [ ] 143-1: kill the WebContent process from the Debug build with the app in the foreground.
 - [ ] 143-1: kill the WebContent process from the Debug build with the app in the background.
+- [ ] 143-1: kill the page three times in 60 seconds. The server screen must show the message.
+- [ ] 143-1: kill the page during a parked call.
+- [ ] 143-1: look at the cover in light mode over the dark theme.
 - [ ] 143-2: read mid-feed, end the app, and open it.
-- [ ] 143-2: repeat with a push tap.
+- [ ] 143-2: repeat with a push tap, also a tap that starts the app.
 - [ ] 143-2: repeat with a new user.
 - [ ] 143-2: repeat with a deleted channel.
-- [ ] 143-3: scroll up fast through three pages.
+- [ ] 143-2: sign out, and then check that no place stays.
+- [ ] 143-3: scroll up fast through three pages, and compare with the simulator result.
 - [ ] 143-3: let images load above the reader.
 - [ ] 143-3: receive a message at the bottom.
 - [ ] 143-3: open the keyboard.
-- [ ] 143-4: the same four cases after the change, with counts to compare with 143-3.
+- [ ] 143-4: the same four cases after the change, with counts to compare with 143-3. The slice has not started.

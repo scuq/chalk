@@ -126,6 +126,11 @@ once and referenced below rather than hedged in every section.
   an HKDF of the X25519 identity scalar. chalkd stores the blob and cannot
   open it. For a user with web push, the database also holds the due time of
   each pending reminder, as "Reminder wake records" describes.
+- The place of the reader (phase 143, `web/src/chat/place.ts`) is held in
+  `localStorage` under the key `chalk.place.v1`: the channel ID and the row seq,
+  the user ID, the offset, and the time. It holds no message text. The page keeps
+  it until the list opens, the user parks or signs out, or the record is
+  ignored after 24 hours.
 
 ## Guarantees not met, or not met unconditionally
 

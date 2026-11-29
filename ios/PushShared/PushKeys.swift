@@ -164,6 +164,13 @@ enum PushOpen {
     /// The name of the event that the app dispatches in the page.
     static let event = "chalk-ios-open"
 
+    /// The window property that keeps the target until the page listens. The page can finish its load before it listens (143-2).
+    static let slot = "chalkIOSOpen"
+
+    /// The script that delivers a target. `name`, `slot`, and `detail` are its arguments.
+    static let script =
+        "window[slot] = detail; window.dispatchEvent(new CustomEvent(name, { detail: detail }));"
+
     /// Returns the target of a tap, or nil.
     ///
     /// The keys `chalk_channel`, `chalk_thread`, and `chalk_reminder` map to `channelID`, `threadID`, and `reminderID`.

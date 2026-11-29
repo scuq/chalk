@@ -6,12 +6,16 @@ import WebKit
 struct ChalkWebView: UIViewRepresentable {
     let server: URL
     let onFailure: (String) -> Void
+    /// 143-1: the app calls this when the page stopped repeatedly. The app does not load the page again.
+    var onStopped: @MainActor () -> Void = {}
     var onSwitchServer: @MainActor () -> Void = {}
     /// 140-5a: the state of the native call screen. If it is nil, the web view has no `chalkCallView` handler.
     var callScreen: CallScreenState?
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(server: server, onFailure: onFailure)
+        let coordinator = Coordinator(server: server, onFailure: onFailure)
+        coordinator.onStopped = onStopped
+        return coordinator
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -42,6 +46,13 @@ struct ChalkWebView: UIViewRepresentable {
             forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(
             CallProbe(serverOrigin: context.coordinator.serverOrigin), contentWorld: .page, name: CallProbe.name)
+        // 143-3: the scroll measurement. Remove it at the end of slice 143-4.
+        let scrollProbe = ScrollProbe(serverOrigin: context.coordinator.serverOrigin)
+        config.userContentController.addUserScript(WKUserScript(
+            source: ScrollProbe.pageScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true))
+        config.userContentController.addScriptMessageHandler(scrollProbe, contentWorld: .page, name: ScrollProbe.name)
         #endif
         // 140-3a: the native call engine.
         // The handler answers only the main frame of the server origin.
@@ -68,6 +79,9 @@ struct ChalkWebView: UIViewRepresentable {
         }
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
+        #if DEBUG
+        scrollProbe.attach(view)
+        #endif
         // 136-4d: a notification tap goes to this web view.
         PushOpenRouter.shared.attach(view)
         view.load(URLRequest(url: server))
@@ -79,6 +93,10 @@ struct ChalkWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, CXCallObserverDelegate {
         let serverOrigin: String?
         let onFailure: (String) -> Void
+        var onStopped: @MainActor () -> Void = {}
+        private let server: URL
+        private var recovery = PageRecovery()
+        private var cover: UIView?
         private let isChild: Bool
         private weak var main: WKWebView?
         /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page parks it.
@@ -93,6 +111,7 @@ struct ChalkWebView: UIViewRepresentable {
 
         init(server: URL, onFailure: @escaping (String) -> Void, isChild: Bool = false) {
             serverOrigin = ServerAddress.origin(of: server)
+            self.server = server
             self.onFailure = onFailure
             self.isChild = isChild
         }
@@ -108,6 +127,10 @@ struct ChalkWebView: UIViewRepresentable {
             view.scrollView.contentInsetAdjustmentBehavior = .never
             if !isChild {
                 main = view
+                // 143-1: the document does not scroll on a phone, so it must not bounce.
+                view.scrollView.bounces = false
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
                 let observer = CXCallObserver()
                 observer.setDelegate(self, queue: .main)
                 callObserver = observer
@@ -170,7 +193,14 @@ struct ChalkWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // 136-4d: the page can take a tap target now. A child window does not count.
-            if !isChild { PushOpenRouter.shared.pageLoaded() }
+            if !isChild {
+                hideCover()
+                PushOpenRouter.shared.pageLoaded()
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if !isChild { hideCover() }
         }
 
         func webView(
@@ -179,6 +209,7 @@ struct ChalkWebView: UIViewRepresentable {
             withError error: Error
         ) {
             guard !isChild else { return }
+            hideCover()
             let ns = error as NSError
             if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
             if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
@@ -186,8 +217,57 @@ struct ChalkWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            if !isChild { callEngine?.park(crashed: true); callScreen?.reset() }
-            webView.reload()
+            guard !isChild else {
+                webView.reload()
+                return
+            }
+            callEngine?.park(crashed: true)
+            callScreen?.reset()
+            // A notification tap must wait for the next page.
+            PushOpenRouter.shared.pageStopped()
+            showCover(on: webView)
+            switch recovery.terminated(
+                at: ProcessInfo.processInfo.systemUptime,
+                background: UIApplication.shared.applicationState == .background,
+                callWaits: callEngine?.parked == true
+            ) {
+            case .reloadNow:
+                reload(webView)
+            case .waitForForeground:
+                break
+            case .giveUp:
+                callEngine?.stop()
+                hideCover()
+                onStopped()
+            }
+        }
+
+        // MARK: recovery (143-1)
+
+        @objc private func becameActive() {
+            guard let main, recovery.becameActive() else { return }
+            reload(main)
+        }
+
+        private func reload(_ view: WKWebView) {
+            // If the web view has no loaded URL, reload returns nil, so load the server address.
+            if view.reload() == nil { view.load(URLRequest(url: server)) }
+        }
+
+        // The cover has no picture of the page, because a picture holds message text.
+        private func showCover(on view: WKWebView) {
+            guard cover == nil else { return }
+            let plain = UIView(frame: view.bounds)
+            plain.backgroundColor = .systemBackground
+            plain.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            plain.accessibilityIdentifier = "page-cover"
+            view.addSubview(plain)
+            cover = plain
+        }
+
+        private func hideCover() {
+            cover?.removeFromSuperview()
+            cover = nil
         }
 
         // MARK: downloads

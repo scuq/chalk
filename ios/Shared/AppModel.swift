@@ -47,6 +47,12 @@ final class AppModel {
         servers.save(defaults)
     }
 
+    /// Shows the server screen after the page stopped repeatedly (143-1).
+    func pageStopped() {
+        message = "The page of \(server?.host() ?? "the server") stopped repeatedly. Open the server to try again."
+        server = nil
+    }
+
     func loadFailed(_ reason: String) {
         let host = server?.host() ?? "the server"
         message = "Could not reach \(host) (\(reason))."

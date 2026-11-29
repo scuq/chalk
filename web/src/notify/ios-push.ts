@@ -206,13 +206,31 @@ export function openTargetFromIOS(detail: unknown): OpenTarget | null {
   return t.channelID || t.reminderID ? t : null;
 }
 
+/** IOS_OPEN_SLOT is the window property where the app keeps the last target. The app can set it before the page listens. */
+export const IOS_OPEN_SLOT = "chalkIOSOpen";
+
+// Returns the kept target and empties the slot.
+function takeIOSOpen(): unknown {
+  const w = window as unknown as Record<string, unknown>;
+  const kept = w[IOS_OPEN_SLOT];
+  delete w[IOS_OPEN_SLOT];
+  return kept;
+}
+
 /**
  * installIOSOpenListener calls onOpen for each valid chalk-ios-open event. It
  * returns the function that removes the listener. Outside the app it does nothing.
+ * A target that arrived before the listener goes to onEarly.
  */
-export function installIOSOpenListener(onOpen: (t: OpenTarget) => void): () => void {
+export function installIOSOpenListener(
+  onOpen: (t: OpenTarget) => void,
+  onEarly: (t: OpenTarget) => void = onOpen,
+): () => void {
   if (typeof window === "undefined" || !nativePushBridge()) return () => {};
+  const early = openTargetFromIOS(takeIOSOpen());
+  if (early) onEarly(early);
   const handler = (e: Event) => {
+    takeIOSOpen();
     const t = openTargetFromIOS((e as CustomEvent).detail);
     if (t) onOpen(t);
   };
