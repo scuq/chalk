@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
-Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, and 140-7 are built. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, and 140-6 passed, except open checks of 140-4, 140-5a, 140-5b, and 140-6. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
+Phase 140 is in progress. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, and 140-7 are built. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, and 140-7 passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, and 140-7. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
@@ -266,7 +266,7 @@ The call of the iOS app moves from the web view into Swift. Record in
   join fails and does not fall back to the web engine. Slice 140-9 must add
   the fallback. Not clear: if the iPad desktop layout shows the web call panel
   and the native screen at the same time.
-- Slice 140-7 is built, in Debug builds only: background blur for the own camera of a native call, with Vision person segmentation and Core Image, at the strength of the web client. It passed a live run in an iPhone simulator, 96 Swift tests, and 2133 web tests. Open on a device: quality and speed on a phone, heat, the first pictures while the model loads, an older phone, turning the phone with blur on, PiP and blur, and an iPad. The record is in the phase doc.
+- Slice 140-7 is built, in Debug builds only: background blur for the own camera of a native call, with Vision person segmentation and Core Image, at the strength of the web client. It passed a live run in an iPhone simulator, 96 Swift tests, and 2133 web tests. Its device run on an iPhone passed all eleven checks on 29 November 2026. Open on a device: an older phone, the console line for the fast mask (not reported, so the mask of the phone is unknown), PiP and blur together, and an iPad. The record is in the phase doc.
 - Slices 140-8 and 140-9 are not started. Decision of the owner, 29 November 2026, which replaces an earlier decision of the same day: 140-7 (background blur) and 140-8 (screen share from the phone) come before 140-9 (the switch for release builds). Slice 140-4 stays before 140-9. Blur and screen share from the phone are part of the first release of the native engine. Before the switch, a parity check must show what the native engine cannot do.
 
 ## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built

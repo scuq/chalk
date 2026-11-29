@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only, and it passed a live run in an iPhone simulator (see "140-7 record"). Slices 140-8 and 140-9 are not started.
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slices 140-8 and 140-9 are not started.
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -158,7 +158,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-5c | Own camera and flip, and the bitrate budget. The diagnostics drawer for a native call moves to 140-9. | built, crash fixed, self-view check closed (see "140-5c record") |
 | 140-5d | The tile grid of the native call screen: a stage for two people, pages for three or more, and a large tile. | built, device run passed, camera fix checked on the device (see "140-5d record") |
 | 140-6 | PiP: automatic when the app leaves the screen while video arrives, and a button on the call screen. | built, device run passed, six checks open (see "140-6 record") |
-| 140-7 | Background blur. It comes before 140-9 and is part of the first release of the native engine. | built, live run in a simulator passed, device checks open (see "140-7 record") |
+| 140-7 | Background blur. It comes before 140-9 and is part of the first release of the native engine. | built, live run in a simulator passed, device run passed on 29 November 2026, four checks open (see "140-7 record") |
 | 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It comes before 140-9 and is part of the first release of the native engine. | not started |
 | 140-9 | Parked media, page reload, a parity check, then the switch: the mark in release builds, and the remaining paperwork. It comes after 140-7 and 140-8. | not started |
 
@@ -1160,14 +1160,31 @@ A live call in an iPhone simulator, with a browser as the other side. The steepe
 | After a rejoin | 11 |
 | Blur off again | 134 |
 
+### Device run
+
+The owner ran the checklist on an iPhone on 29 November 2026. The other side was a desktop browser. All eleven steps passed.
+
+| Step | Result |
+| --- | --- |
+| 1. Switch blur on during the call | The person is sharp and the room is blurred, also in the browser. |
+| 2. Move, and leave the picture | The blur follows the person. When the person is gone, everything is blurred. |
+| 3. Smoothness | Smooth. |
+| 4. Turn the phone | The picture is upright and nothing is stretched. |
+| 5. Flip to the back camera | Passed. |
+| 6. Camera off and on several times | The browser never showed a sharp picture. |
+| 7. Leave and rejoin with camera and blur on | Blurred from the first picture. |
+| 8. Home and back | Blurred. |
+| 9. Five minutes with blur | The phone was warm, and the owner rated it acceptable. |
+| 10. Blur off | The picture is sharp at once. |
+| 11. Camera off | The camera indicator goes out. |
+
+The device run closed these checks: quality and speed on a phone, heat, the first pictures while the model loads, and turning the phone with blur on.
+
 ### Still open on a device
 
-- Quality and speed on a phone.
-- Heat.
-- The first pictures while the model loads.
 - An older phone.
-- Turning the phone with blur on.
-- PiP and blur.
+- The console line for the fast mask. The owner did not report it, so it is unknown which mask the phone used.
+- PiP and blur together.
 - An iPad.
 
 ## Parity check
