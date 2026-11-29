@@ -8,6 +8,8 @@ The search that followed found three more defects, and this document records all
 **Status: shipped.** All five slices are built. They ship in v0.13.1 (29 November 2026).
 **Tag:** `#signedwrap` → `tools/where.sh -g signedwrap` (this file, `internal/server/ws.go`, `internal/store/identity_keys.go`, `internal/store/attachments.go`, `internal/store/rotation.go`, `web/src/crypto/channel-crypto.ts`, `web/src/chat/roster-observe.ts`, and `web/src/ws-client.ts`).
 
+Slice 142-6 is built and not released.
+
 The fix ships in v0.13.1. This document describes the defects in full.
 
 Decisions from the owner (29 November 2026):
@@ -100,6 +102,16 @@ A device id never changes its owner.
 - `RosterObserver.noteRefusal` adds a key-changed notice for the refused member. It does nothing if no baseline is stored or if the notice is already waiting. It keeps the baseline, because the pin stays. `App.tsx` shows the notice at once, and not at the next roster change.
 - When the user confirms the changed identity in the members panel, `App.tsx` observes the roster again and calls `reshareKey` for each channel of that member. The member then gets the key at the version of the channel. A device that does not hold the key does nothing.
 
+### Pin read (142-6)
+
+Only a read of the pin store that succeeds and finds nothing is a first contact.
+
+- `loadPinnedServerKey` throws `PinUnreadable` if the read fails, and if the record is not a 32-byte key. A page that has read the key keeps it for its life.
+- `WSClient.readPin` calls the loader. If it throws, `WSClient.retryLater` closes the socket with code 4000 before the hello. The client dials again after the backoff. Nothing of the account goes out.
+- At a first contact, the key must be stored before the hello. If it cannot be stored, the dial ends in the same way.
+- `WSClientOptions.loadPin` and `savePin` replace the pin store in tests.
+- Cost: a browser whose storage is blocked for good cannot connect. The owner accepted this on 29 November 2026.
+
 ### Voice (142-4)
 
 Both call engines get the key of a peer from `web/src/voice/peer-key.ts` through `VoiceCallOptions.peerKey`.
@@ -156,6 +168,7 @@ Limits of the query:
 | 142-3 | Identities are write-once over the socket. The error is `identity_exists`. | built |
 | 142-4 | Voice reads the pin store. A rule for guests. | built |
 | 142-5 | A device id never changes its owner. `connUser` is the only caller lookup. The client makes a new id and reloads. | built |
+| 142-6 | A pin that cannot be read is not a first contact. The dial ends before the hello and starts again after the backoff. | built, not released |
 
 Release plan: the owner decided on 29 November 2026 what v0.13.1 has.
 It has all of phase 142 (slices 142-1 to 142-5).
@@ -177,9 +190,11 @@ Slices 140-4 to 140-9 come later.
 - `internal/server/caller_guard_test.go` (`TestCallerIsNeverTakenFromTheDevice`): it reads the source of the package. It fails if a function outside a short list calls `lookupUserForDevice` or queries the devices table for a user. A second test (`TestCallerGuardSeesAViolation`) shows that the scan finds a violation.
 - `.claude/skills/run-chalk/identity-pins.mjs`: a Playwright test with two browsers. It starts its own chalkd and its own database, and it removes both at the end. It needs the `chalk-dev-pg` container and a built `bin/chalkd`, and it uses port 8446. See the checklist for what it covers.
 
+- `web/src/crypto/server-pin.test.ts` and `web/src/ws-client.test.ts` (142-6): six new tests. A failed read and a broken record throw `PinUnreadable`. A failed read ends the dial before the hello, and the client dials again. A first contact stores the key before the hello. A first contact that cannot store the key ends the dial. A known pin needs no write.
+
 ### Verification
 
-- Web: 2100 tests pass, and 0 are `todo`. `tsc` and the build are clean.
+- Web: 2165 tests pass, and 0 are `todo`. `tsc` and the build are clean.
 - Go: `go build`, `go vet`, `gofmt`, and `go test` are clean. The store tests and the server tests pass on a real database.
 - The integration suite ran on a fresh database with `-race`, in two runs. 106 tests pass, 0 fail, and 13 are skipped. No data race.
 - Six old integration tests failed before this change. They connected without a session, sent plaintext to the default channel, expected an eviction that phase 09a removed, or used a hyphen in a username. The same change set fixes them (`test/integration/ws_test.go`, `innerchan_test.go`, and `store_test.go`). They now test the present behavior.
@@ -189,6 +204,7 @@ Slices 140-4 to 140-9 come later.
 - `identity-pins.mjs` on the present code: 51 of 51 checks, in two runs. The 48 checks before section 4b passed in six earlier complete runs. The script runs the key-changed warning, the identity wall, and the confirm button. The key goes to the member only after the confirm. It also runs the single reload with a new device id and two accounts in one browser. It also runs a voice join, connect, and leave. Section 4b runs a voice call with a replaced identity: ann refuses the call, and with the right pin the same call connects. It also runs messages, edit, delete, reaction, upload, thread reply, remove, rotate, and add again.
 - `identity-pins.mjs` on the code before phase 142 (server and client built from the last commit): the same test fails. A raw connection with the device id of another account was accepted. An upload that named it was accepted. The device row changed its owner. The stored messages of the first account then had the second account as author. A replaced identity got the rotated key, and no key-changed warning appeared.
 - `identity-pins.mjs` on the code before 142-4 (the last commit): 50 of 51 checks. The one failure is "ann refuses the call of the replaced identity", because the call connected. D4 is therefore shown in a browser for the web engine.
+- Run in Chromium (142-6): against a server with another key and a failing pin store, the page is not connected and the stored key is unchanged. The wall shows when the store answers. With the right server, the page connects by itself when the store answers.
 - Two earlier runs did not complete. One stopped at the message menu after an image arrived. The message menu closes on any scroll (read in the code), so this is the probable cause. The test now opens the menu again and prints a `NOTE`. No `NOTE` appeared in four runs. The other run lost a thread reply because the test typed before the composer cleared its draft. This is a probable cause and was not caught. The test now waits for the focus.
 - Phone check (29 November 2026): the owner used an iPhone, the iOS app (Debug build, native call engine), and the fixed server. A second account was in a desktop browser. After a close and reopen, the same account was signed in, and the messages had the right author. Messages went both ways, and a picture upload worked. A profile picture set on the phone showed in the browser. A voice call connected, and both sides heard each other. All of these passed.
 - Not run on the phone:

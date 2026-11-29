@@ -55,19 +55,31 @@ function hidden(): boolean {
   return typeof document !== "undefined" && document.visibilityState === "hidden";
 }
 
-/** loadPinnedServerKey returns the pinned raw key for this origin, or null. */
+/** The store did not answer, so this device does not know if it has a pin. */
+export class PinUnreadable extends Error {
+  constructor(cause: unknown) {
+    super("the stored server key cannot be read", { cause });
+    this.name = "PinUnreadable";
+  }
+}
+
+/**
+ * loadPinnedServerKey returns the pinned raw key for this origin, or null for a first contact.
+ * Only a read that succeeds and finds nothing is a first contact (142-6). A read that fails throws PinUnreadable.
+ */
 export async function loadPinnedServerKey(origin = originOf()): Promise<Uint8Array | null> {
   const seen = known.get(origin);
   if (seen && hidden()) return seen;
   try {
     const rec = await loadServerPin(origin);
     const key = rec ? fromB64(rec.ed25519PubB64) : null;
+    if (key && key.length !== 32) throw new Error("bad length");
     if (key) known.set(origin, key);
     else known.delete(origin);
     return key;
-  } catch {
+  } catch (err) {
     if (seen) return seen;
-    return null; // storage unavailable: treated as no pin (TOFU), never as a wall
+    throw new PinUnreadable(err);
   }
 }
 

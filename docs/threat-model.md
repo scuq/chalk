@@ -109,6 +109,13 @@ once and referenced below rather than hedged in every section.
   at every connect through an inner sealed channel over the WebSocket
   (83-6, `internal/innerchan`, `web/src/crypto/innerchan.ts`); a
   changed key stops the client at a fingerprint-comparison wall.
+  Only a read of the pin store that succeeds and finds nothing is a first
+  contact. If the read fails, or the record is not a 32-byte key, the client
+  ends the dial before the hello and dials again with backoff (142-6). At a
+  first contact the client stores the key before the hello. If it cannot
+  store the key, the dial ends too. A page that has read the key keeps it
+  for its life. A browser whose storage is blocked for good cannot connect.
+  The owner accepted this cost on 29 November 2026.
 - **Roster changes are client-observed** (83-7, D.6): each device
   diffs the membership it sees against the set it last persisted and
   surfaces additions, removals and key changes as "observed" notices

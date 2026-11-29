@@ -78,6 +78,7 @@ function newClient(states: StateEvent[]) {
     onWelcome: () => {},
     onFrame: () => {},
     logger: { log: () => {}, warn: () => {} },
+    loadPin: async () => null,
   });
 }
 
@@ -365,4 +366,71 @@ test("a late answer of an abandoned socket neither stops the next one nor takes 
     assert.ok(second);
     assert.equal(inner.handshake, second, "the handshake of the new socket stays");
   }
+});
+
+// ---- 142-6: a pin that cannot be read is not a first contact ----------
+
+const SERVER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
+
+async function dial(
+  frame: "inner_ack" | "inner_unavailable",
+  loadPin: () => Promise<Uint8Array | null>,
+  savePin: () => Promise<unknown> = async () => {},
+) {
+  reset();
+  const states: StateEvent[] = [];
+  const client = newClient(states);
+  const inner = client as unknown as {
+    opts: Record<string, unknown>;
+    handshake: unknown;
+    session: unknown;
+    stopped: boolean;
+    writeFrame: (f: { type: string }) => void;
+  };
+  inner.opts.loadPin = loadPin;
+  inner.opts.savePin = savePin;
+  const sent: string[] = [];
+  inner.writeFrame = (f) => void sent.push(f.type);
+  client.start();
+  const ws = FakeWebSocket.instances[0];
+  ws.onopen!();
+  await flush();
+  inner.handshake = { finish: async () => ({}) };
+  const payload = { server_eph_pub: "AA==", server_ed25519_pub: SERVER_KEY, sig: "AA==" };
+  ws.onmessage!({ data: JSON.stringify(frame === "inner_ack" ? { type: frame, payload } : { type: frame }) });
+  await new Promise((r) => setTimeout(r, 20));
+  return { inner, states, sent, ws, dials: scheduled.filter((t) => t.delay === 250).length };
+}
+
+const gone = () => Promise.reject(new Error("storage gone"));
+
+test("a pin that cannot be read ends the dial before the hello, and dials again", async () => {
+  for (const frame of ["inner_ack", "inner_unavailable"] as const) {
+    let saved = 0;
+    const r = await dial(frame, gone, async () => saved++);
+    assert.deepEqual(r.sent, [], `${frame}: no hello`);
+    assert.equal(saved, 0, `${frame}: no key is stored`);
+    assert.equal(r.inner.session, null);
+    assert.equal(r.ws.closed?.code, 4000);
+    assert.equal(r.inner.stopped, false, "it dials again");
+    assert.equal(r.dials, 1);
+    assert.equal(r.states[r.states.length - 1].detail, "the stored server key cannot be read");
+  }
+});
+
+test("a read that finds nothing is a first contact: the key is stored, then the hello goes out", async () => {
+  const order: string[] = [];
+  const r = await dial("inner_ack", async () => null, async () => void order.push(`saved`));
+  assert.deepEqual([order, r.sent], [["saved"], ["hello"]]);
+});
+
+test("a first contact whose key cannot be stored does not go on", async () => {
+  const r = await dial("inner_ack", async () => null, gone);
+  assert.deepEqual([r.sent, r.ws.closed?.code, r.inner.stopped, r.dials], [[], 4000, false, 1]);
+});
+
+test("a known pin needs no write", async () => {
+  let saved = 0;
+  const r = await dial("inner_ack", async () => new Uint8Array(32).fill(9), async () => saved++);
+  assert.deepEqual([r.sent, saved], [["hello"], 0]);
 });

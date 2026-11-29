@@ -44,7 +44,7 @@ import {
 } from "./proto";
 // 83-6: the inner sealed channel.
 import { startClientHandshake, InnerSession, type ClientHandshake } from "./crypto/innerchan";
-import { loadPinnedServerKey, pinServerKey } from "./crypto/server-pin";
+import { PinUnreadable, loadPinnedServerKey, pinServerKey } from "./crypto/server-pin";
 import { asBytes } from "./crypto/bytes";
 
 export type ConnectionState = "connecting" | "open" | "closed" | "error";
@@ -59,6 +59,10 @@ export interface WSClientOptions {
   onWelcome: (w: WelcomePayload) => void;
   // onFrame fires for every non-welcome inbound frame. Type-switch on f.type.
   onFrame: (f: Frame) => void;
+  // 142-6: loadPin and savePin read and write the pin of the server. They are optional.
+  // The defaults use the pin store. The tests replace them.
+  loadPin?: () => Promise<Uint8Array | null>;
+  savePin?: (pub: Uint8Array, source: "tofu") => Promise<unknown>;
   // logger is optional; defaults to console.
   logger?: { log: (...a: unknown[]) => void; warn: (...a: unknown[]) => void };
   // 142-5: onDeviceRefused fires when the device id belongs to another account,
@@ -363,9 +367,10 @@ export class WSClient {
     if (frame.type === TypeInnerUnavailable) {
       // Dev stack with no server identity. If we hold a pin, this is a wall:
       // a real MITM would strip the inner channel to run plaintext, and our
-      // registered server had one. With no pin, proceed (TOFU'd nothing yet).
-      const pinned = await loadPinnedServerKey();
-      if (this.ws !== ws) return true;
+      // registered server had one. If the read succeeded and found no pin, proceed.
+      // If the read failed, readPin ends the dial.
+      const pinned = await this.readPin();
+      if (this.ws !== ws || pinned === undefined) return true;
       if (pinned) {
         this.hardFail("server identity unavailable but a pin exists");
         return true;
@@ -385,8 +390,8 @@ export class WSClient {
         this.hardFail("malformed inner_ack");
         return true;
       }
-      const pinned = await loadPinnedServerKey();
-      if (this.ws !== ws) return true;
+      const pinned = await this.readPin();
+      if (this.ws !== ws || pinned === undefined) return true;
       try {
         // finish() verifies the signature (a MITM cannot re-sign the
         // transcript against the pinned key) THEN, when a pin exists,
@@ -415,13 +420,55 @@ export class WSClient {
       if (!pinned) {
         // First contact after an update (an account that predates phase 83):
         // TOFU the key, stated as such (D.4).
-        await pinServerKey(serverEdPub, "tofu");
+        // 142-6: the key must be stored before the hello. If it is not stored, the next dial is a first contact again.
+        try {
+          await (this.opts.savePin ?? pinServerKey)(serverEdPub, "tofu");
+        } catch (err) {
+          if (this.ws === ws) this.retryLater(`the server key cannot be stored: ${String(err)}`);
+          return true;
+        }
         if (this.ws !== ws) return true;
       }
       this.sendHello();
       return true;
     }
     return false;
+  }
+
+  /** readPin returns the pinned key, null for a first contact, or undefined if the store did not answer. Then the dial ends. */
+  private async readPin(): Promise<Uint8Array | null | undefined> {
+    const ws = this.ws;
+    try {
+      return await (this.opts.loadPin ?? loadPinnedServerKey)();
+    } catch (err) {
+      if (!(err instanceof PinUnreadable)) this.logger.warn("WSClient: pin read failed:", err);
+      if (this.ws === ws) this.retryLater("the stored server key cannot be read");
+      return undefined;
+    }
+  }
+
+  // retryLater ends this dial before the hello, so nothing of the account goes out, and dials
+  // again after the backoff (142-6).
+  private retryLater(reason: string): void {
+    const ws = this.ws;
+    this.clearConnectTimer();
+    this.handshake = null;
+    this.session = null;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      try {
+        ws.close(4000, reason.slice(0, 100));
+      } catch {
+        // Already closed.
+      }
+    }
+    this.logger.warn(`WSClient: ${reason}`);
+    this.setState("closed", reason);
+    this.scheduleReconnect();
   }
 
   private async raiseWall(seenPub: Uint8Array, pinnedPub: Uint8Array): Promise<void> {

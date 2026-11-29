@@ -31,6 +31,10 @@ keys that went to a replaced identity. Record in
   that were built at that time (140-1 to 140-3b). This line is a record of
   that release, not the state today. For the state today, see the phase 140
   section.
+- Slice 142-6 is built and not released. A pin that cannot be read is not a
+  first contact: the client ends the dial before the hello and dials again.
+  A browser whose storage is blocked for good cannot connect. The owner
+  accepted this on 29 November 2026.
 - Slice 142-4 closed D4: the voice fingerprint check of both engines reads the
   key through the pin store for a member. A guest has no pins and trusts the
   first key of each person in the session. This is a limit.

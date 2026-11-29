@@ -3,8 +3,8 @@
 import "fake-indexeddb/auto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearServerPin } from "./idb";
-import { loadPinnedServerKey, pinServerKey } from "./server-pin";
+import { clearServerPin, saveServerPin } from "./idb";
+import { PinUnreadable, loadPinnedServerKey, pinServerKey } from "./server-pin";
 
 const g = globalThis as unknown as { document?: { visibilityState: string } };
 const key = (n: number) => new Uint8Array(32).fill(n);
@@ -40,7 +40,7 @@ test("in the background the known pin is used without a read", async () => {
 
 test("a pin is never taken from another origin", async () => {
   await pinServerKey(key(3), "registration", "https://c");
-  assert.equal((await broken("hidden", () => loadPinnedServerKey("https://d"))).value, null);
+  await assert.rejects(broken("hidden", () => loadPinnedServerKey("https://d")), PinUnreadable);
 });
 
 test("a visible page follows the store, also a removed and a changed pin", async () => {
@@ -49,5 +49,20 @@ test("a visible page follows the store, also a removed and a changed pin", async
   assert.deepEqual(await loadPinnedServerKey("https://e"), key(5));
   await clearServerPin("https://e");
   assert.equal(await loadPinnedServerKey("https://e"), null);
-  assert.equal((await broken("hidden", () => loadPinnedServerKey("https://e"))).value, null);
+  await assert.rejects(broken("hidden", () => loadPinnedServerKey("https://e")), PinUnreadable);
+});
+
+test("only a read that succeeds and finds nothing is a first contact", async () => {
+  assert.equal(await loadPinnedServerKey("https://new"), null);
+  for (const state of ["visible", "hidden"]) {
+    await assert.rejects(broken(state, () => loadPinnedServerKey("https://new")), PinUnreadable);
+  }
+});
+
+test("a broken record is not a first contact", async () => {
+  for (const [i, ed25519PubB64] of ["%%%", "AA==", ""].entries()) {
+    const origin = `https://broken${i}`;
+    await saveServerPin({ origin, ed25519PubB64, fingerprint: "", source: "tofu", pinnedAt: 1 });
+    await assert.rejects(loadPinnedServerKey(origin), PinUnreadable, ed25519PubB64);
+  }
 });

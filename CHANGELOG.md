@@ -17,6 +17,7 @@ The engineering-level history (which slice shipped what) lives in
 - On a phone, if the connection came back slowly in the background, the page could show "offline" until you opened the app again or reloaded the page. The page now connects again.
 
 ### Changed
+- If the browser cannot read the stored key of your server, chalk now waits and tries again. It does not connect without the key. In a browser that blocks all site storage, chalk does not connect.
 - The desktop app offers an update only when the desktop app changed. Before, it offered an update at each server release.
 
 ## v0.13.1 — 29 November 2026 — Account security fixes, and more than one server in the iOS app
