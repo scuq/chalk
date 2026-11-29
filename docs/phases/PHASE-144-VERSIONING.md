@@ -19,6 +19,7 @@ One version line, one tag format. A component takes a number only when it ships.
 | Server, web client, `chalkctl` | Each release | The tag |
 | Desktop | `desktop/` changed since the last desktop build | The tag of that release |
 | iOS | The owner uploads a build | `MARKETING_VERSION`, set to the current chalk release |
+| macOS (native app, phase 138, planned) | With the desktop build | The tag of that release |
 
 A client that did not change keeps its number.
 When the client ships again, it takes the current release number and skips the numbers between.
@@ -42,6 +43,12 @@ The planned values are `0.8.25` for desktop and `0.12.5` for iOS.
 A browser has no row, because the server delivers its page.
 
 Both shells already report their version in `chalkDesktop.shell` and `chalkIOS.shell`, so installed clients need no update.
+
+For the native macOS app of phase 138, the version and release parts are planned, and no code exists for them.
+It ships with the desktop build, and its version is the tag.
+Slice 138-9 extends `tools/desktop-changed.sh` to compare `ios/chalkMac/` and `ios/Shared/` also.
+Slice 138-9 does not compare the project file, because each iOS upload changes it.
+`client-min.json` gets a planned `chalk-macos` row.
 
 ## Mechanism of 144-1
 

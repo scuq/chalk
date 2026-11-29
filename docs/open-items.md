@@ -94,9 +94,10 @@ the others are muted. Record in
 - A server with an older chalk has no **switch server** item and no link. An
   app with only that server has no way back to the server screen, except a load
   failure. A Home Screen quick action is a candidate. It is not decided.
-- Slices 141-2 (iOS mute), 141-3 (macOS list, switcher, and mute), and 141-4
-  (Electron mute) are not started. Slice 141-3 replaces slice 138-2 "the server
-  list in the picker".
+- Slices 141-2 (iOS mute), 141-3 (macOS mute), and 141-4
+  (Electron mute) are not started. Slice 141-3 keeps only mute on macOS. The
+  server list exists on macOS through the shared code, and slice 138-2 adds the
+  `chalkShell` handler.
 
 ## Phase 140 — native call engine for iOS: BUILT, SHIPPED IN v0.14.0, 140-8 deferred
 
@@ -916,17 +917,20 @@ same space.
   Screen web app the call still pauses in the background, and the call view
   says so. In the app the call continues, and the view does not say so.
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
-  in progress. Slice 138-1 is written, not compiled, and not run, because the
-  development machine has no Swift toolchain. It moves the shared Swift files to
-  `ios/Shared/` and adds a bare macOS shell in `ios/chalkMac/`. The
-  `chalkMac` target is in the project file, written by hand. Open: the build and
-  run of the `chalkMac` scheme, `xcodebuild test` for the `chalk` scheme to prove
-  that the file move broke nothing, and the 10-item measurement checklist on the
-  Mac. If Xcode rewrites the target, the owner reports the change. The paid
-  Apple Developer account is active, so it blocks none of the slices 138-8
-  (native push), 138-9 (Developer ID signature and notarization), and 138-10
-  (self-update). Slice 138-11 removes the Electron build for macOS
-  after a parity review. Until then, the Electron build stays.
+  in progress. Slice 138-1 compiles on the Mac (Debug build of 29 November
+  2026), and the measurement is open. The build proves compilation only. The
+  plan has two milestones. Milestone A removes Electron from macOS. Milestone B
+  follows it with native push (138-8), mute (141-3), and passkeys if a path
+  exists. The installed Electron updater swaps the native app into place. The
+  floor of the native app is macOS 26. Macs with an earlier macOS lose the
+  desktop app. The swap loses the server pin and the local verification
+  records, and the owner accepts this. Open: the 10-item measurement checklist
+  and the six added items on the Mac, and `xcodebuild test` for the `chalk`
+  scheme. If calls, audio while hidden, or screen share fail with no public API
+  path, the work stops and the owner decides. The Developer ID certificate must
+  come from the paid account of the iOS app before slice 138-9. It is not
+  created yet. Slice 138-11a ships the first native release, and slice 138-11b
+  removes the darwin code of Electron one release later.
 - **Self-service account deletion**, not planned yet. Apple guideline 5.1.1(v)
   says that an app that lets a user create an account must also let the user
   delete it in the app. chalk has none, so Apple can reject the iOS app for it.

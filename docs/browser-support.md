@@ -37,7 +37,7 @@ support question there is the platform, not the browser:
 | Platform | Builds | Everything works? |
 |---|---|---|
 | Windows 10/11 | x64, arm64 | yes (passkeys via Windows Hello) |
-| macOS 12+ | Apple Silicon, Intel | yes except passkeys (needs a native module, not yet) |
+| macOS 13+ | Apple Silicon, Intel | yes except passkeys (needs a native module, not yet) |
 | Linux (glibc, X11 or Wayland) | x64, arm64 | yes; tray needs a StatusNotifier host, screen lock is not reported |
 
 The floor moves with Electron's stable line, one Chromium major behind
