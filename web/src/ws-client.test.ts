@@ -322,3 +322,47 @@ test("a refused device id is reported once, and other policy violations are not"
     assert.equal(refused, want, `${code} ${reason}`);
   }
 });
+
+// ---- 140-9b: a late answer belongs to the socket that it came from ----
+
+async function lateAck(finish: () => Promise<unknown>, abandonFirst: boolean) {
+  reset();
+  const states: StateEvent[] = [];
+  const client = newClient(states);
+  client.start();
+  const first = FakeWebSocket.instances[0];
+  first.onopen!();
+  await flush();
+  const inner = client as unknown as { handshake: unknown; session: unknown; stopped: boolean; abandon: (r: string) => void };
+  let release = () => {};
+  const wait = new Promise<void>((r) => (release = r));
+  inner.handshake = { finish: () => wait.then(finish) };
+  first.onmessage!({ data: JSON.stringify({ type: "inner_ack", payload: { server_eph_pub: "AA==", server_ed25519_pub: "AA==", sig: "AA==" } }) });
+  await new Promise((r) => setTimeout(r, 20));
+  if (abandonFirst) {
+    inner.abandon("connect timed out");
+    FakeWebSocket.instances[1].onopen!();
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const second = inner.handshake;
+  release();
+  await new Promise((r) => setTimeout(r, 20));
+  return { inner, states, second };
+}
+
+test("a signature that does not verify stops the client", async () => {
+  const { inner, states } = await lateAck(() => Promise.reject(new Error("bad")), false);
+  assert.equal(inner.stopped, true);
+  assert.equal(states[states.length - 1].detail, "server signature did not verify");
+});
+
+test("a late answer of an abandoned socket neither stops the next one nor takes its handshake", async () => {
+  for (const finish of [() => Promise.reject(new Error("bad")), () => Promise.resolve({})]) {
+    const { inner, states, second } = await lateAck(finish, true);
+    assert.equal(inner.stopped, false);
+    assert.notEqual(states[states.length - 1].state, "error");
+    assert.equal(inner.session, null, "the session of the old socket is not used");
+    assert.ok(second);
+    assert.equal(inner.handshake, second, "the handshake of the new socket stays");
+  }
+});

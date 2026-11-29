@@ -15,6 +15,7 @@ struct CallRulesTests {
         #expect(CallRequest(["op": "hello"]) == .hello)
         #expect(CallRequest(["op": "start", "muted": true]) == .start(muted: true))
         #expect(CallRequest(["op": "stop"]) == .stop)
+        #expect(CallRequest(["op": "park"]) == .park)
         #expect(CallRequest(["op": "muted", "muted": false]) == .muted(false))
         #expect(CallRequest(["op": "deafened", "deafened": true]) == .deafened(true))
         #expect(CallRequest(["op": "close", "key": "u:d"]) == .close(key: "u:d"))

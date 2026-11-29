@@ -4,7 +4,7 @@ A plan to move the call of the iOS app from the web view into Swift.
 The goal is clear microphone audio for the other people in a call when the app is in the background, and picture-in-picture (PiP) for video.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built (see "140-9a record"). Slices 140-9b, 140-9c, and 140-9d are not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
+**Status: in progress.** Slice 140-1 is done: the gate passed on a device on 18 November 2026. Slice 140-2 is built. Slice 140-3a is built, and its device checks passed on 18 November 2026. Slice 140-3b is built, and its device run passed on 29 November 2026, with three checks not recorded (see "140-3b record"). Slice 140-5a is built, and its device run passed on 29 November 2026, with five checks still open (see "140-5a record"). Slice 140-5b is built, and its device run passed on 29 November 2026, with six checks still open (see "140-5b record"). Slice 140-5c is built. Its first device run of 29 November 2026 found a crash, and the fix is built. A second run had no crash and found a black self-view, and the fix is built. The device run of 140-5d closed the self-view check (see "140-5c record"). Slice 140-5d is built. Its device run of 29 November 2026 passed, except a camera that stayed on after three very fast taps. The fix is built, and a second device run passed all six indicator checks (see "140-5d record"). Slice 140-6 is built, and its device run on an iPhone passed all eleven checks on 29 November 2026, with six checks still open (see "140-6 record"). Slice 140-4 is built. A live run in an iPhone simulator passed, and its device run on an iPhone passed all eleven checks on 29 November 2026, with three checks still open (see "140-4 record"). Slice 140-7 is built, in Debug builds only. It passed a live run in an iPhone simulator, and its device run on an iPhone passed all eleven checks on 29 November 2026, with four checks still open (see "140-7 record"). Slice 140-9 is split into 140-9a to 140-9d. Slice 140-9a is built (see "140-9a record"). Slice 140-9b is built, and its device run is open (see "140-9b record"). Slices 140-9c and 140-9d are not started. Slice 140-8 is deferred, and nothing of it is built (see "140-8 design").
 **Tag:** `#ios` and `#voice` → `tools/where.sh -g ios` and `tools/where.sh -g voice` (this file, `ios/chalk/Call/`, and `web/src/voice/`).
 
 Decisions from the owner:
@@ -162,7 +162,7 @@ The negotiation becomes one shared TypeScript module that both engines use, and 
 | 140-7 | Background blur. It comes before 140-9 and is part of the first release of the native engine. | built, live run in a simulator passed, device run passed on 29 November 2026, four checks open (see "140-7 record") |
 | 140-8 | Screen share from the phone: the `chalkBroadcast` extension sends the own screen. The tile of a remote share was built in 140-5b. It is deferred by a decision of the owner on 29 November 2026 and is not part of the first release (see "140-8 design"). | deferred, not built |
 | 140-9a | The fallback to web calls if the app and the page do not fit together, and the iPad check. | built, live run in a simulator passed (see "140-9a record") |
-| 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | not started |
+| 140-9b | A call survives a dropped connection and a page reload. The engine keeps the microphone open, because iOS does not let an app in the background open it again (see "140-3b record"). | built, live run in a simulator passed in part, device run open (see "140-9b record") |
 | 140-9c | The diagnostics drawer for a native call. | not started |
 | 140-9d | The switch: the mark in release builds, the `CHANGELOG.md` entry, the WebRTC license notice, and the export record. It comes after 140-7 and 140-9a to 140-9c, and does not wait for 140-8. | not started |
 
@@ -1233,6 +1233,63 @@ A live run in an iPhone simulator passed. A page with a wrong version on purpose
 Found in that run: the web call in the web view of iOS 27 in the simulator shows a share button, so `getDisplayMedia` exists there (see "Parity check").
 
 Finding for slice 140-9b: after a dropped connection, the native engine closes the microphone. iOS does not let an app in the background open it again (see "140-3b record"). So a drop in the background ends the call. Slice 140-9b must keep the engine running.
+
+## 140-9b record
+
+Slice 140-9b lets a call survive a dropped connection and a reload or a crash of the page.
+iOS does not let an app in the background open the microphone again, so the app keeps its audio.
+
+The design:
+
+- The request `park` closes the peers and the camera, and silences the microphone track. The engine keeps running for 30 s (`CallProtocol.parkSeconds`). The microphone indicator stays on as long.
+- The next `start` takes the engine over. The reply to `hello` has the flags `park` and `parked`.
+- A page load or a crash of the page parks the engine. Before, it stopped it.
+- A leave of the user stops the engine at once. After 30 s, the engine stops.
+- A `start` in the background without waiting audio fails with the text "the app is in the background". Without the refusal, the call would have a silent microphone.
+- After a crash, the app says in `hello` that audio waits (`parked`). The page keeps the room ID in local storage (`crash-hint.ts`). Only both together join, and only if the call ran for 20 s or more, so a crash cannot loop.
+
+Four more faults came up in live runs. All four are fixed:
+
+1. iOS aborts most IndexedDB transactions of a page in the background. In one measurement, 6 of 9 reads failed in 10 s, so the rejoin could not read the identity. A read that aborts while the page is hidden now runs again, up to 40 times with 150 ms between runs. A write never runs again, because a late write could bring back a key that a logout removed.
+2. After a slow reconnect, an answer to an abandoned socket was checked against the handshake of the next socket, and the client stopped for good. Each answer now belongs to its socket. In the background, the page uses the server key that it already read.
+3. On a phone, only the channel on the screen gets its key. A rejoin after a reload waited for ever. The rejoin now asks for the key.
+4. The page reset the voice session at each load while the page still started. The reset deleted the rejoin hint. This fault concerned every client, not only the app.
+
+The reset rule is now this:
+
+- The voice session resets at once only at a real logout, that is, if the page was signed in before.
+- A login stage of a page that starts resets after 3 s, if the login stage is still there (`resetVoice`).
+- The page does not reset while it is in the `bootstrapping` stage.
+
+Tests: 21 new web tests (2159 in total), 96 Swift tests on both simulators, and both device builds.
+
+Live run in an iPhone simulator, with the app in the background:
+
+- 8 s without network: the call rejoined 1 s after the network came back, and sound arrived.
+- 45 s without network: the audio had stopped. The app reconnected, and the call came back when the user opened the app.
+
+Live run, page process killed in the foreground: the call was back after 3 s.
+
+Live run in an iPhone simulator, page process killed four times in one call, three times in the foreground and one time in the background:
+
+- The call was back after about 3 s each time.
+- Sound arrived each time.
+
+A leave followed by a crash: the call did not rejoin.
+
+In an earlier run, one crash did not bring the call back. The cause is unknown. After this run, the reset rule changed (see the list of four faults), and then four of four crashes came back.
+
+`hello` also carries `crashed`. If the page crashed and the call was shorter than 20 s, the page also clears the note of a reload, so a crash cannot loop. Unit tests cover the parts of this rule. It did not run live after the last change.
+
+The call screen does not open again after a rejoin. The call bar shows the call.
+
+Open on a device:
+
+- All of the above.
+- Flight mode, and a change from Wi-Fi to mobile data.
+- The microphone indicator during the 30 s.
+- A phone call in that time.
+- Memory pressure.
 
 ## 140-8 design
 

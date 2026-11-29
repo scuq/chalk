@@ -43,12 +43,30 @@ function fromB64(s: string): Uint8Array {
   return out;
 }
 
+/**
+ * The key that this page read or wrote last, per origin. 140-9b: iOS aborts most database
+ * reads of a page in the background. While the page is hidden, a reconnect uses this copy
+ * and does not wait for a read. The copy can be older than the store, for example after
+ * another tab wrote a new key.
+ */
+const known = new Map<string, Uint8Array>();
+
+function hidden(): boolean {
+  return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+
 /** loadPinnedServerKey returns the pinned raw key for this origin, or null. */
 export async function loadPinnedServerKey(origin = originOf()): Promise<Uint8Array | null> {
+  const seen = known.get(origin);
+  if (seen && hidden()) return seen;
   try {
     const rec = await loadServerPin(origin);
-    return rec ? fromB64(rec.ed25519PubB64) : null;
+    const key = rec ? fromB64(rec.ed25519PubB64) : null;
+    if (key) known.set(origin, key);
+    else known.delete(origin);
+    return key;
   } catch {
+    if (seen) return seen;
     return null; // storage unavailable: treated as no pin (TOFU), never as a wall
   }
 }
@@ -67,6 +85,7 @@ export async function pinServerKey(
     pinnedAt: Date.now(),
   };
   await saveServerPin(rec);
+  known.set(origin, pub);
   return rec;
 }
 

@@ -40,3 +40,12 @@ test("a refusal, a bad answer, and no answer give web calls", async () => {
   };
   assert.match((await askApp(throws, view)).why, /gone/);
 });
+
+test("the app says that the audio of a crashed page waits", async () => {
+  assert.deepEqual(await askApp(app({ v: 1, parked: true }), view), { native: true, why: "", parked: true });
+  assert.deepEqual(await askApp(app({ v: 1, parked: "x" }), view), { native: true, why: "" });
+});
+
+test("the app says that the page crashed", async () => {
+  assert.deepEqual(await askApp(app({ v: 1, parked: true, crashed: true }), view), { native: true, why: "", parked: true, crashed: true });
+});

@@ -13,6 +13,7 @@ import WebRTC
 enum CallError: Error, CustomStringConvertible {
     case noMicrophone
     case noCamera
+    case background
     case notStarted
     case noPeer(String)
     case peerFailed
@@ -22,6 +23,7 @@ enum CallError: Error, CustomStringConvertible {
         switch self {
         case .noMicrophone: "no microphone"
         case .noCamera: "no camera"
+        case .background: "the app is in the background"
         case .notStarted: "not started"
         case .noPeer(let key): "no peer \(key)"
         case .peerFailed: "no peer connection"
@@ -78,6 +80,11 @@ final class NativeCallEngine {
     private var micConfig = MicConfig()
     private var gate = MicGate(open: true)
     private var micMuted = false
+    /// 140-9b: the page is away, and the audio waits for it.
+    private var parked = false
+    /// The page process ended by itself. The page then does not join again if the call was short, so a crash cannot loop.
+    private var pageCrashed = false
+    private var parkTask: Task<Void, Never>?
     /// True while the keyboard key (reported by the page) or the hold button of the call screen is down.
     private var keyHeld = false
     private var buttonHeld = false
@@ -98,12 +105,15 @@ final class NativeCallEngine {
     func handle(_ request: CallRequest) async throws -> Any {
         switch request {
         case .hello:
-            return ["v": CallProtocol.version, "camera": true, "mic": true, "blur": true, "view": CallViewModel.version]
+            return ["v": CallProtocol.version, "camera": true, "mic": true, "blur": true, "view": CallViewModel.version, "park": true, "parked": parked, "crashed": parked && pageCrashed]
         case .start(let muted):
             try await start(muted: muted)
             return true
         case .stop:
             stop()
+            return true
+        case .park:
+            park()
             return true
         case .peer(let key, let servers, let relay):
             try addPeer(key: key, servers: servers, relay: relay)
@@ -193,7 +203,13 @@ final class NativeCallEngine {
     // MARK: start and stop
 
     private func start(muted: Bool) async throws {
+        if parked, factory != nil {
+            unpark(muted: muted)
+            return
+        }
         stop()
+        // 140-9b: here a start would give a call with a silent microphone.
+        if UIApplication.shared.applicationState == .background { throw CallError.background }
         guard await AVAudioApplication.requestRecordPermission() else { throw CallError.noMicrophone }
         // 140-5b: the factory without arguments decodes H.264 only. A browser can send VP8, VP9, or AV1 too.
         let factory = RTCPeerConnectionFactory(
@@ -251,8 +267,59 @@ final class NativeCallEngine {
         }
     }
 
+    /// Closes the peers, and keeps the microphone and the audio session, silent, for the next start (140-9b).
+    /// iOS does not let an app in the background open the microphone again.
+    func park(crashed: Bool = false) {
+        guard factory != nil, !parked else { return }
+        parked = true
+        pageCrashed = crashed
+        micTask?.cancel()
+        micTask = nil
+        metering = false
+        keyHeld = false
+        buttonHeld = false
+        track?.isEnabled = false
+        camera?.stop()
+        cameraOn = false
+        cameraAdded = false
+        cameraWanted = false
+        cameraWish += 1
+        onVideoChange()
+        budget = nil
+        for entry in peers.values { entry.pc.close() }
+        for key in peers.keys { forget(key) }
+        peers.removeAll()
+        peerAudio.removeAll()
+        parkTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(CallProtocol.parkSeconds))
+            guard !Task.isCancelled, let self, self.parked else { return }
+            self.stop()
+        }
+        #if DEBUG
+        print("chalk call: parked")
+        #endif
+    }
+
+    /// Gives the running audio to a new call. The page sends the gate next, before it joins the room.
+    private func unpark(muted: Bool) {
+        parkTask?.cancel()
+        parkTask = nil
+        parked = false
+        deafened = false
+        micMuted = muted
+        applyGate()
+        runMic()
+        emit(CallEvent.route(Self.currentOutput()))
+        #if DEBUG
+        print("chalk call: taken over")
+        #endif
+    }
+
     /// Closes every peer connection and the microphone. A second call does nothing.
     func stop() {
+        parkTask?.cancel()
+        parkTask = nil
+        parked = false
         micTask?.cancel()
         micTask = nil
         micConfig = MicConfig()
@@ -295,7 +362,7 @@ final class NativeCallEngine {
     // MARK: peers
 
     private func addPeer(key: String, servers: [IceServerSpec], relay: Bool) throws {
-        guard let factory, let track else { throw CallError.notStarted }
+        guard let factory, let track, !parked else { throw CallError.notStarted }
         peers.removeValue(forKey: key)?.pc.close()
         forget(key)
         let config = RTCConfiguration()
@@ -390,7 +457,7 @@ final class NativeCallEngine {
 
     /// Opens, turns, or closes the own camera. The newest request wins. After the first open, the page must send a new offer to each peer.
     private func setCamera(on: Bool, front: Bool) async throws {
-        guard let factory else { throw CallError.notStarted }
+        guard let factory, !parked else { throw CallError.notStarted }
         cameraWish += 1
         let wish = cameraWish
         cameraWanted = on
@@ -528,13 +595,13 @@ final class NativeCallEngine {
 
     /// The hold button of the call screen.
     func setButton(held: Bool) {
-        guard factory != nil, held != buttonHeld else { return }
+        guard factory != nil, !parked, held != buttonHeld else { return }
         buttonHeld = held
         stepGate(level: nil)
     }
 
     private func applyGate() {
-        track?.isEnabled = !micMuted && gate.open
+        track?.isEnabled = !parked && !micMuted && gate.open
     }
 
     /// Decides again. Without a level, only the key and the time count.

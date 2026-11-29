@@ -13,6 +13,8 @@ enum CallProtocol {
     static let eventName = "chalk-ios-call"
     /// The time between two `levels` events, in seconds. The event also wakes the page (gate rule 1 of 140-1).
     static let levelSeconds = 0.25
+    /// How long a parked call waits for the next start, in seconds. The microphone indicator stays on as long.
+    static let parkSeconds = 30.0
     /// The longest peer key that the app accepts. A key is "userID:deviceID".
     static let maxKeyLength = 200
 
@@ -45,6 +47,8 @@ enum CallRequest: Equatable {
     case hello
     case start(muted: Bool)
     case stop
+    /// 140-9b: closes the peers and keeps the audio running, silent, for the next start.
+    case park
     case peer(key: String, iceServers: [IceServerSpec], relay: Bool)
     case offer(key: String)
     case answer(key: String)
@@ -93,6 +97,7 @@ enum CallRequest: Equatable {
             guard let m = flag("muted") else { return nil }
             self = .start(muted: m)
         case "stop": self = .stop
+        case "park": self = .park
         case "peer":
             guard let k = key(), let relay = flag("relay"), let list = b["iceServers"] as? [Any] else { return nil }
             var servers: [IceServerSpec] = []

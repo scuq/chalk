@@ -333,6 +333,7 @@ import { PhoneCallBar } from "./PhoneCallBar"; // 135-5
 import { PhoneCallSheet } from "./PhoneCallSheet"; // 135-5
 import { NativeCallView } from "./NativeCallView"; // 140-5a
 import { useNativeCalls } from "../voice/native-support";
+import { LOGIN_SETTLE_MS, resetVoice } from "../voice/crash-hint";
 import { PhoneRowSheet } from "./PhoneRowSheet"; // 135-8
 import { VoiceSinks, useVoiceRoom } from "./VoiceDock";
 import { CallRail } from "./CallRail"; // 131-1
@@ -2801,8 +2802,23 @@ export function App() {
     voiceSession.leaveIfChannelGone(new Set(Object.keys(state.channels)));
   }, [state.channels]);
 
+  // 140-9b: a page that starts can pass the login stage for a moment, until it knows its
+  // user. That is no logout. A reset then would delete the rejoin hint of the last load.
+  const wasAuthed = useRef(false);
   useEffect(() => {
-    if (state.authStage !== "authed") voiceSession.reset();
+    switch (resetVoice(wasAuthed.current, state.authStage)) {
+      case "now":
+        wasAuthed.current = false;
+        voiceSession.reset();
+        return;
+      case "later": {
+        const id = window.setTimeout(() => voiceSession.reset(), LOGIN_SETTLE_MS);
+        return () => window.clearTimeout(id);
+      }
+      case "no":
+        wasAuthed.current = state.authStage === "authed";
+        return;
+    }
   }, [state.authStage]);
 
   // Click-to-join (Addendum C, core): selecting a voice room connects to it,
@@ -2868,9 +2884,11 @@ export function App() {
   // one shot at consuming it. A failed rejoin still can't loop -- the hint
   // is gone until the next drop re-creates it.
   const autoRejoinTried = useRef(false);
+  const rejoinKeyAsked = useRef<string | null>(null);
   useEffect(() => {
     if (state.wsState !== "open") {
       autoRejoinTried.current = false;
+      rejoinKeyAsked.current = null;
       return;
     }
     if (autoRejoinTried.current) return;
@@ -2893,7 +2911,15 @@ export function App() {
       autoRejoinTried.current = true;
       return;
     }
-    if (keyStatus[hint.channelID] !== "ready") return; // wait for the key
+    if (keyStatus[hint.channelID] !== "ready") {
+      // 140-9b: only the channel on the screen gets its key by itself, and a phone
+      // shows the list after a reload. Ask one time for each connection.
+      if (rejoinKeyAsked.current !== hint.channelID) {
+        rejoinKeyAsked.current = hint.channelID;
+        void ensureKeyFor(hint.channelID);
+      }
+      return; // wait for the key
+    }
     autoRejoinTried.current = true;
     const consumed = voiceSession.consumeRejoinHint();
     if (!consumed || !state.user) return;
@@ -2914,6 +2940,7 @@ export function App() {
     state.user,
     state.channels,
     keyStatus,
+    ensureKeyFor,
   ]);
 
   // Phase 23f (fail-closed): run EVERY message through the envelope-aware

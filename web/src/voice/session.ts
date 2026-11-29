@@ -37,7 +37,8 @@ import {
 } from "./call";
 import type { CallEngine, EnginePeerAudio } from "./engine";
 import { nativeCallHandler, type AudioRoute } from "./native-bridge";
-import { nativeCalls, nativeRefusal } from "./native-support";
+import { clearCrashHint, saveCrashHint, takeCrashHint } from "./crash-hint";
+import { nativeAudioWaits, nativeCalls, nativePageCrashed, nativeRefusal } from "./native-support";
 import { NativeVoiceCall } from "./native-call";
 import { PARK_MS, closeParked } from "./parked-media";
 import { VoiceDiagRing, type VoiceDiagEvent } from "./diag";
@@ -100,6 +101,7 @@ function saveRejoinHint(h: RejoinHint): void {
 }
 
 function clearRejoinHint(): void {
+  clearCrashHint();
   try {
     sessionStorage.removeItem(REJOIN_SS_KEY);
   } catch {
@@ -325,6 +327,17 @@ class VoiceSessionImpl {
     voiceBus.subscribe((f: Frame) => this.call?.handleFrame(f));
     // 30-5h: a hint left by a prior page load = offer a one-click rejoin.
     this.s.rejoinHint = readRejoinHint();
+    // 140-9b: after a crash of the page in the iOS app, the app holds the audio for a short time.
+    void nativeCalls().then((native) => {
+      const room = native ? takeCrashHint(nativeAudioWaits) : null;
+      if (nativeAudioWaits) this.diagRing.push(`session: the app holds the audio of a call, room ${room ?? "unknown"}, phase ${this.s.phase}`);
+      // A call that crashed the page at once must not come back, also not through the note of a reload.
+      if (nativePageCrashed && !room && this.s.phase === "idle") {
+        clearRejoinHint();
+        if (this.s.rejoinHint) this.set({ rejoinHint: null });
+      }
+      if (room && this.s.phase === "idle" && !this.s.rejoinHint) this.set({ rejoinHint: { channelID: room, channelName: "" } });
+    });
     // 44-2: join() joins into this state.
     this.global = loadGlobalVoice();
     this.s = { ...this.s, ...this.global };
@@ -609,6 +622,7 @@ class VoiceSessionImpl {
       // 30-5h: remember the room so a page reload can offer a one-click
       // rejoin. Cleared on user-initiated leave, kept across refresh.
       saveRejoinHint({ channelID: a.channelID, channelName: a.channelName });
+      if (handler) saveCrashHint(a.channelID);
       if (this.s.rejoinHint) this.set({ rejoinHint: null });
     } catch (err) {
       const raw = String(err instanceof Error ? err.message : err);

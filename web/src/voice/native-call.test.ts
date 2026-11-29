@@ -11,6 +11,7 @@ import { NativeVoiceCall } from "./native-call";
 import { CALL_EVENT } from "./native-bridge";
 import { bytesToBase64, sealSignal, type VoiceEnvelopeCrypto } from "./signal-crypto";
 import { DEFAULT_MIC_PREFS } from "./mic-prefs";
+import { closeParked } from "./parked-media";
 import { DEFAULT_DEVICE_PREFS } from "./device-prefs";
 import type { VoiceCallCallbacks, VoiceCallOptions } from "./call";
 import type { Frame } from "../proto";
@@ -51,6 +52,8 @@ class FakeApp {
   /** null is an app without a transmit gate. false is an app that refuses it. */
   mic: boolean | null = null;
   gates: string[] = [];
+  canPark = false;
+  parked = false;
   /** null is an app without background blur, false one that refuses it. */
   blur: boolean | null = null;
   budgets: string[] = [];
@@ -63,7 +66,7 @@ class FakeApp {
     this.ops.push(String(m.op));
     switch (m.op) {
       case "hello":
-        return { v: 1, ...(this.camera === null ? {} : { camera: true }), ...(this.mic === null ? {} : { mic: true }), ...(this.blur === null ? {} : { blur: true }) };
+        return { v: 1, ...(this.camera === null ? {} : { camera: true }), ...(this.mic === null ? {} : { mic: true }), ...(this.blur === null ? {} : { blur: true }), ...(this.canPark ? { park: true } : {}) };
       case "blur":
         if (this.blur === false) throw new Error("refused");
         this.cameras.push(`blur ${m.on}`);
@@ -85,6 +88,9 @@ class FakeApp {
         return true;
       case "start":
         this.started = true;
+        return true;
+      case "park":
+        this.parked = true;
         return true;
       case "stop":
         this.started = false;
@@ -662,4 +668,51 @@ test("a blur that the app refuses keeps the camera closed", async () => {
 test("an app without background blur gets no request", async () => {
   const { alice } = await blurSide(null);
   assert.deepEqual(alice.app.cameras, ["true true"]);
+});
+
+async function dropped(canPark: boolean) {
+  const { alice } = await gateSide(null);
+  alice.app.canPark = canPark;
+  assert.equal(alice.call!.detachMedia(), null, "no call yet");
+  await alice.call!.join();
+  const media = alice.call!.detachMedia();
+  await alice.call!.leave();
+  return { alice, media };
+}
+
+test("a dropped connection leaves the audio of the app running, and the close stops it", async () => {
+  const { alice, media } = await dropped(true);
+  assert.deepEqual([alice.app.parked, alice.app.started], [true, true]);
+  assert.equal(alice.call!.detachMedia(), null, "only one time");
+  closeParked(media!);
+  await settle();
+  assert.equal(alice.app.started, false);
+});
+
+test("the next call takes the audio over and does not stop it", async () => {
+  const { alice, media } = await dropped(true);
+  const o = { ...(alice.call as unknown as { o: VoiceCallOptions }).o, adoptMedia: media };
+  const before = alice.app.ops.length;
+  const next = new NativeVoiceCall(o, alice.app, alice.events);
+  await next.join();
+  await settle();
+  const ops = alice.app.ops.slice(before);
+  assert.ok(ops.includes("start") && !ops.includes("stop"), ops.join(" "));
+  await next.leave();
+  assert.equal(alice.app.started, false, "a leave of the user stops it");
+});
+
+test("an app that cannot park stops at a drop", async () => {
+  const { alice, media } = await dropped(false);
+  assert.deepEqual([media, alice.app.parked, alice.app.started], [null, false, false]);
+});
+
+test("a start that the app refuses in the background says why", async () => {
+  const { alice } = await gateSide(null);
+  const post = alice.app.postMessage.bind(alice.app);
+  alice.app.postMessage = async (m: unknown) => {
+    if ((m as { op: string }).op === "start") throw new Error("the app is in the background");
+    return post(m);
+  };
+  await assert.rejects(alice.call!.join(), /away too long/);
 });

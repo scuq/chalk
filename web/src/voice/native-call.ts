@@ -70,6 +70,9 @@ const KEY_RETRY_MS = 100;
 /** The level events of the own microphone stop after this many milliseconds without a request. */
 const METER_IDLE_MS = 1000;
 
+/** The results of detachMedia of this engine. */
+const nativeParked = new WeakSet<object>();
+
 function peerKey(userID: string, deviceID: string): string {
   return `${userID}:${deviceID}`;
 }
@@ -160,6 +163,9 @@ export class NativeVoiceCall implements CallEngine {
   canGate = false;
   /** 140-7: the app can blur the background. */
   private canBlur = false;
+  /** 140-9b: the app can keep its audio running between two calls. */
+  private canPark = false;
+  private parked = false;
   private blurSent: boolean | null = null;
   private micPrefs: MicPrefs;
   private micSent = "";
@@ -219,16 +225,18 @@ export class NativeVoiceCall implements CallEngine {
 
   async join(): Promise<void> {
     if (this.joined || this.closed) return;
-    const { v, camera, mic, blur } = await this.bridge.hello();
+    const { v, camera, mic, blur, park } = await this.bridge.hello();
     this.canCamera = camera;
     this.canGate = mic;
     this.canBlur = blur;
+    this.canPark = park;
     if (v !== NATIVE_CALL_VERSION) {
       throw new Error(`the call engine of the app speaks version ${v}, this page speaks ${NATIVE_CALL_VERSION}`);
     }
     // A parked capture of a web call holds the devices open, and the native engine cannot use it.
+    // The audio that a native call left waiting is different: start takes it over in the app (140-9b).
     if (this.o.adoptMedia) {
-      closeParked(this.o.adoptMedia);
+      if (!nativeParked.has(this.o.adoptMedia)) closeParked(this.o.adoptMedia);
       this.o.adoptMedia = null;
     }
     // Media first, as in call.ts: without the microphone there is no point entering the room.
@@ -239,6 +247,10 @@ export class NativeVoiceCall implements CallEngine {
     } catch (err) {
       this.unlisten();
       this.unlisten = null;
+      // 140-9b: iOS does not let an app in the background open the microphone.
+      if (String(err).includes("in the background")) {
+        throw new Error("the connection was away too long. join the call again.", { cause: err });
+      }
       throw new Error("chalk cannot use the microphone. Allow it in the iOS Settings for chalk.", { cause: err });
     }
     // Before the room hears anything. A gate that the app refuses must not become an open microphone.
@@ -316,15 +328,31 @@ export class NativeVoiceCall implements CallEngine {
     this.unlisten?.();
     this.unlisten = null;
     try {
-      await this.bridge.stop();
+      if (!this.parked) await this.bridge.stop();
     } catch (err) {
       console.warn("native call stop:", err);
     }
     this.o.callbacks.onLocalStream(null);
   }
 
+  /**
+   * detachMedia leaves the audio of the app running, silent, after a dropped connection (140-9b).
+   * iOS does not let an app in the background open the microphone again, so a rejoin with the
+   * phone in the pocket needs it. The result holds no media: the next start takes the audio
+   * over in the app. Its close stops the audio.
+   */
   detachMedia(): CallParkedMedia | null {
-    return null;
+    if (!this.joined || this.closed || !this.canPark) return null;
+    this.parked = true;
+    this.bridge.park().catch((err) => console.warn("native call park:", err));
+    const bridge = this.bridge;
+    const media = {
+      micChain: { captureLive: true, close: () => bridge.stop().catch(() => {}) },
+      cameraChain: null,
+      parkedAt: Date.now(),
+    } as unknown as CallParkedMedia;
+    nativeParked.add(media);
+    return media;
   }
 
   // ---- frames --------------------------------------------------------------

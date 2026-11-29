@@ -114,11 +114,45 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
-function tx<T>(
+/** How often a read runs that iOS aborts in the background, and the pause between two runs. */
+const READ_ATTEMPTS = 40;
+const READ_PAUSE_MS = 150;
+
+/** abortedInBackground reports whether err is the abort of a transaction of a hidden page. */
+function abortedInBackground(err: unknown): boolean {
+  if (typeof document === "undefined" || document.visibilityState !== "hidden") return false;
+  const e = err as { name?: string; message?: string } | null;
+  return e?.name === "AbortError" || e?.name === "UnknownError" || e?.message === "transaction aborted";
+}
+
+/**
+ * tx runs one transaction with one request.
+ *
+ * 140-9b: iOS aborts most transactions of a page whose app is in the background, and lets
+ * some through. A read changes nothing, so it runs again. A write does not: it could run
+ * after a newer write, for example bring a key back that a logout removed.
+ */
+async function tx<T>(
   db: IDBDatabase,
   mode: IDBTransactionMode,
   fn: (store: IDBObjectStore) => IDBRequest<T>,
   storeName: string = STORE,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await runTx(db, mode, fn, storeName);
+    } catch (err) {
+      if (mode !== "readonly" || attempt === READ_ATTEMPTS || !abortedInBackground(err)) throw err;
+      await new Promise((r) => setTimeout(r, READ_PAUSE_MS));
+    }
+  }
+}
+
+function runTx<T>(
+  db: IDBDatabase,
+  mode: IDBTransactionMode,
+  fn: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName: string,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = db.transaction(storeName, mode);

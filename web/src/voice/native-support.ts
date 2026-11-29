@@ -21,7 +21,7 @@ export async function askApp(
   call: ReplyHandler | null,
   view: ReplyHandler | null,
   timeoutMs = HELLO_MS,
-): Promise<{ native: boolean; why: string }> {
+): Promise<{ native: boolean; why: string; parked?: boolean; crashed?: boolean }> {
   // The engine without the screen would show no pictures, and the screen without the engine no call.
   if (!call || !view) return { native: false, why: call || view ? "the app has only one of the two handlers" : "" };
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +34,7 @@ export async function askApp(
     ]);
     if (hello.v !== NATIVE_CALL_VERSION) return { native: false, why: `engine version ${hello.v}` };
     if (hello.view !== CALL_VIEW_VERSION) return { native: false, why: `screen version ${hello.view}` };
-    return { native: true, why: "" };
+    return { native: true, why: "", ...(hello.parked ? { parked: true } : {}), ...(hello.crashed ? { crashed: true } : {}) };
   } catch (err) {
     return { native: false, why: String(err) };
   } finally {
@@ -46,11 +46,17 @@ let answer: Promise<boolean> | null = null;
 let known: boolean | null = null;
 /** Why the app has no native calls, for the diagnostics. Empty in a browser and while they work. */
 export let nativeRefusal = "";
+/** 140-9b: the app holds the audio of a call whose page went away, for example in a crash. */
+export let nativeAudioWaits = false;
+/** 140-9b: the page before this one crashed. */
+export let nativePageCrashed = false;
 
 /** nativeCalls resolves to whether calls run in the app. The app is asked one time for each page load. */
 export function nativeCalls(): Promise<boolean> {
-  answer ??= askApp(nativeCallHandler(), nativeViewHandler()).then(({ native, why }) => {
+  answer ??= askApp(nativeCallHandler(), nativeViewHandler()).then(({ native, why, parked, crashed }) => {
     known = native;
+    nativeAudioWaits = parked === true;
+    nativePageCrashed = crashed === true;
     nativeRefusal = why;
     if (why) console.warn(`native calls: ${why}, calls run in the page`);
     return native;

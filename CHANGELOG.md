@@ -12,6 +12,10 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Fixed
+- If you reload the page during a voice call, the page now joins the call again. Before, the page forgot the call at each load.
+- On a phone, if the connection came back slowly in the background, the page could show "offline" until you opened the app again or reloaded the page. The page now connects again.
+
 ### Changed
 - The desktop app offers an update only when the desktop app changed. Before, it offered an update at each server release.
 

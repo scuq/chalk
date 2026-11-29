@@ -81,7 +81,7 @@ struct ChalkWebView: UIViewRepresentable {
         let onFailure: (String) -> Void
         private let isChild: Bool
         private weak var main: WKWebView?
-        /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page stops it.
+        /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page parks it.
         var callEngine: NativeCallEngine?
         /// 140-5a: the call screen of this web view. The same events clear it.
         weak var callScreen: CallScreenState?
@@ -163,8 +163,9 @@ struct ChalkWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            // 140-3a: the page that drove the call is going away, so the call must not continue without it.
-            if !isChild { callEngine?.stop(); callScreen?.reset() }
+            // 140-3a: the page that drove the call is going away, so nothing must be sent without it.
+            // 140-9b: the silent audio waits a short time for the next page.
+            if !isChild { callEngine?.park(); callScreen?.reset() }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -185,7 +186,7 @@ struct ChalkWebView: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            if !isChild { callEngine?.stop(); callScreen?.reset() }
+            if !isChild { callEngine?.park(crashed: true); callScreen?.reset() }
             webView.reload()
         }
 

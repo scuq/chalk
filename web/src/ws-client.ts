@@ -320,8 +320,12 @@ export class WSClient {
   }
 
   private async beginInnerHandshake(): Promise<void> {
+    // 140-9b: a new dial can start while this one waits. Its handshake must stay its own.
+    const ws = this.ws;
     try {
-      this.handshake = await startClientHandshake();
+      const handshake = await startClientHandshake();
+      if (this.ws !== ws) return;
+      this.handshake = handshake;
       const payload: InnerHelloPayload = {
         proto_version: 1,
         client_eph_pub: bytesToB64(this.handshake.hello.clientEphPub),
@@ -331,6 +335,7 @@ export class WSClient {
         this.ws.send(JSON.stringify(newFrame(TypeInnerHello, payload)));
       }
     } catch (err) {
+      if (this.ws !== ws) return;
       this.logger.warn("WSClient: inner handshake start failed:", err);
       this.hardFail("inner handshake failed");
     }
@@ -350,11 +355,17 @@ export class WSClient {
   // of the handshake (consumed here), false to fall through to normal routing.
   private async handleInnerFrame(frame: Frame): Promise<boolean> {
     if (this.innerReady) return false;
+    // 140-9b: reading the pin can take longer than the connect timeout. An answer that
+    // belongs to an abandoned socket must not be checked against the handshake of the next
+    // one: that fails, and the client would stop for good with a false alarm.
+    const ws = this.ws;
+    const handshake = this.handshake;
     if (frame.type === TypeInnerUnavailable) {
       // Dev stack with no server identity. If we hold a pin, this is a wall:
       // a real MITM would strip the inner channel to run plaintext, and our
       // registered server had one. With no pin, proceed (TOFU'd nothing yet).
       const pinned = await loadPinnedServerKey();
+      if (this.ws !== ws) return true;
       if (pinned) {
         this.hardFail("server identity unavailable but a pin exists");
         return true;
@@ -363,7 +374,7 @@ export class WSClient {
       this.sendHello();
       return true;
     }
-    if (frame.type === TypeInnerAck && this.handshake) {
+    if (frame.type === TypeInnerAck && handshake) {
       const p = frame.payload as InnerAckPayload;
       let serverEphPub: Uint8Array, serverEdPub: Uint8Array, sig: Uint8Array;
       try {
@@ -375,14 +386,18 @@ export class WSClient {
         return true;
       }
       const pinned = await loadPinnedServerKey();
+      if (this.ws !== ws) return true;
       try {
         // finish() verifies the signature (a MITM cannot re-sign the
         // transcript against the pinned key) THEN, when a pin exists,
         // requires the proven key to equal it. It throws "...not the pinned
         // key" for a valid signature under a different key (the wall) and a
         // different message for an invalid signature (a MITM's own key).
-        this.session = await this.handshake.finish(serverEphPub, serverEdPub, sig, pinned);
+        const session = await handshake.finish(serverEphPub, serverEdPub, sig, pinned);
+        if (this.ws !== ws) return true;
+        this.session = session;
       } catch (err) {
+        if (this.ws !== ws) return true;
         this.handshake = null;
         if (pinned && err instanceof Error && err.message.includes("not the pinned key")) {
           // Valid signature, key is not the pin: operator rotation or a MITM
@@ -401,6 +416,7 @@ export class WSClient {
         // First contact after an update (an account that predates phase 83):
         // TOFU the key, stated as such (D.4).
         await pinServerKey(serverEdPub, "tofu");
+        if (this.ws !== ws) return true;
       }
       this.sendHello();
       return true;
@@ -435,8 +451,9 @@ export class WSClient {
     // the counter before that await -- two unserialized opens from a burst
     // of pushes would interleave and read a correct counter as a violation.
     // The chain also keeps dispatch order identical to arrival order.
+    const ws = this.ws;
     this.recvChain = this.recvChain
-      .then(() => this.onMessageAsync(e))
+      .then(() => (this.ws === ws ? this.onMessageAsync(e) : undefined))
       .catch((err) => this.logger.warn("WSClient: frame handling failed:", err));
   }
   private recvChain: Promise<void> = Promise.resolve();
@@ -454,10 +471,13 @@ export class WSClient {
         this.logger.warn("WSClient: binary frame before session");
         return;
       }
+      const ws = this.ws;
       try {
         const pt = await this.session.open(new Uint8Array(e.data as ArrayBuffer));
+        if (this.ws !== ws) return;
         text = new TextDecoder().decode(pt);
       } catch (err) {
+        if (this.ws !== ws) return;
         this.logger.warn("WSClient: inner channel violation:", err);
         this.hardFail("inner channel violation");
         return;

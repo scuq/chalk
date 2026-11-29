@@ -493,9 +493,12 @@ The native engine runs the media of a voice call in the app process:
   Since slice 140-4, the settings of the transmit gate also cross: the mode, the two levels, and the hold time.
   The state of the push-to-talk key crosses too, and so does the request for microphone levels.
   Since slice 140-7, the blur setting also crosses: a flag for the background blur of the own camera.
+  Since slice 140-9b, the request `park` also crosses. It carries no data.
 - These cross from Swift to the page: the local ICE candidates, the connection and signaling states, and the audio level of each peer.
   Interruptions and the audio route also cross.
   Since slice 140-4, the state of the transmit gate and the level of the own microphone also cross.
+  Since slice 140-9b, the reply to `hello` carries the flags `park` and `parked`.
+  The flag `parked` shows that the app holds silent audio of a call for a short time.
 - Slice 140-5b adds received video. The app decodes and draws each received video in the app process.
   The bridge also carries the stream IDs of the received videos, and for each video, if pictures arrive.
   The page also sends the stream IDs of the screen shares, with the volume and the mute flag of their audio.
