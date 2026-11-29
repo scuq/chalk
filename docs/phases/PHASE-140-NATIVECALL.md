@@ -546,7 +546,7 @@ The receiving side drops a candidate of a peer that it does not know.
 Now `NativeVoiceCall` holds the local candidates of a peer in `heldIce` until the first description is sent.
 `sendDescription` sends the description, and then the held candidates in order, including the end marker.
 The test "a local candidate never overtakes the first description of its peer" failed before the fix and passes after it.
-This fix has not run on a device.
+A later device run used this fix (see "Device run"). The page log order of candidate and offer was not checked on the device.
 
 ### Tests
 
@@ -567,12 +567,19 @@ These checks passed:
 - Leave and rejoin in the background after 3 s and after 60 s, and with the screen locked. These passed after the keep-alive fix.
 - Six of six negotiations connected.
 
-These were not recorded:
+A second run was on 29 November 2026, after the candidate fix, with the rebuilt server and the Debug app.
+These checks passed:
 
-- The message chime during a call.
-- If the own leave tone is complete or cut off at its end.
-- A call through the TURN relay. The test network could not reach the relay.
-- The candidate order fix (see "Candidate order").
+- The phone joined second, so the phone sent the offer. Both sides heard each other.
+- The phone left and joined again two times. It connected each time.
+- The message chime played on the phone during the call.
+- The leave tone on hang-up. The owner reported that it was ok.
+
+The run did not check the log order of candidate and offer on the device.
+
+This was not recorded:
+
+- A call through the TURN relay. The test network could not reach the relay. So the candidate fix is not tested where only a relay path exists.
 
 ## Open points
 
@@ -587,4 +594,4 @@ These were not recorded:
 - The package links into release builds. The export record of phase 136 is not reviewed yet, because the package contains BoringSSL. The license notice of the package is not in the app. Do both before an upload.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, and slice 140-3b added two requests. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` reads the identity with `fetchIdentity` and not through the pin store. A code search reported this. It is not verified. Settle it before slice 140-9.
-- The device run did not record three things (see "140-3b record"). They are the message chime, the end of the own leave tone, and a call through the TURN relay.
+- A call through the TURN relay is not tested, because the test network could not reach the relay (see "140-3b record"). The candidate fix is not tested where only a relay path exists.

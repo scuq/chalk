@@ -80,11 +80,11 @@ The call of the iOS app moves from the web view into Swift. Record in
   play in the app, in Debug builds only. A sound must be https with the server
   origin, and the download refuses redirects. The device run passed on
   29 November 2026. The record is in the phase doc.
-- Not recorded in the 140-3b device run: the message chime during a call, the
-  end of the own leave tone, and a call through the TURN relay (the relay was
-  not reachable from the test network).
-- Not run on a device: the fix for the order of local ICE candidates. A
-  candidate could be sent before the first offer or answer. A test covers it.
+- A call through the TURN relay is not tested, because the relay was not
+  reachable from the test network. The fix for the order of local ICE
+  candidates passed on a device (the phone sent the offer, and it rejoined two
+  times), but not where only a relay path exists. The log order of candidate
+  and offer was not checked on the device.
 - The keep-alive connection pair fixed a rejoin defect in the background. The
   cause is probable, not proven, because the audio log lines were not recorded.
   The microphone indicator stays on while the user is alone in a room.
