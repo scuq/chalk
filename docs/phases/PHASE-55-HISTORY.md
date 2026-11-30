@@ -35,7 +35,10 @@ why it surfaced right after the crew fell in love with threads.
   both cases with one mechanism: scrolled-to-top fires it, and a feed too
   short to scroll at all (the screenshot case) leaves the sentinel visible,
   so it auto-fills page after page until the feed overflows the viewport or
-  history completes.
+  history completes. Since 143-4b the observer has a root margin of two
+  screens, so it fires before the sentinel is in view. A page that arrives
+  during a touch or a glide waits for rest, and the sentinel has the height of
+  the loading line. See `docs/phases/PHASE-143-IOSPLACE.md`.
 - **Runaway bound.** A reply-only stretch can add zero visible rows per
   page, leaving the sentinel visible indefinitely. After 3 consecutive
   auto-pages that add no visible heads, stop auto-filling and render a
@@ -56,6 +59,8 @@ why it surfaced right after the crew fell in love with threads.
   merge renders, then `scrollTop += delta` after. Respect MessageList's
   Anchor contract — while loading older pages the user owns the view
   (`anchorRef` null), and prepending must keep the same rows on screen.
+  Since 143-4b the correction uses the row under the top edge, and the height
+  delta is the fallback.
 - **UI:** the sentinel row is a spinner while a page is in flight; when
   `historyComplete`, a quiet "— beginning of channel —" cap replaces it,
   so the end of scrollback is stated rather than implied.

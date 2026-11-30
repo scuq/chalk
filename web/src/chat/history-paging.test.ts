@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  holdsPage,
   AUTO_PAGE_EMPTY_LIMIT,
   HISTORY_PAGE_SIZE,
   LANDING_PAGE_LIMIT,
@@ -257,4 +258,18 @@ test("143-2: a landing that ends its place is a first landing", () => {
 test("143-2: the hold applies to a place until a touch", () => {
   assert.equal(landingHoldNeeded("place", false, -40), true);
   assert.equal(landingHoldNeeded("place", true, -40), false);
+});
+
+test("143-4b: an older page waits while the reader moves the feed, and until the release", () => {
+  assert.equal(holdsPage(351, 301, false, true), true);
+  assert.equal(holdsPage(351, 301, true, false), true, "a render after the rest must not show it early");
+  assert.equal(holdsPage(351, 301, false, false), false);
+});
+
+test("143-4b: nothing waits if no older page arrived", () => {
+  assert.equal(holdsPage(351, 351, false, true), false);
+  assert.equal(holdsPage(351, 351, true, true), false);
+  assert.equal(holdsPage(null, 351, false, true), false, "the first page of a channel");
+  assert.equal(holdsPage(351, null, true, true), false);
+  assert.equal(holdsPage(351, 360, false, true), false, "a shorter history is not an older page");
 });

@@ -77,10 +77,12 @@ it back. Growth *below* the held row leaves it where it is and the correction
 is 0, so the rule needs no idea of where the growth happened — `keepDrift` in
 `history-paging.ts` is the whole of it.
 
-It does not become a second corrector of a prepend: the pager's layout effect
-has already run by the time the resize is delivered, so the held row has not
-drifted and the correction is 0. Where that restoration is imperfect, this
-takes out the residual.
+It is not a second corrector of a prepend at the resize: the pager's layout
+effect has already run by the time the resize is delivered, so the held row has
+not drifted and the correction is 0. Where that restoration is imperfect, this
+takes out the residual. Since 143-4b the pager sets this held row itself after
+a page joins, and after a touch it puts the row back again 16 ms to 500 ms
+later.
 
 ## The whole scrollport (79-5)
 

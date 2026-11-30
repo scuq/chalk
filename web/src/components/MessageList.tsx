@@ -1,6 +1,9 @@
 import { Fragment, type ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
+  OLDER_MARGIN,
+  ROW_CHECKS_MS,
+  holdsPage,
   anchorWatchTargets,
   autoPagingAllowed,
   dividerScrollDelta,
@@ -585,7 +588,9 @@ interface Props {
   // says the channel's beginning is loaded; oldestSeq is the oldest loaded
   // seq from the UNFILTERED list -- it moves on every landed page, even one
   // of pure thread replies that changes nothing visible, and that movement
-  // is how this component knows a page arrived. All optional: callers
+  // is how this component knows a page arrived. 143-4b: while a touch or a
+  // glide runs, a page that arrived waits. Until rest, the list reads
+  // oldestSeq as the old value and historyComplete as false. All optional: callers
   // without them (thread panel, scratchpad) get no paging affordance.
   onLoadOlder?: () => void;
   historyComplete?: boolean;
@@ -625,8 +630,27 @@ function fmtTimeAs(d: Date, fmt: "hms" | "hm" | "relative", now: Date): string {
   return fmtRelative(d, now);
 }
 
-export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete, oldestSeq, place, onPlaceDone, onPlace }: Props) {
-  const messages = ephemeral ? allMessages.slice(-EPHEMERAL_MAX_ROWS) : allMessages;
+export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete: loadedComplete, oldestSeq: loadedOldest, place, onPlaceDone, onPlace }: Props) {
+  // 143-4: the phase of the scroll.
+  const phaseRef = useRef(new ScrollPhase());
+  // 143-4b: the oldest seq that the feed shows, with its channel, and whether
+  // an older page waits for the rest of the scroll. A page that waits is not in
+  // messages, oldestSeq, and historyComplete, so no code below knows it.
+  const shownRef = useRef<{ channel: string | null; oldest: number | null }>({ channel: null, oldest: null });
+  const heldRef = useRef(false);
+  const [, setReleases] = useState(0);
+  const shownOldest = shownRef.current.channel === (channelID ?? null) ? shownRef.current.oldest : null;
+  const held =
+    !ephemeral &&
+    holdsPage(shownOldest, loadedOldest ?? null, heldRef.current, phaseRef.current.busy(performance.now()));
+  heldRef.current = held;
+  const oldestSeq = held ? shownOldest : loadedOldest;
+  const historyComplete = held ? false : loadedComplete;
+  const messages = ephemeral
+    ? allMessages.slice(-EPHEMERAL_MAX_ROWS)
+    : held
+      ? allMessages.filter((m) => m.seq >= shownOldest!)
+      : allMessages;
   const endRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dividerRef = useRef<HTMLDivElement | null>(null);
@@ -658,9 +682,31 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // somewhere other than the bottom -- the row they are reading from, and its
   // offset in the scrollport. See KeepAnchor.
   const keepRef = useRef<KeepAnchor | null>(null);
-  // 143-4: the phase of the scroll, the last offset that was at the bottom,
-  // and the timer of a write that waits for rest.
-  const phaseRef = useRef(new ScrollPhase());
+  // 143-4b: the row that a page pushed down, while the list still checks it.
+  const checkedRowRef = useRef<KeepAnchor | null>(null);
+  const rowTimersRef = useRef<number[]>([]);
+  const stopRowChecks = () => {
+    for (const t of rowTimersRef.current) window.clearTimeout(t);
+    rowTimersRef.current = [];
+    checkedRowRef.current = null;
+  };
+  const checkRow = (row: KeepAnchor) => {
+    stopRowChecks();
+    checkedRowRef.current = row;
+    rowTimersRef.current = ROW_CHECKS_MS.map((ms, i) =>
+      window.setTimeout(() => {
+        const now = performance.now();
+        if (checkedRowRef.current !== row) return;
+        if (!phaseRef.current.busy(now)) {
+          phaseRef.current.writing(now);
+          restoreKeep(row, scrollParentOf(rootRef.current));
+        }
+        if (i === ROW_CHECKS_MS.length - 1) stopRowChecks();
+      }, ms),
+    );
+  };
+  // 143-4: the last offset that was at the bottom, and the timer of a write
+  // that waits for rest.
   const bottomRef = useRef<number | null>(null);
   const settleRef = useRef<number | null>(null);
   const settleChecksRef = useRef(0);
@@ -962,7 +1008,12 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       // 79-4: remember where the reader put themselves, so late growth above
       // them can be undone. Nothing to hold while pinned: the bottom is its
       // own anchor, and the branch below follows it.
-      keepRef.current = pinnedRef.current ? null : topRowAnchor(rootRef.current, sc);
+      // 143-4b: an offset that a phone took back is not the reader's.
+      keepRef.current = pinnedRef.current
+        ? null
+        : checkedRowRef.current && phase.echo(now)
+          ? checkedRowRef.current
+          : topRowAnchor(rootRef.current, sc);
       // 79-10: During the landing phase, a scroll away from the anchor is not
       // the reader's, because a touch releases the anchor before any scroll
       // event. Put the view back. Our own instant writes land on the anchor,
@@ -978,6 +1029,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       if (isScrollInput(e.type, (e as KeyboardEvent).key)) phase.pressed(performance.now());
       // A wheel is the reader, so no later check moves the view back.
       if (e.type === "wheel") stopSettle();
+      if (e.type === "touchstart" || isScrollInput(e.type, (e as KeyboardEvent).key)) stopRowChecks();
       // 79-6: A reader who taps after a landing, without a scroll, had no
       // held row. Then growth above the reader pushed older rows into view.
       // Reactions and previews that load after the landing cause this growth.
@@ -1010,6 +1062,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       sc.removeEventListener("touchstart", onTouch);
       phase.touch(0, performance.now());
       stopSettle();
+      stopRowChecks();
       sc.removeEventListener("scroll", onScroll);
       sc.removeEventListener("wheel", release);
       sc.removeEventListener("touchstart", release);
@@ -1258,9 +1311,11 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // ---- 55-1: scroll-up pagination ----------------------------------------
   //
   // A sentinel row above the oldest message, watched by an
-  // IntersectionObserver. Scrolling to the top fires it; so does a feed too
-  // short to scroll at all, where the sentinel is simply visible -- that's
-  // the auto-fill that heals a first page eaten by thread replies.
+  // IntersectionObserver. 143-4b: the root margin (OLDER_MARGIN) makes the
+  // observer fire when the sentinel is two screens above the view, so the
+  // request starts before the reader reaches the top. A feed too short to
+  // scroll at all also fires it, because the sentinel is visible there. That
+  // is the auto-fill that heals a first page eaten by thread replies.
   const paging = !ephemeral && !!onLoadOlder;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [olderWaiting, setOlderWaiting] = useState(false);
@@ -1325,10 +1380,34 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     }
   }, [placeStep, oldestSeq, olderWaiting, messages.length, channelID]);
 
+  // 143-4b: a page that waits joins the feed when the scroll is at rest.
+  useEffect(() => {
+    if (!held) return;
+    const t = window.setInterval(() => {
+      if (!phaseRef.current.resting(performance.now())) return;
+      heldRef.current = false;
+      setReleases((n) => n + 1);
+    }, 50);
+    return () => window.clearInterval(t);
+  }, [held]);
+
+  // 143-4b: the row under the top edge before the page joins. The feed on
+  // screen is still the old one here, so this is the last look at it. The row
+  // is exact. The height is not, if a row grew since the last render.
+  const prependRowRef = useRef<KeepAnchor | null>(null);
+  prependRowRef.current =
+    !ephemeral && shownOldest !== null && oldestSeq != null && oldestSeq < shownOldest
+      ? topRowAnchor(rootRef.current, scrollParentOf(rootRef.current))
+      : null;
+
   // Keep the same rows on screen when a page prepends above them. Manual
-  // restoration (Safari has no overflow-anchor): snapshot the scroll height
-  // every pass, and when the oldest loaded seq moved DOWN, the height delta
-  // is exactly the prepended content -- push scrollTop by it before paint.
+  // restoration (Safari has no overflow-anchor). Snapshot the scroll height
+  // every pass. When the oldest seq in the feed moved DOWN, a page joined.
+  // 143-4b: if prependRowRef holds a row, restoreKeep puts that row back at its
+  // offset before paint. The height delta is only the fallback, for a feed
+  // with no such row. It is exactly the prepended content only if no row grew
+  // since the last render, so it is not the first choice. If the delta is
+  // used: push scrollTop by it before paint.
   // No dep array on purpose: the snapshot must be from the render directly
   // before the prepend, or an interleaved append would inflate the delta.
   useLayoutEffect(() => {
@@ -1340,9 +1419,20 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     pagingChannelRef.current = channelID ?? null;
     prevOldestRef.current = oldest;
     prevHeightRef.current = el ? el.scrollHeight : null;
+    shownRef.current = { channel: channelID ?? null, oldest };
     if (!el || !sameChannel || prevOldest === null || oldest === null) return;
     if (oldest >= prevOldest || prevHeight === null) return;
-    el.scrollTop += el.scrollHeight - prevHeight;
+    const row = prependRowRef.current;
+    phaseRef.current.writing(performance.now());
+    if (!row || !row.row.isConnected) {
+      el.scrollTop += el.scrollHeight - prevHeight;
+      return;
+    }
+    restoreKeep(row, el);
+    if (pinnedRef.current) return;
+    keepRef.current = row;
+    if (!touchedRef.current) return;
+    checkRow(row);
   });
 
   // The observer. Recreated after every landed page on purpose: observe()
@@ -1358,7 +1448,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) requestOlderRef.current();
       },
-      { root: scrollParentOf(el) },
+      { root: scrollParentOf(el), rootMargin: OLDER_MARGIN },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -1384,8 +1474,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
 
   // 55-1: the paging row above the oldest message. Exactly one of: the end
   // cap (nothing older exists), a loading line (page in flight), the manual
-  // button (auto-fill damped out on a reply-only stretch), or the invisible
-  // sentinel the observer watches.
+  // button (auto-fill damped out on a reply-only stretch), or the sentinel the
+  // observer watches. 143-4b: the sentinel shows a no-break space, so it has the
+  // height of the loading line. A height change above the reader moves the
+  // rows during a glide. While a page waits (held), the loading line shows.
   const pagingRow = !paging ? null : historyComplete ? (
     <div class="chalk-history-cap" data-testid="history-beginning">
       — beginning of channel —
@@ -1411,10 +1503,12 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   ) : (
     <div
       ref={sentinelRef}
-      class="chalk-history-sentinel"
+      class="chalk-history-cap chalk-history-sentinel"
       data-testid="history-sentinel"
       aria-hidden="true"
-    />
+    >
+      {"\u00a0"}
+    </div>
   );
 
   if (messages.length === 0) {

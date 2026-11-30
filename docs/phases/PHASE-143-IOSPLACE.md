@@ -4,7 +4,7 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: in progress.** Slices 143-1, 143-2, 143-3, and 143-4a are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The owner passed the device check of 143-4a on 30 November 2026, and the watch of the place at the bottom (test 2C) stays open. Slice 143-4b is not started. The owner approved it on 30 November 2026.
+**Status: in progress.** Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The owner passed the device check of 143-4a on 30 November 2026, and the watch of the place at the bottom (test 2C) stays open. Slice 143-4b is built and checked on the simulator, and its device check is open. The owner approved it on 30 November 2026.
 **Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
@@ -135,7 +135,7 @@ The user did not select these parts. They are not in scope for this phase.
 | 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
 | 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run recorded, in part |
 | 143-4a | The follow rule: `follow.ts`, no write during a touch or a glide, and an instant follow of a message on a touch screen. | built, simulator checked, device checked, 2C watch open |
-| 143-4b | Older pages: requested early, added at rest, one for each scroll. | not started. The owner approved it on 30 November 2026. |
+| 143-4b | Older pages: requested early, added at rest, and the row under the top edge put back. | built, simulator checked, device check open |
 
 ## Paperwork
 
@@ -454,9 +454,101 @@ One batch of 270 s ended early at its time limit (5 of 7 runs each). It counts w
 
 A real device.
 
+## Slice record: 143-4b
+
+### What was built
+
+- `web/src/chat/history-paging.ts` and `history-paging.test.ts`: `holdsPage`, `OLDER_MARGIN`, and `ROW_CHECKS_MS`.
+- `MessageList.tsx` uses them.
+- `theme.css`: the sentinel has the class of the cap.
+- The server, the reducer, and the fetch are unchanged. The hold is in `MessageList` only.
+
+### Design
+
+- A page that arrives while a finger is down or the feed glides is not rendered (`holdsPage`).
+  It is also not in `oldestSeq` and `historyComplete`, so the list requests no second page.
+- At rest (`ScrollPhase.resting` of 143-4a, checked every 50 ms), the page joins.
+- The correction uses the row under the top edge. The list takes it during the render before the page joins.
+  It does not use the height difference, because that is wrong if a row grew since the last render.
+- After a touch, the list checks the row again 16 ms, 100 ms, 250 ms, and 500 ms later.
+  A touch or a scroll input ends the checks. An echo scroll event does not replace the held row.
+- The list requests pages two screens early (root margin 200%), on every layout.
+- The sentinel has the height of the loading line.
+- Wheel and mouse are never busy, so a page joins at once on a desktop.
+
+Plan changes:
+
+- The slice does not use `scrollend`.
+- The plan line "do not delay the prepend correction" was wrong, as measured.
+- The slice gives one page for each rest. It does not give "one page for each scroll" as a counter.
+  After a short page, a second page can follow at rest, until two screens are above the reader.
+
+### Reproduction on the build of 143-4a
+
+Build of 143-4a, iPhone 17 simulator, iOS 27.2, WebKit in the app, 400 messages, 50 loaded at the start.
+Each frame was recorded. Skipped means never on screen between two messages that were.
+10 runs of the first recorder, which samples before the layout of a frame:
+
+| Case | Skipped | Pages |
+| --- | --- | --- |
+| Flicks, fast net | 237, 151, 236 | 7, 5, 7 |
+| Flicks, medium net | 119, 118, 118 | 4 each |
+| Flicks, slow net | 130, 130 | 4 each |
+| 26 slow drags | 241, 235 | 7 each |
+
+Corrections of the old build:
+
+- Gliding: 30 undone, 4 kept.
+- Touching: 15 undone, 2 kept.
+- Idle: 0 undone, 2 kept.
+
+Control: one flick inside the loaded messages skipped 0.
+
+### Recorder change
+
+The first recorder showed 13 skipped messages in 7 of 8 flick runs of the new build. They fell in a frame that the recorder sampled before the resize observer.
+The recorder now samples after the frame. Both builds ran again.
+
+Old build:
+
+- Fast net: 281, 84, and 282 skipped. One more drag run was cut off by a time limit.
+- Medium net: 121, 121, and 144 skipped. The first of these started at 385, not at the bottom.
+- Slow net: 120 and 120 skipped.
+- One drag run: 243 skipped.
+- The row moved by thousands of px.
+
+New build:
+
+- 0 skipped in flicks: 3 fast, 3 medium, and 2 slow.
+- 0 skipped in 1 drag run of the second recorder, and in 2 drag runs of the first recorder. A second drag run of the second recorder was cut off.
+- One page for each gesture sequence in flicks, and 2 for the drags.
+- The row moves 0.3 px when a page joins. The worst frame moved 0.5 px.
+
+### Other checks
+
+- To the top of the channel (46 flicks with pauses, fast and slow net): all 400 messages came in order. There was no duplicate, and 0 skipped. It took 7 pages. The cap "beginning of channel" showed.
+  The worst row move was 22 px and 24 px in a frame. The finger moves during these frames, so a part of it is the scroll.
+- Six live messages with pictures while pages wait (2 runs): none lost, in order, 0 skipped. The first try of the live test is void, because a leftover script took the command.
+- Place after a kill, same row: offset 50.4 to 50.4, 53.4 to 53.9, and 14.7 to 15.2.
+- Desktop Chromium, wheel from the newest message to message 1: all 400 on screen.
+- Probes: `follow-bottom` 31 of 31, `reentry-landing` 5 of 5, `unread-landing` 3 of 3.
+- The web suite passed with 2206 tests.
+
+### Cost
+
+A fast flick stops at the top of the loaded messages until the scroll rests.
+
+### Not run
+
+- A real phone, a 120 Hz screen, an iPad, Safari, and a real network.
+- A finger that stays down for a long time at the top.
+- Pages of the thread panel.
+
+`ScrollProbe` stays until the point 2C is settled.
+
 ## Decisions
 
-- Slice 143-4a passed the device check on 30 November 2026. Slice 143-4b is approved (30 November 2026) and not started.
+- Slice 143-4a passed the device check on 30 November 2026. Slice 143-4b is approved (30 November 2026), built, and checked on the simulator. Its device check is open.
 - The rule for the Mac app comes later. `MacWebView` keeps its reload until then.
 
 ## Device checklist
@@ -485,4 +577,7 @@ The simulator checks above do not count. The device run of 143-3 is in its slice
 - [x] 143-4a: scroll up a few lines slowly. The feed stays where you put it. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [x] 143-4a: end the app and reopen it three times at the bottom (test 2C). The newest message showed each time. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [ ] 143-4a: use the phone for a few days and watch the place at the bottom (test 2C).
-- [ ] 143-4b: the same four cases after the change, with counts to compare with 143-3. The slice has not started.
+- [ ] 143-4b: fling up through the pages of a group of 400 messages with `chalkScroll.report()`, and compare the counts with 143-3. No message may be skipped.
+- [ ] 143-4b: feel the stop at the top of the loaded messages in a fast fling. The older page must join when the scroll rests.
+- [ ] 143-4b: drag up slowly through several pages with a finger.
+- [ ] 143-4b: scroll to message 1 of the channel. The cap "beginning of channel" must show.

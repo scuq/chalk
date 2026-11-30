@@ -854,10 +854,10 @@ html {
    Phase 55-1: scroll-up pagination
    ============================================================ */
 
-/* The observer target. 1px tall so intersection is unambiguous;
-   visually nothing. */
+/* The observer target. It has the class of the cap, so it has the height of
+   the loading line, which takes its place. A change of height above the
+   reader moves the rows during a glide. It shows only a no-break space. */
 .chalk-history-sentinel {
-  height: 1px;
   flex-shrink: 0;
 }
 

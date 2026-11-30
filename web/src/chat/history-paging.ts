@@ -224,3 +224,27 @@ export function landingTarget(
   }
   return hasDivider && dividerEarnsIt() ? "divider" : "end";
 }
+
+// 143-4b: OLDER_MARGIN is how far above the view the list requests an older
+// page: two screens. The page is then often there before the reader needs it.
+export const OLDER_MARGIN = "200% 0px 0px 0px";
+
+// 143-4b: the times in milliseconds after an older page joins the feed at
+// which the list looks at the held row again. A phone can take the write back.
+export const ROW_CHECKS_MS = [16, 100, 250, 500] as const;
+
+// 143-4b: holdsPage reports whether an older page must stay out of the feed.
+// WebKit takes back the correction for a page that joins during a touch or a
+// glide, and the reader skips the whole page. So the page waits for rest.
+//
+// shown is the oldest seq in the feed, and loaded is the oldest seq that the
+// client has. held says that a page waits already. Only the release ends that.
+export function holdsPage(
+  shown: number | null,
+  loaded: number | null,
+  held: boolean,
+  busy: boolean,
+): boolean {
+  if (shown === null || loaded === null || loaded >= shown) return false;
+  return held || busy;
+}
