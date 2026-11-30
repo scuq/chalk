@@ -268,7 +268,9 @@ smooth follow.
 The fix removes the smooth follow from the phase before the first gesture.
 A reader who touched the screen before the append still depends on the follow
 branch.
-A later slice can apply the follow again when a touch ends.
+Slice 143-4a covers this case: a reader who follows gets the write at rest, and
+only a movement of the reader ends the follow.
+See [PHASE-143-IOSPLACE.md](PHASE-143-IOSPLACE.md).
 
 ## The empty visit (79-9)
 

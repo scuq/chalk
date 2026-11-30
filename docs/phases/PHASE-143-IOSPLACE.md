@@ -4,7 +4,7 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: in progress.** Slices 143-1, 143-2, and 143-3 are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). Slice 143-4 is not started: the result of 143-3 contradicts a line of its plan, and the owner must decide.
+**Status: in progress.** Slices 143-1, 143-2, 143-3, and 143-4a are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The device check of 143-4a is open. Slice 143-4b is not started. The owner approved it on 30 November 2026.
 **Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
@@ -93,7 +93,7 @@ Files: `web/src/components/MessageList.tsx:235-367, 604-661, 792-1022`, `web/src
   - Let images load above the reader.
   - Receive a message at the bottom.
   - Open the keyboard.
-- Write the result to this document. Delete both recorders at the end of 143-4.
+- Write the result to this document. `ScrollProbe` stays until the place at the bottom (test 2C) is settled. Then delete both recorders.
 
 ### 143-4: change what 143-3 shows
 
@@ -102,7 +102,7 @@ This is the planned change, if the hypothesis holds:
 - Add a pure `scrollPhase` rule to `history-paging.ts`: touching, gliding, or idle, from touch events and `scrollend`. If `scrollend` does not exist, use 120 ms without a scroll event.
 - Outside the landing phase, hold the keep correction while the phase is not idle, and apply one correction at idle.
 - Do not delay the prepend correction. A delay shows the wrong rows. Request older pages earlier instead, with an `IntersectionObserver` root margin of two screens.
-  The 143-3 result contradicts this line. The simulator shows that WebKit takes back a write during a touch or a glide. An earlier request alone does not help. The owner must decide before this slice starts.
+  The 143-3 result contradicts this line. The simulator shows that WebKit takes back a write during a touch or a glide. An earlier request alone does not help. The owner approved the split into 143-4a and 143-4b on 30 November 2026.
 - On a phone, use an instant follow for a new message instead of `smooth`.
   PHASE-79 records that after the key-ready refetch, the late append went through a smooth `scrollToEnd`.
   On the phone the view did not move.
@@ -134,7 +134,8 @@ The user did not select these parts. They are not in scope for this phase.
 | 143-1 | Recovery in Swift: `PageRecovery`, a plain cover during a reload, `bounces = false`. | built, simulator checked, device checks open |
 | 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
 | 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run recorded, in part |
-| 143-4 | Change what 143-3 shows: `scrollPhase`, a held keep correction, an earlier page request, and an instant follow. | not started. It waits for the device run and the decision of the owner. |
+| 143-4a | The follow rule: `follow.ts`, no write during a touch or a glide, and an instant follow of a message on a touch screen. | built, simulator checked, device check open |
+| 143-4b | Older pages: requested early, added at rest, one for each scroll. | not started. The owner approved it on 30 November 2026. |
 
 ## Paperwork
 
@@ -149,7 +150,7 @@ Per slice:
 - `docs/tags.md`: the paths of the new files.
 - `docs/threat-model.md`: one line in 143-2 for the channel ID and row seq in `localStorage`.
 - `docs/open-items.md`: the open slices and device checks.
-- `CHANGELOG.md`: one entry each for 143-1, 143-2, the tap change of 143-2, and 143-4, in the group `Fixed`. Slice 143-3 has none.
+- `CHANGELOG.md`: one entry each for 143-1, 143-2, the tap change of 143-2, 143-4a, and 143-4b, in the group `Fixed`. Slice 143-3 has none.
 
 ## Verification
 
@@ -159,7 +160,7 @@ A Swift slice also syncs to the Mac build host and runs `xcodebuild test`.
 - 143-1: unit tests. On the phone, kill the WebContent process from the Debug build with the app in the foreground and in the background.
 - 143-2: unit tests for the place, the reducer action, and `landingTarget`. Run the existing `unread-landing.mjs` and `reentry-landing.mjs` probes for regression.
   Then use the phone: read mid-feed, end the app, and open it. Repeat with a push tap, a new user, and a deleted channel.
-- 143-3 and 143-4: the same four phone cases before and after, with the counts in this document. The probes run Chromium and cannot prove WebKit.
+- 143-3, 143-4a, and 143-4b: the same four phone cases before and after, with the counts in this document. The probes run Chromium and cannot prove WebKit.
 - State each device check that did not run as open.
 
 ## Slice record: 143-1
@@ -353,10 +354,14 @@ This point is intermittent. It does not hold the phase.
 - The simulator did not reproduce the fault. The runs were 7 reopenings of a chat that was opened fresh, at four connection speeds. In 3 runs a finger scrolled to the bottom. Touches during the load did not reproduce it.
 
 The cause is unknown.
+Slice 143-4a gives a mechanism that is reproduced on iOS: pictures that load at the bottom during a touch or a glide leave the feed above the bottom, and the place is saved with `atBottom` false.
+The distance of six pictures (2082 px) is near the distance that the owner saw at 2C.
+That this is the cause of 2C is likely, and it is not proven, because the fault was seen once and did not come back.
+The device check of 143-4a over a few days settles the point.
 
 ### Defect found in the search: a growing row after a scroll event
 
-This defect was found in Chromium (iPhone 14 emulation, local). It is not changed. The owner decides.
+This defect was found in Chromium (iPhone 14 emulation, local). Slice 143-4a changes this.
 
 Conditions: the reader is at the bottom, a touch already released the landing anchor, and a row grows by 350 px. One scroll event of 1 px falls before the `ResizeObserver` of the same frame.
 
@@ -373,6 +378,8 @@ Conditions: the reader is at the bottom, a touch already released the landing an
 - If this defect is the cause of test 2C: unknown.
 - Plain arrival of messages with pictures at three connection speeds: 11 of 11 stayed at the bottom.
 
+The result of 143-4a is in its slice record.
+
 ### Conclusion
 
 The hypothesis is that the writes stop or shake the glide. The simulator does not show this.
@@ -383,9 +390,70 @@ An earlier page request alone does not help, because the write still falls in a 
 A candidate for 143-4 is not decided. It holds a fetched page out of the DOM until the scroll phase is idle. It requests the page earlier, and it holds the keep corrections until idle.
 The device run gave the same result. The owner must decide before 143-4 starts.
 
+## Slice record: 143-4a
+
+### What was built
+
+- `web/src/chat/follow.ts` and `follow.test.ts`: the rules for the follow and for the rest of a scroll (`ScrollPhase`, `bottomOffset`, `leavesBottom`, `isScrollInput`).
+- `MessageList.tsx` uses them. The keep correction (a held row in mid-feed) is unchanged.
+- `.claude/skills/run-chalk/follow-bottom.mjs` is a Chromium probe with 31 checks.
+- Desktop is affected too, not only the phone.
+
+### The rules
+
+1. Only a movement of the reader ends the follow: an offset at least 80 px above the last real bottom offset (`bottomOffset`). A slow move up does not take the bottom along. Growth of a row does not end the follow.
+2. While a finger is down or a glide runs, a reader who follows gets no write. The write comes at rest. It is checked again up to four times, 150 ms apart.
+3. A new message is followed at once on a device with a coarse pointer, and smooth elsewhere, as before.
+
+Details:
+
+- Rest means no finger and 150 ms with no movement. It does not mean `scrollend`, because the device recording shows `scrollend` inside a glide.
+- A scroll event up to 500 ms after a write of the list, with no input of a person, does not end the follow. A wheel, a mouse press, and a key that scrolls count as input. A key that types text does not.
+- The place is saved as at-bottom while the reader follows.
+
+### Deviations from the plan
+
+- The keep correction is unchanged. No measurement shows what is right when pictures load above a held finger.
+- `scrollend` is not used.
+
+### First version and its defect
+
+The first version of 143-4a took the last offset near the bottom as the bottom.
+It pulled back a reader who scrolled up slowly and stopped 81 px to 160 px above the end.
+The probe showed gaps of 117 px, 120 px, and 120 px (desktop), each pulled to 0, in 3 of 3 runs.
+`bottomOffset` changes this. The bottom is the last real bottom offset, and a view near the end does not move it up.
+
+### Known change
+
+With a finger held still, growth does not follow until the finger lifts. The old build followed in 3 of 3 runs.
+
+### Evidence
+
+Chromium, probe `follow-bottom.mjs`, final version (31 checks):
+
+- Old build: it ran only the first 27 checks, and 6 failed. A growth of 350 px with a scroll event ended 347 px short, with a place that had `atBottom` false. Six growths in a row ended 2082 px short. One of the six failures is the new behavior "no write while a finger is down".
+- Final version: all 31 checks passed.
+- `reentry-landing`: 5 of 5 at the bottom again. `unread-landing`: 3 of 3 again. The web suite passed with 2204 tests.
+
+iPhone 17 simulator, iOS 27.2, WebKit in the app. Rows grew by 250 px every 0.7 s during five flings at the bottom:
+
+- Old build: stuck in 5 of 8 runs (136 px to 445 px short, place with `atBottom` false).
+- First version: 0 of 8.
+- Final version: 0 of 6. One more run overlapped another batch and does not count.
+- Finger held still while 1230 px grew: the first version ended at the bottom in 3 of 3 runs. The final version ended at the bottom in one valid run. One more run possibly overlapped and does not count.
+- A drag up leaves the bottom: the first version 3 of 3, the final version 2 of 2.
+- Three drags up without growth stay mid-feed (final version): 2 of 2 runs (2400 px and 2413 px).
+
+A first set of simulator runs is void, because a dialog covered the chat.
+One batch of 270 s ended early at its time limit (5 of 7 runs each). It counts with the runs that finished.
+
+### Not run
+
+A real device.
+
 ## Decisions
 
-- Slice 143-4 waits for the real device test.
+- Slice 143-4a waits for the device check. Slice 143-4b is approved (30 November 2026) and not started.
 - The rule for the Mac app comes later. `MacWebView` keeps its reload until then.
 
 ## Device checklist
@@ -406,4 +474,9 @@ The simulator checks above do not count. The device run of 143-3 is in its slice
 - [ ] 143-3: let images load above the reader.
 - [ ] 143-3: receive a message at the bottom.
 - [ ] 143-3: open the keyboard.
-- [ ] 143-4: the same four cases after the change, with counts to compare with 143-3. The slice has not started.
+- [ ] 143-4a: fling at the bottom while pictures load. The feed must end at the bottom.
+- [ ] 143-4a: receive a message at the bottom during a touch. The message must come into view after the touch.
+- [ ] 143-4a: hold the finger still while pictures load. The feed must go to the bottom when the finger lifts.
+- [ ] 143-4a: scroll up. The feed must stay where you put it.
+- [ ] 143-4a: use the phone for a few days and watch the place at the bottom (test 2C).
+- [ ] 143-4b: the same four cases after the change, with counts to compare with 143-3. The slice has not started.

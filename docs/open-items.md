@@ -9,7 +9,7 @@ Latest release: **v0.14.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 143 is in progress. Slices 143-1, 143-2, and 143-3 are built, and 143-4 is not started. The device run of 143-3 is recorded, and some device checks are open.
+Phase 143 is in progress. Slices 143-1, 143-2, 143-3, and 143-4a are built, and 143-4b is not started. The device run of 143-3 is recorded, and some device checks are open, among them the device check of 143-4a.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
@@ -38,13 +38,13 @@ the keyboard is open. Record in
 - Known limit: with the keyboard open, about one message row is visible. The
   row is slightly clipped at the top.
 
-## Phase 143 — iosplace: IN PROGRESS, 143-1 to 143-3 built
+## Phase 143 — iosplace: IN PROGRESS, 143-1 to 143-3 and 143-4a built
 
 The iOS app reloads a stopped page under a rule, the phone reopens the chat and
 the row where the reader was, and the scroll of the feed is measured. Record in
 [phases/PHASE-143-IOSPLACE.md](phases/PHASE-143-IOSPLACE.md).
 
-- Slices 143-1, 143-2, and 143-3 are built. The checks ran on the iPhone 17
+- Slices 143-1, 143-2, 143-3, and 143-4a are built. The checks ran on the iPhone 17
   simulator, and the device run of 143-3 on 30 November 2026 (iPhone 17 Pro).
   The owner also passed the device checks for a call in the background and for
   forgetting the place. Other device checks are open. The list is in the phase
@@ -64,8 +64,11 @@ the row where the reader was, and the scroll of the feed is measured. Record in
   place with `atBottom` true, and the fault did not come back. The owner reports
   similar behavior now and then on the released version, which has no place, so
   an older cause is possible. The simulator did not reproduce it in 7 reopenings,
-  at four connection speeds, with 3 scrolls by finger to the bottom.
-- Open defect, not fixed, the owner decides: in Chromium (iPhone 14 emulation),
+  at four connection speeds, with 3 scrolls by finger to the bottom. Slice
+  143-4a reproduces a mechanism on iOS that leaves the feed above the bottom
+  (see the next point). That it causes 2C is likely and not proven. The device
+  check over a few days settles it.
+- Fixed in 143-4a (device check open): in Chromium (iPhone 14 emulation),
   a row grows by 350 px when the reader is at the bottom, a touch already
   released the landing anchor, and one scroll event of 1 px falls before the
   `ResizeObserver` of the same frame. In 6 of 6 runs the feed ended 347 px above
@@ -73,8 +76,10 @@ the row where the reader was, and the scroll of the feed is measured. Record in
   growth of 60 px (below `PINNED_THRESHOLD_PX`) gave 0 of 6. Without the scroll
   event, 0 of 12. The scroll was synthetic. The scroll listener in
   `MessageList.tsx` sets `pinnedRef` from the distance to the bottom and cannot
-  tell a scroll of the reader from growth. If this is the cause of test 2C:
-  unknown.
+  tell a scroll of the reader from growth. Slice 143-4a ends the follow only
+  when the reader moves up. On the iPhone 17 simulator, rows that grew during
+  five flings left the old build stuck in 5 of 8 runs, and the new build in 0 of
+  8. If this is the cause of test 2C: likely, not proven.
 - Not run: a real push tap. The test server has no APNs key.
 - Open point of 143-1: `MacWebView` of the Mac app has the same unlimited reload.
   The plan does not name it, so it is not changed. The rule for the Mac app
@@ -82,13 +87,15 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Open points of 143-3: images that load above a reader with a still finger, a
   new message at the bottom, and the keyboard did not run on the device. In the
   simulator, no write happened for the images.
-- Open decision on 143-4: the simulator shows that WebKit takes back a scroll
-  write during a touch or a glide. The iPhone 17 Pro shows the same: 4 of 5
-  prepend writes during a glide were taken back within 13 ms to 50 ms.
-  This contradicts the plan line "Do not delay
-  the prepend correction". A candidate is to hold an older page out of the DOM
-  until the scroll phase is idle, to request it earlier, and to hold the keep
-  corrections until idle. It is not decided. The owner must decide.
+- Slice 143-4b is not started. The owner approved it on 30 November 2026:
+  older pages are requested early, added at rest, one for each scroll. The
+  simulator shows that WebKit takes back a scroll write during a touch or a
+  glide. The iPhone 17 Pro shows the same: 4 of 5 prepend writes during a glide
+  were taken back within 13 ms to 50 ms.
+- Open point of 143-4a: the keep correction (a held row in mid-feed) is
+  unchanged, because no measurement shows what is right when pictures load above
+  a held finger. With a finger held still, growth does not follow until the
+  finger lifts. Device checks are open. `ScrollProbe` stays until 2C is settled.
 - `reentry-landing` failed in setup by a click timeout in some runs, on HEAD and
   on the 143 builds. The cause is unknown.
 

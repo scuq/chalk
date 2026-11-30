@@ -13,6 +13,7 @@ import {
   nextEmptyStreak,
   unreadRunFits,
 } from "../chat/history-paging";
+import { REST_MS, SETTLE_CHECKS, ScrollPhase, bottomOffset, isScrollInput, leavesBottom } from "../chat/follow"; // 143-4
 import { findPlace, PLACE_WRITE_MS, type Place, type PlaceSpot } from "../chat/place"; // 143-2
 import type {
   LastSeenMap,
@@ -214,6 +215,9 @@ function wantsNativeContextMenu(target: EventTarget | null, row: HTMLElement): b
 
 // 33-4: how close to the bottom still counts as "following the feed". One
 // message row of slack, so a partly-scrolled last line doesn't unpin you.
+// 143-4: this distance starts the follow. It does not end it. A reader who
+// follows leaves only by moving up (LEAVE_PX in chat/follow.ts), because
+// growth of a row also makes the distance larger.
 const PINNED_THRESHOLD_PX = 80;
 
 function isNearBottom(el: HTMLElement): boolean {
@@ -633,6 +637,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // new message scroll the view. Without this, landing on the divider is
   // undone by the first message that arrives afterwards -- and scrolling
   // back through history was already interrupted by every new message.
+  // 143-4: the scroll listener sets it to true near the bottom. It sets it to
+  // false only when the reader moves up, not when a row grows.
   const pinnedRef = useRef(true);
   // 33-5: what the view is currently anchored to, if anything. Landing is
   // not a single scroll -- attachments render a 200x120 placeholder and then
@@ -652,6 +658,46 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // somewhere other than the bottom -- the row they are reading from, and its
   // offset in the scrollport. See KeepAnchor.
   const keepRef = useRef<KeepAnchor | null>(null);
+  // 143-4: the phase of the scroll, the last offset that was at the bottom,
+  // and the timer of a write that waits for rest.
+  const phaseRef = useRef(new ScrollPhase());
+  const bottomRef = useRef<number | null>(null);
+  const settleRef = useRef<number | null>(null);
+  const settleChecksRef = useRef(0);
+  const noteBottom = (sc: HTMLElement) => {
+    bottomRef.current = bottomOffset(bottomRef.current, sc.scrollTop, sc.scrollHeight - sc.clientHeight);
+  };
+  const stopSettle = () => {
+    if (settleRef.current !== null) window.clearTimeout(settleRef.current);
+    settleRef.current = null;
+    settleChecksRef.current = 0;
+  };
+  // settleSoon puts a reader who follows the feed at the end when the scroll
+  // is at rest. It looks at the view again, because a phone can take a write back.
+  const settleSoon = (checks = SETTLE_CHECKS) => {
+    settleChecksRef.current = Math.max(settleChecksRef.current, checks);
+    if (settleRef.current !== null) return;
+    settleRef.current = window.setTimeout(() => {
+      settleRef.current = null;
+      const left = settleChecksRef.current;
+      settleChecksRef.current = 0;
+      const sc = scrollParentOf(rootRef.current);
+      if (!sc || !pinnedRef.current) return;
+      // A held divider or place wins, also if it is near the end.
+      if (anchorRef.current === "divider" || anchorRef.current === "place") return;
+      const now = performance.now();
+      if (!phaseRef.current.resting(now)) {
+        settleSoon(left);
+        return;
+      }
+      if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) {
+        phaseRef.current.writing(now);
+        scrollToEnd(endRef.current, sc, "auto");
+      }
+      noteBottom(sc);
+      if (left > 1) settleSoon(left - 1);
+    }, REST_MS);
+  };
   // Pages the landing has spent looking for context above the divider, or for
   // the row of a place (143-2).
   const landingPagesRef = useRef(0);
@@ -692,7 +738,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     if (anchorRef.current === "place" && placeRowRef.current === null) return;
     const sc = scrollParentOf(rootRef.current);
     if (!sc) return;
-    if (isNearBottom(sc)) {
+    // 143-4: a reader who follows the feed is at the bottom, also while a row grows.
+    if (pinnedRef.current || isNearBottom(sc)) {
       report({ seq: 0, offset: 0, atBottom: true });
       return;
     }
@@ -890,8 +937,28 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // A record from the channel we just left would be a row that is no longer
     // in the document -- harmless, but never let it outlive the navigation.
     keepRef.current = null;
+    bottomRef.current = null;
+    if (pinnedRef.current && isNearBottom(sc)) noteBottom(sc);
+    const phase = phaseRef.current;
     const onScroll = () => {
-      pinnedRef.current = isNearBottom(sc);
+      const now = performance.now();
+      phase.scrolled(now);
+      // 143-4: A scroll event can come in the frame in which a row grows. The
+      // distance to the end then says that the reader scrolled up. So only the
+      // movement of the reader ends the follow, and growth is settled at rest.
+      if (isNearBottom(sc)) {
+        pinnedRef.current = true;
+        noteBottom(sc);
+      } else if (pinnedRef.current) {
+        if (leavesBottom(bottomRef.current, sc.scrollTop, phase.echo(now))) {
+          pinnedRef.current = false;
+          stopSettle();
+          // The follow of a message can hold the end while a finger is down.
+          if (touchedRef.current && anchorRef.current === "end") anchorRef.current = null;
+        } else {
+          settleSoon();
+        }
+      }
       // 79-4: remember where the reader put themselves, so late growth above
       // them can be undone. Nothing to hold while pinned: the bottom is its
       // own anchor, and the branch below follows it.
@@ -907,7 +974,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // our own programmatic scrolls fire those too, and couldn't be told
     // apart. keydown goes on the window because page-level scroll keys
     // (space, PageDown) are rarely delivered to the scroller itself.
-    const release = () => {
+    const release = (e: Event) => {
+      if (isScrollInput(e.type, (e as KeyboardEvent).key)) phase.pressed(performance.now());
+      // A wheel is the reader, so no later check moves the view back.
+      if (e.type === "wheel") stopSettle();
       // 79-6: A reader who taps after a landing, without a scroll, had no
       // held row. Then growth above the reader pushed older rows into view.
       // Reactions and previews that load after the landing cause this growth.
@@ -921,12 +991,25 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       anchorRef.current = null;
       touchedRef.current = true;
     };
+    // 143-4: the removal of a touched row ends the bubble of its touch events,
+    // so the end of a touch is heard on the touched element itself.
+    const onTouch = (e: TouchEvent) => {
+      phase.touch(e.touches.length, performance.now());
+      if (e.type !== "touchstart" || !e.target) return;
+      for (const end of ["touchend", "touchcancel"] as const) {
+        e.target.addEventListener(end, onTouch as EventListener, { passive: true, once: true });
+      }
+    };
+    sc.addEventListener("touchstart", onTouch, { passive: true });
     sc.addEventListener("scroll", onScroll, { passive: true });
     sc.addEventListener("wheel", release, { passive: true });
     sc.addEventListener("touchstart", release, { passive: true });
     sc.addEventListener("mousedown", release);
     window.addEventListener("keydown", release);
     return () => {
+      sc.removeEventListener("touchstart", onTouch);
+      phase.touch(0, performance.now());
+      stopSettle();
       sc.removeEventListener("scroll", onScroll);
       sc.removeEventListener("wheel", release);
       sc.removeEventListener("touchstart", release);
@@ -951,6 +1034,14 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     const el = rootRef.current;
     if (ephemeral || !el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
+      // 143-4: WebKit takes back a write during a touch or a glide. A reader
+      // who follows the feed gets the write at rest.
+      const now = performance.now();
+      if (pinnedRef.current && phaseRef.current.busy(now)) {
+        settleSoon();
+        return;
+      }
+      phaseRef.current.writing(now);
       if (anchorRef.current !== null) {
         scrollToAnchor(
           anchorRef.current,
@@ -965,11 +1056,14 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       // the bottom. WebKit has no scroll anchoring, so rows above the
       // viewport growing late -- an attachment meta decrypting into its
       // sized image box, a giphy embed materializing -- push the newest
-      // messages away WITHOUT firing a scroll event; pinnedRef therefore
-      // still honestly says "following the feed", and following means
-      // staying at the end through that growth.
+      // messages away, often WITHOUT firing a scroll event. pinnedRef
+      // still says "following the feed", and following means staying at
+      // the end through that growth. 143-4: a scroll event in the same frame
+      // does not change this, and the write waits for rest (see above).
       if (pinnedRef.current) {
-        scrollToAnchor("end", dividerRef.current, endRef.current, scrollParentOf(el), null);
+        const sc = scrollParentOf(el);
+        scrollToAnchor("end", dividerRef.current, endRef.current, sc, null);
+        if (sc) noteBottom(sc);
         return;
       }
       // 79-4: anchor released AND parked mid-feed -- the reader is reading.
@@ -1040,7 +1134,9 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // instant rather than smooth -- animating a jump the user didn't ask for
   // just makes the view feel like it's still settling.
   //
-  // After that, any new message pins the view to the bottom as before.
+  // After that, a new message moves the view to the bottom if the reader
+  // follows the feed. 143-4: while a finger is down or a glide runs, the
+  // move waits until the scroll is at rest.
   //
   // 79-10: The landing phase also holds the view on its anchor after the
   // write. The write can take effect late, or not at all, in the commit that
@@ -1117,10 +1213,21 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     // 143-2: a place that ends is not a new message.
     if (placeChanged) return undefined;
     if (!pinnedRef.current) return undefined;
+    // 143-4: during a touch or a glide, set no anchor and write nothing.
+    // The message comes into view at rest.
+    const now = performance.now();
+    if (phaseRef.current.busy(now)) {
+      settleSoon();
+      return undefined;
+    }
     // Re-arm the anchor: we're following the feed, so keep following it
     // while this message's images resolve.
     anchorRef.current = "end";
-    scrollToEnd(endRef.current, scrollParentOf(rootRef.current), "smooth");
+    phaseRef.current.writing(now);
+    // A touch screen gets no smooth scroll. A phone does not carry it out (79-8).
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    scrollToEnd(endRef.current, scrollParentOf(rootRef.current), coarse ? "auto" : "smooth");
+    if (coarse) settleSoon();
     return undefined;
   }, [messages.length, channelID, dividerIndex, ephemeral, placeStep]);
 
