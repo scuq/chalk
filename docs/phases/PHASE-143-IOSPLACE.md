@@ -4,7 +4,7 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: in progress.** Slices 143-1, 143-2, and 143-3 are built, and the simulator checks are done (29 and 30 November 2026). No device check has run. Slice 143-4 is not started: the result of 143-3 contradicts a line of its plan, and the owner must decide.
+**Status: in progress.** Slices 143-1, 143-2, and 143-3 are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). Slice 143-4 is not started: the result of 143-3 contradicts a line of its plan, and the owner must decide.
 **Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
@@ -133,7 +133,7 @@ The user did not select these parts. They are not in scope for this phase.
 | --- | --- | --- |
 | 143-1 | Recovery in Swift: `PageRecovery`, a plain cover during a reload, `bounces = false`. | built, simulator checked, device checks open |
 | 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
-| 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run open |
+| 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run recorded, in part |
 | 143-4 | Change what 143-3 shows: `scrollPhase`, a held keep correction, an earlier page request, and an instant follow. | not started. It waits for the device run and the decision of the owner. |
 
 ## Paperwork
@@ -307,6 +307,41 @@ A real push tap, a place in an open chat on an iPad, and a real device.
 - Keyboard: a height change of 396 px, one automatic write, and the feed stayed at the bottom.
 - Images above the reader with the finger still: not exercised. No write happened, because the pictures had their size already. This is open.
 
+### Device result
+
+The run used an iPhone 17 Pro, a Debug build, on 30 November 2026.
+The group had 400 messages and 33 pictures. One run was recorded, with hard flicks up.
+
+- Five prepend writes came in 2.4 s. Each wrote 2287 px to 2355 px, in the phase gliding.
+- Four of the five writes were taken back in full within 13 ms to 50 ms. The feed ended at a negative or near-zero offset in the next one to three frames.
+- The fifth write came 2 ms before the phase became idle. It stayed.
+- A `restoreKeep` write during the glide (2053 px) was taken back. A `restoreKeep` write at idle (1311 px) stayed.
+- The feed height went from 4154 px to 24919 px, about six pages. Five pages loaded in a cascade in 2.4 s.
+- `scrollend` exists on the device.
+- The page-side touch flag was wrong in no case that matters. At one write, the page said touch and the native phase said gliding.
+
+This matches the simulator result.
+The decision on 143-4 is still open.
+
+Not shown in this run:
+
+- Images that load above a finger that stays down. No write happened in the run.
+- A new message at the bottom.
+- The keyboard.
+
+The owner passed these checks on the phone:
+
+- A call in the background.
+- Forgetting the place (list, close, reopen, and sign out).
+- The sideways checks of phase 145 (tests 8 and 9 in the record of 30 November).
+
+These checks are still open:
+
+- The place after the end of the app and a reopen mid-feed.
+- A stop of the page by iOS.
+- A real push tap. The test server has no APNs key.
+- The iPad.
+
 ### Conclusion
 
 The hypothesis is that the writes stop or shake the glide. The simulator does not show this.
@@ -315,7 +350,7 @@ This contradicts the line "Do not delay the prepend correction" in the plan of 1
 An earlier page request alone does not help, because the write still falls in a glide.
 
 A candidate for 143-4 is not decided. It holds a fetched page out of the DOM until the scroll phase is idle. It requests the page earlier, and it holds the keep corrections until idle.
-The device run must give the same result before 143-4 starts.
+The device run gave the same result. The owner must decide before 143-4 starts.
 
 ## Decisions
 
@@ -324,7 +359,7 @@ The device run must give the same result before 143-4 starts.
 
 ## Device checklist
 
-No device check has run. The simulator checks above do not count. Each item is open.
+The simulator checks above do not count. The device run of 143-3 is in its slice record. The owner passed the checks for the background call, for forgetting the place, and for the sideways turn of phase 145. Each item below is open unless it is marked.
 
 - [ ] 143-1: kill the WebContent process from the Debug build with the app in the foreground.
 - [ ] 143-1: kill the WebContent process from the Debug build with the app in the background.
@@ -335,8 +370,8 @@ No device check has run. The simulator checks above do not count. Each item is o
 - [ ] 143-2: repeat with a push tap, also a tap that starts the app.
 - [ ] 143-2: repeat with a new user.
 - [ ] 143-2: repeat with a deleted channel.
-- [ ] 143-2: sign out, and then check that no place stays.
-- [ ] 143-3: scroll up fast through three pages, and compare with the simulator result.
+- [x] 143-2: sign out, and then check that no place stays. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
+- [x] 143-3: scroll up fast through three pages, and compare with the simulator result. The device gave the same result (30 November 2026).
 - [ ] 143-3: let images load above the reader.
 - [ ] 143-3: receive a message at the bottom.
 - [ ] 143-3: open the keyboard.

@@ -4,7 +4,7 @@ Slice 145-1 makes a phone on its side use the phone layout.
 With the keyboard open, it also hides the headers so you can type and send.
 Written on 30 November 2026.
 
-**Status: built (145-1), simulator checked, device checks open.**
+**Status: built (145-1), simulator checked. The owner passed the iPhone checks on 30 November 2026. The checks for Android, Safari, the iPad, and the admin view are open.**
 **Tag:** `#mobile` → `tools/where.sh -g mobile`. The paths of this phase are on the `#mobile` line of `docs/tags.md`.
 
 ---
@@ -102,11 +102,9 @@ These do not match the query:
 
 Not run:
 
-- A real phone
 - A real Android phone
 - The Safari PWA
-- The call view and the web call sheet on a phone on its side
-- The lightbox, the admin view, the thread panel, and the emoji picker on a phone on its side
+- The admin view on a phone on its side
 - The iPad simulator
 
 ## Known limit
@@ -116,13 +114,13 @@ The row is slightly clipped at the top.
 
 ## Device checklist
 
-- [ ] Real iPhone: turn the phone with a chat open. The chat layout and the place stay.
-- [ ] Real iPhone: open the keyboard on its side. Type and send.
+- [x] Real iPhone: turn the phone with a chat open. The chat layout and the place stay. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
+- [x] Real iPhone: open the keyboard on its side. Type and send. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
 - [ ] Real Android phone: turn the phone. The phone layout stays, with and without the keyboard.
 - [ ] Safari PWA: repeat the turn and the keyboard check.
-- [ ] Call view and web call sheet on a phone on its side.
-- [ ] Lightbox on its side: the close button is clear of the notch.
+- [x] Call view and web call sheet on a phone on its side. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
+- [x] Lightbox on its side: the close button is clear of the notch. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
 - [ ] Admin view on its side: the content is clear of the notch.
-- [ ] Thread panel on its side.
-- [ ] Emoji picker on its side, with and without the keyboard.
+- [x] Thread panel on its side. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
+- [x] Emoji picker on its side, with and without the keyboard. Passed by the owner on an iPhone 17 Pro, 30 November 2026.
 - [ ] iPad simulator: the desktop layout stays in both orientations.
