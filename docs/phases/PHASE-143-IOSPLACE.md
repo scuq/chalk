@@ -4,7 +4,7 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: in progress.** Slices 143-1, 143-2, 143-3, and 143-4a are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The device check of 143-4a is open. Slice 143-4b is not started. The owner approved it on 30 November 2026.
+**Status: in progress.** Slices 143-1, 143-2, 143-3, and 143-4a are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The owner passed the device check of 143-4a on 30 November 2026, and the watch of the place at the bottom (test 2C) stays open. Slice 143-4b is not started. The owner approved it on 30 November 2026.
 **Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
@@ -134,7 +134,7 @@ The user did not select these parts. They are not in scope for this phase.
 | 143-1 | Recovery in Swift: `PageRecovery`, a plain cover during a reload, `bounces = false`. | built, simulator checked, device checks open |
 | 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
 | 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run recorded, in part |
-| 143-4a | The follow rule: `follow.ts`, no write during a touch or a glide, and an instant follow of a message on a touch screen. | built, simulator checked, device check open |
+| 143-4a | The follow rule: `follow.ts`, no write during a touch or a glide, and an instant follow of a message on a touch screen. | built, simulator checked, device checked, 2C watch open |
 | 143-4b | Older pages: requested early, added at rest, one for each scroll. | not started. The owner approved it on 30 November 2026. |
 
 ## Paperwork
@@ -357,7 +357,10 @@ The cause is unknown.
 Slice 143-4a gives a mechanism that is reproduced on iOS: pictures that load at the bottom during a touch or a glide leave the feed above the bottom, and the place is saved with `atBottom` false.
 The distance of six pictures (2082 px) is near the distance that the owner saw at 2C.
 That this is the cause of 2C is likely, and it is not proven, because the fault was seen once and did not come back.
-The device check of 143-4a over a few days settles the point.
+The owner passed the device check of 143-4a on 30 November 2026.
+Three reopenings at the bottom ended at the newest message each time.
+Three passes do not prove the cause, because the fault is intermittent.
+The owner watches the place at the bottom for some days, and the point stays open.
 
 ### Defect found in the search: a growing row after a scroll event
 
@@ -453,7 +456,7 @@ A real device.
 
 ## Decisions
 
-- Slice 143-4a waits for the device check. Slice 143-4b is approved (30 November 2026) and not started.
+- Slice 143-4a passed the device check on 30 November 2026. Slice 143-4b is approved (30 November 2026) and not started.
 - The rule for the Mac app comes later. `MacWebView` keeps its reload until then.
 
 ## Device checklist
@@ -474,9 +477,12 @@ The simulator checks above do not count. The device run of 143-3 is in its slice
 - [ ] 143-3: let images load above the reader.
 - [ ] 143-3: receive a message at the bottom.
 - [ ] 143-3: open the keyboard.
-- [ ] 143-4a: fling at the bottom while pictures load. The feed must end at the bottom.
-- [ ] 143-4a: receive a message at the bottom during a touch. The message must come into view after the touch.
+- [x] 143-4a: fling at the bottom of a group of 400 messages. The feed stays at the newest message. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
+- [x] 143-4a: reopen the group and fling at the bottom while pictures load, three times. The feed ends at the bottom each time. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
+- [x] 143-4a: receive a message under a finger held still. The message comes into view after the finger lifts. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
+- [x] 143-4a: receive a message while the reader is a screen above the end. The reader does not move. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [ ] 143-4a: hold the finger still while pictures load. The feed must go to the bottom when the finger lifts.
-- [ ] 143-4a: scroll up. The feed must stay where you put it.
+- [x] 143-4a: scroll up a few lines slowly. The feed stays where you put it. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
+- [x] 143-4a: end the app and reopen it three times at the bottom (test 2C). The newest message showed each time. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [ ] 143-4a: use the phone for a few days and watch the place at the bottom (test 2C).
 - [ ] 143-4b: the same four cases after the change, with counts to compare with 143-3. The slice has not started.

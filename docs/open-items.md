@@ -9,7 +9,7 @@ Latest release: **v0.14.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 143 is in progress. Slices 143-1, 143-2, 143-3, and 143-4a are built, and 143-4b is not started. The device run of 143-3 is recorded, and some device checks are open, among them the device check of 143-4a.
+Phase 143 is in progress. Slices 143-1, 143-2, 143-3, and 143-4a are built, and 143-4b is not started. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed, and the watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
@@ -47,7 +47,11 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Slices 143-1, 143-2, 143-3, and 143-4a are built. The checks ran on the iPhone 17
   simulator, and the device run of 143-3 on 30 November 2026 (iPhone 17 Pro).
   The owner also passed the device checks for a call in the background and for
-  forgetting the place. Other device checks are open. The list is in the phase
+  forgetting the place. On the same day the owner passed the device check of
+  143-4a on the phone against the test server: flings at the bottom of a group
+  of 400 messages, three reopenings with pictures that load, a slow scroll up,
+  new messages while the reader is a screen above the end and under a finger
+  held still, and three reopenings at the bottom. Other device checks are open. The list is in the phase
   doc.
 - Slice 143-2 also fixes a tap on a notification that reaches the app while the
   page loads. The measurement used a page that reloaded after a crash. A real tap
@@ -67,8 +71,10 @@ the row where the reader was, and the scroll of the feed is measured. Record in
   at four connection speeds, with 3 scrolls by finger to the bottom. Slice
   143-4a reproduces a mechanism on iOS that leaves the feed above the bottom
   (see the next point). That it causes 2C is likely and not proven. The device
-  check over a few days settles it.
-- Fixed in 143-4a (device check open): in Chromium (iPhone 14 emulation),
+  check over a few days settles it. The owner passed three reopenings at the
+  bottom on 30 November 2026. Three passes do not prove the cause, so the point
+  stays open and the owner watches it for some days.
+- Fixed in 143-4a (device check passed): in Chromium (iPhone 14 emulation),
   a row grows by 350 px when the reader is at the bottom, a touch already
   released the landing anchor, and one scroll event of 1 px falls before the
   `ResizeObserver` of the same frame. In 6 of 6 runs the feed ended 347 px above
@@ -95,7 +101,7 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Open point of 143-4a: the keep correction (a held row in mid-feed) is
   unchanged, because no measurement shows what is right when pictures load above
   a held finger. With a finger held still, growth does not follow until the
-  finger lifts. Device checks are open. `ScrollProbe` stays until 2C is settled.
+  finger lifts. `ScrollProbe` stays until 2C is settled.
 - `reentry-landing` failed in setup by a click timeout in some runs, on HEAD and
   on the 143 builds. The cause is unknown.
 
