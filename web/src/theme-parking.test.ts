@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { MOBILE_QUERY } from "./mobile.ts";
+
 const css = readFileSync(join(resolve(process.cwd(), "src"), "theme.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -24,7 +26,7 @@ test("the parking mark does not animate", () => {
 });
 
 test("on the phone the parking mark is 96px, and its dimness does not change", () => {
-  const at = css.indexOf("@media (max-width: 767px) {\n  .chalk-parking-mark {");
+  const at = css.indexOf(`@media ${MOBILE_QUERY} {\n  .chalk-parking-mark {`);
   assert.ok(at > css.indexOf(".chalk-parking-mark {"), "the phone rule must come after the base rule, or the base rule wins");
   assert.match(css.slice(at, css.indexOf("}", at) + 1), /width:\s*96px;/);
   assert.match(block(".chalk-parking-mark"), /opacity:\s*0\.28;/);

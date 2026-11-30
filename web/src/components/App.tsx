@@ -6647,8 +6647,8 @@ export function App() {
     >
       {/* 135-2: the audio of a call. It must stay the first child of this
           element and must not depend on isMobile or the layout. A remount
-          creates new <audio> elements in the middle of a call, and a phone
-          that rotates can cross the 767px breakpoint. */}
+          creates new <audio> elements in the middle of a call, and a tablet
+          or a desktop window that resizes can cross the 767px breakpoint. */}
       <VoiceSinks
         key="voice-sinks"
         onJumpToChannel={(id) => dispatch({ kind: "set_active_channel", channelID: id })}
@@ -6684,7 +6684,8 @@ export function App() {
         {/* 129-9: the scene for the season, in the empty middle of the header
             between the brand and the status bar. It mounts only on a wide
             screen. At 767 px and below only about 30 px of middle remains, so
-            the header shows no scene on a phone. 129-12: on a date in no
+            the header shows no scene on a phone. A phone on its side also
+            counts as a phone here (145-1). 129-12: on a date in no
             season, `season` is null and the neutral scenes show.
             129-10: in the always-on hours the scene stays up
             without a break. A second row for the scene in the header

@@ -134,6 +134,7 @@ as-built rather than a contemporaneous plan.
 | 142 | pins — the owner of a device id or an identity never changes, and a channel key or a call goes only to a pinned identity *(shipped, v0.13.1; slice 142-6 shipped in v0.14.0)* | [PHASE-142-PINS.md](phases/PHASE-142-PINS.md) |
 | 143 | iosplace — the iOS app reloads a stopped page only when needed, the phone reopens the chat and the row where you were, and the feed scroll is measured *(in progress, 143-1 to 143-3 built, 143-4 not started; device checks open)* | [PHASE-143-IOSPLACE.md](phases/PHASE-143-IOSPLACE.md) |
 | 144 | versioning — the desktop app builds and gets an update offer only when `desktop/` changed *(in progress, 144-1 and 144-4 built)* | [PHASE-144-VERSIONING.md](phases/PHASE-144-VERSIONING.md) |
+| 145 | sideways — a phone on its side keeps the phone layout and your place, and the headers hide while the keyboard is open *(built, 145-1; device checks open)* | [PHASE-145-SIDEWAYS.md](phases/PHASE-145-SIDEWAYS.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

@@ -21,9 +21,9 @@
 //
 // App.tsx mounts this component as the first child of the .chalk-app
 // element, at a position that does not depend on the layout. A remount
-// creates new <audio> elements in the middle of a call, and a phone that
-// rotates can cross the 767px breakpoint. Do not move the mount into a
-// layout branch.
+// creates new <audio> elements in the middle of a call, and a tablet or a
+// desktop window that resizes can cross the 767px breakpoint. Do not move the
+// mount into a layout branch.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { voiceSession, type VoiceSessionSnap } from "../voice/session";

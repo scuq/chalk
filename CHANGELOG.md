@@ -12,6 +12,9 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Changed
+- A phone turned sideways now keeps the phone layout and your place. With the keyboard open, the headers hide, so you can type and send.
+
 ### Fixed
 - iOS app: a page that stops while the app is in the background now reloads when you return. Before, the app reloaded it at once and without a limit. If the page stops three times in 60 seconds, the app shows the server screen with a message. While the page comes back, the screen keeps the background color of your theme.
 - On a phone, chalk now opens the conversation and the row where you were after the page restarts. It forgets this place when you open the list, park, or sign out, and after 24 hours.

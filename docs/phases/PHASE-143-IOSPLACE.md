@@ -249,7 +249,7 @@ In about two of three steps, another account sends 1 to 8 messages meanwhile. Th
 - If the app ends about 0.7 s or less after a chat opened, it can start on the list. The page writes the place up to 1 s later.
 
 - Longer walk, 60 steps, after the change of the cover. The same row came back 49 times (largest difference 0.9 px), and the bottom 11 times. There was no other result.
-- Rotation: in landscape the phone is wider than the phone layout, so it shows the desktop layout. The app clears the place. After the turn back to portrait, the list is on screen. A kill in landscape starts in the parking lot.
+- Rotation: in landscape the phone is wider than the phone layout, so it shows the desktop layout. The app clears the place. After the turn back to portrait, the list is on screen. A kill in landscape starts in the parking lot. Phase 145, slice 145-1, changed this: a phone on its side now gets the phone layout and keeps its place. This bullet records the 143 result.
 - iPad (A16) simulator, portrait: a kill reloads the page and starts in the parking lot. The place in an open chat was not checked there, because the script of the check failed.
 
 ### A tap that arrives while the page loads

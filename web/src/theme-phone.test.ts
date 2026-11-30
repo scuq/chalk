@@ -7,13 +7,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { MOBILE_QUERY } from "./mobile.ts";
+
 const root = resolve(process.cwd());
 const css = readFileSync(join(root, "src", "theme.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const html = readFileSync(join(root, "index.html"), "utf8");
 
-// The body of the last "@media (max-width: 767px)" block in the file.
+// The body of the last phone block in the file.
 function lastPhoneBlock(): string {
-  const at = css.lastIndexOf("@media (max-width: 767px) {");
+  const at = css.lastIndexOf(`@media ${MOBILE_QUERY} {`);
   assert.ok(at >= 0, "no phone block");
   return css.slice(at);
 }
@@ -103,4 +105,13 @@ test("only a completed swipe marks the way back, and entering a chat clears the 
   assert.match(app, /if \(zuckerScreen === "chat"\) setBackBySwipe\(false\);/);
   assert.equal(app.match(/setBackBySwipe\(true\)/g)?.length, 1);
   assert.match(app, /backBySwipe \? "chalk-app--back-by-swipe" : ""/);
+});
+
+test("every phone block has the query of mobile.ts, also for a phone on its side", () => {
+  const phone = [...css.matchAll(/@media ([^{]*max-width: 767px[^{]*) \{/g)].map((m) => m[1]);
+  assert.equal(phone.filter((q) => q === MOBILE_QUERY).length, 4);
+  // The one other block is the 16px floor of the form fields.
+  assert.deepEqual(phone.filter((q) => q !== MOBILE_QUERY), ["(max-width: 767px), (hover: none)"]);
+  // The window height changes with the keyboard, so the query must not read it.
+  assert.doesNotMatch(MOBILE_QUERY, /\(max-height/);
 });

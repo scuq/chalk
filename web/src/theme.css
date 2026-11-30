@@ -8267,9 +8267,11 @@ body.chalk-resizing-y .chalk-composer-resizer {
     max-width: min(640px, max(240px, calc(var(--voice-media-h, 56vh) * 16 / 9)));
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
   .chalk-voice-videos {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+    /* 145-1: a phone on its side also matches the 768px block above. */
+    max-width: none;
   }
 }
 
@@ -10344,7 +10346,7 @@ body.chalk-resizing-y .chalk-composer-resizer {
 }
 
 /* ============================================================
-   Mobile layout (<= 767px)
+   Mobile layout (<= 767px, or a phone on its side)
    ============================================================
    The desktop shell is a 220px roster column beside the messages. On a
    phone that leaves ~110px for the message column, and the three-column
@@ -10355,8 +10357,9 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
      - the shell drops to one column (header / main / footer) and the
        chat list in the main column replaces the roster. The roster is
-       hidden, not removed (App.tsx reads useIsMobile; the breakpoint
-       below must stay in sync with src/mobile.ts);
+       hidden, not removed (App.tsx reads useIsMobile; the media query
+       below and its three copies must stay equal to MOBILE_QUERY in
+       src/mobile.ts);
      - message rows put time + sender on their own line and give the
        body the full width;
      - thread panel and modals go full-screen instead of side-by-side;
@@ -10369,7 +10372,12 @@ body.chalk-resizing-y .chalk-composer-resizer {
    specificity hack.
    ============================================================ */
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
+  /* 145-1: a phone on its side also matches the 768px block of this rule. */
+  .chalk-typing::before {
+    content: none;
+  }
+
   /* -- shell ------------------------------------------------------- */
 
   /* 125-1: iOS Safari does not shrink 100dvh or the layout viewport when
@@ -10770,12 +10778,45 @@ body.chalk-resizing-y .chalk-composer-resizer {
     padding: 0 var(--chalk-s3);
   }
 
+  /* 145-1: the keyboard leaves about 115px on a phone on its side. The
+     headers of the open chat hide until the keyboard closes, and the composer
+     is one row. Without this, send is under the keyboard. */
+  .chalk-shell-low .chalk-app--zucker:not(.chalk-app--zucker-list) .chalk-header,
+  .chalk-shell-low .chalk-app--zucker:not(.chalk-app--zucker-list) .chalk-channel-header,
+  .chalk-shell-low .chalk-typing {
+    display: none;
+  }
+
+  /* The header and the footer of a dialog leave no room for its fields, so
+     the whole dialog scrolls. */
+  .chalk-shell-low .chalk-modal,
+  .chalk-shell-low .chalk-modal-card {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .chalk-shell-low .chalk-modal-body {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .chalk-shell-low .chalk-composer-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "tools input send";
+  }
+
+  .chalk-shell-low .chalk-composer-input,
+  .chalk-shell-low .chalk-composer-input:focus {
+    align-self: center;
+    min-height: 0;
+  }
+
   /* 137-1: the picker sits above the composer. The fixed 96px of the old
      layout is wrong now, because the composer grows with the draft. The
      composer script writes its height to --chalk-composer-block. The 132px
      fallback is the height of an empty composer. */
   .chalk-emoji-picker {
-    left: var(--chalk-s2);
+    left: max(var(--chalk-s2), env(safe-area-inset-left));
     bottom: calc(
       var(--chalk-composer-block, 132px) + var(--chalk-s2) +
         max(var(--chalk-s2), env(safe-area-inset-bottom))
@@ -10803,7 +10844,8 @@ body.chalk-resizing-y .chalk-composer-resizer {
   /* -- modals -------------------------------------------------------- */
 
   .chalk-modal-backdrop {
-    padding: var(--chalk-s2);
+    padding: var(--chalk-s2) max(var(--chalk-s2), env(safe-area-inset-right))
+             var(--chalk-s2) max(var(--chalk-s2), env(safe-area-inset-left));
   }
 
   .chalk-modal,
@@ -12339,7 +12381,7 @@ body.chalk-resizing-y .chalk-composer-resizer {
    gave about 205px on a 390px screen, half of it. This rule has its own media
    block here, because the base parking rules come after the main phone block.
    A rule in that block would lose to them at equal weight. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
   .chalk-parking-mark {
     width: 96px;
   }
@@ -13899,7 +13941,20 @@ html[data-flair-rest][data-flair-banner]
    and .chalk-button are at least 44px high. The search button, the badge,
    and the indicator are also at least 44px wide (WCAG 2.5.5). This block is
    last in the file, so no earlier rule of the same weight resets a size. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
+  /* 145-1: on a phone on its side, the camera housing is at the left or the
+     right. These layers cover the whole screen, so they keep clear of it
+     themselves. */
+  .chalk-admin--full,
+  .chalk-prow-backdrop {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .chalk-lightbox-close {
+    right: max(var(--chalk-s3), env(safe-area-inset-right));
+  }
+
   .chalk-presence-trigger,
   .chalk-status-menu-trigger,
   .chalk-channel-search {

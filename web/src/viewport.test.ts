@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { AUTH_SCROLLER, SHELL_HEIGHT_VAR, revealDelta, shellHeight } from "./viewport";
+import { AUTH_SCROLLER, SHELL_HEIGHT_VAR, revealDelta, shellHeight, shellIsLow } from "./viewport";
 
 // Comment-stripped, like theme-sidebar.test.ts: a declaration inside a
 // comment reads fine in the source and does not exist in the browser.
@@ -78,4 +78,12 @@ test("on the phone the auth screens scroll inside the visible height", () => {
   assert.match(rule[1], /align-items:\s*flex-start;/);
   assert.match(phone, /\n  \.chalk-auth > \* \{\s*margin-block:\s*auto;\s*\}/);
   assert.equal(AUTH_SCROLLER, ".chalk-auth");
+});
+
+test("a phone on its side with the keyboard open has a low shell, and an upright phone does not", () => {
+  assert.equal(shellIsLow(114), true);
+  // A small upright phone with the keyboard open.
+  assert.equal(shellIsLow(300), false);
+  assert.equal(shellIsLow(402), false);
+  assert.equal(shellIsLow(0), false);
 });

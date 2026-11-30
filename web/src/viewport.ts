@@ -32,6 +32,18 @@ import { useEffect } from "preact/hooks";
 // activates on (desktop, or mobile without a visualViewport) is unaffected.
 export const SHELL_HEIGHT_VAR = "--chalk-shell-h";
 
+// 145-1: the class on <html> while the shell is low. theme.css then hides the
+// headers of an open chat and shows the composer in one row. A phone on its
+// side with the keyboard open leaves about 115px on iOS. Upright, the same
+// phone leaves about 480px.
+export const SHELL_LOW_CLASS = "chalk-shell-low";
+const SHELL_LOW_MAX = 280;
+
+// shellIsLow reports whether a shell of this height has no room for the headers.
+export function shellIsLow(height: number): boolean {
+  return height > 0 && height <= SHELL_LOW_MAX;
+}
+
 // Above this visualViewport.scale, treat the page as pinch-zoomed rather
 // than keyboard-shrunk. A pinch-zoom also shrinks the visual viewport, and
 // shrinking the shell to match would zoom the app chrome along with the
@@ -120,6 +132,7 @@ export function useKeyboardSafeShell(active: boolean): void {
     const vv = window.visualViewport;
     if (!active || !vv) {
       root.style.removeProperty(SHELL_HEIGHT_VAR);
+      root.classList.remove(SHELL_LOW_CLASS);
       return;
     }
     let frame = 0;
@@ -127,7 +140,9 @@ export function useKeyboardSafeShell(active: boolean): void {
       frame = 0;
       // CSSOM, not a style attribute in markup: chalk's style-src stays
       // strict, and this is the write path it still allows.
-      root.style.setProperty(SHELL_HEIGHT_VAR, `${shellHeight(vv.height, vv.scale, window.innerHeight)}px`);
+      const height = shellHeight(vv.height, vv.scale, window.innerHeight);
+      root.style.setProperty(SHELL_HEIGHT_VAR, `${height}px`);
+      root.classList.toggle(SHELL_LOW_CLASS, shellIsLow(height));
       if (vv.scale <= ZOOMED_SCALE && window.scrollY !== 0) window.scrollTo(0, 0);
       // 135-10: the reset above also undoes the scroll that WebKit does to
       // reveal a field, so this scroll puts the field back in view.
@@ -155,6 +170,7 @@ export function useKeyboardSafeShell(active: boolean): void {
       window.removeEventListener("focusin", schedule);
       window.removeEventListener("orientationchange", schedule);
       root.style.removeProperty(SHELL_HEIGHT_VAR);
+      root.classList.remove(SHELL_LOW_CLASS);
     };
   }, [active]);
 }

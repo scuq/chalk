@@ -22,6 +22,20 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
+## Phase 145 — sideways: built, the device checks are open
+
+A phone on its side keeps the phone layout and its place. The headers hide while
+the keyboard is open. Record in
+[phases/PHASE-145-SIDEWAYS.md](phases/PHASE-145-SIDEWAYS.md).
+
+- Slice 145-1 is built. The checks ran on the iPhone 17 simulator and in
+  Chromium emulation only. The device checklist is in the phase doc.
+- Not run: a real phone, a real Android phone, the Safari PWA, the iPad
+  simulator, and the call view, the web call sheet, the lightbox, the admin
+  view, the thread panel, and the emoji picker on a phone on its side.
+- Known limit: with the keyboard open, about one message row is visible. The
+  row is slightly clipped at the top.
+
 ## Phase 143 — iosplace: IN PROGRESS, 143-1 to 143-3 built
 
 The iOS app reloads a stopped page under a rule, the phone reopens the chat and
@@ -35,7 +49,6 @@ the row where the reader was, and the scroll of the feed is measured. Record in
   page loads. The measurement used a page that reloaded after a crash. A real tap
   and a real cold start did not run.
 - Not run: a place in an open chat on an iPad, and a real push tap.
-- A phone that turns to landscape gets the desktop layout and loses its place.
 - Open point of 143-1: `MacWebView` of the Mac app has the same unlimited reload.
   The plan does not name it, so it is not changed. The rule for the Mac app
   comes later.
