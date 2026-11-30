@@ -334,13 +334,44 @@ The owner passed these checks on the phone:
 - A call in the background.
 - Forgetting the place (list, close, reopen, and sign out).
 - The sideways checks of phase 145 (tests 8 and 9 in the record of 30 November).
+- The place after the end of the app and a reopen mid-feed, in a group and in a 1:1 chat. The phone was an iPhone 17 Pro (30 November 2026).
+- A forced stop of the page in the foreground. The page filled its memory until iOS ended it. The screen was plain and had the color of the theme, and then the same row came back.
 
 These checks are still open:
 
-- The place after the end of the app and a reopen mid-feed.
-- A stop of the page by iOS.
+- A stop of the page in the background. The owner used the phone heavily in the background for 10 minutes, and iOS did not end the page. A stop in the background did not occur, so the check did not run.
 - A real push tap. The test server has no APNs key.
 - The iPad.
+
+### Open: the place at the bottom (test 2C)
+
+This point is intermittent. It does not hold the phase.
+
+- Once, the app ended and opened again in a group of 400 messages. The feed was near message 373 and not at 400.
+- A second try showed a saved place with `atBottom` true. The fault did not come back.
+- The owner reports similar behavior now and then on the released version. That version has no place, so an older cause is possible.
+- The simulator did not reproduce the fault. The runs were 7 reopenings of a chat that was opened fresh, at four connection speeds. In 3 runs a finger scrolled to the bottom. Touches during the load did not reproduce it.
+
+The cause is unknown.
+
+### Defect found in the search: a growing row after a scroll event
+
+This defect was found in Chromium (iPhone 14 emulation, local). It is not changed. The owner decides.
+
+Conditions: the reader is at the bottom, a touch already released the landing anchor, and a row grows by 350 px. One scroll event of 1 px falls before the `ResizeObserver` of the same frame.
+
+| Case | Result |
+| --- | --- |
+| Growth of 350 px, with the scroll event | 6 of 6: the feed ends 347 px above the bottom and stops following. |
+| Growth of 60 px, with the scroll event | 0 of 6. The growth is below `PINNED_THRESHOLD_PX` (80 px). |
+| Growth of 60 px or 350 px, without the scroll event | 0 of 12. |
+| Landing phase not touched | 0 of 6. |
+
+- In the 6 failed runs, a new message did not bring the feed back (382 px above the bottom). The place was saved with `atBottom` false.
+- The scroll was synthetic (a write of 1 px).
+- Cause: the scroll listener in `MessageList.tsx` sets `pinnedRef` from the distance to the bottom. It cannot tell a scroll of the reader from growth. Then `keepRef` holds the wrong row.
+- If this defect is the cause of test 2C: unknown.
+- Plain arrival of messages with pictures at three connection speeds: 11 of 11 stayed at the bottom.
 
 ### Conclusion
 
@@ -361,12 +392,12 @@ The device run gave the same result. The owner must decide before 143-4 starts.
 
 The simulator checks above do not count. The device run of 143-3 is in its slice record. The owner passed the checks for the background call, for forgetting the place, and for the sideways turn of phase 145. Each item below is open unless it is marked.
 
-- [ ] 143-1: kill the WebContent process from the Debug build with the app in the foreground.
-- [ ] 143-1: kill the WebContent process from the Debug build with the app in the background.
+- [x] 143-1: stop the page in the foreground. Passed by the owner on an iPhone 17 Pro, 30 November 2026. The page filled its memory until iOS ended it, so the method differs from a kill from the Debug build.
+- [ ] 143-1: kill the WebContent process from the Debug build with the app in the background. Ten minutes of heavy use did not make iOS end the page on the device.
 - [ ] 143-1: kill the page three times in 60 seconds. The server screen must show the message.
 - [ ] 143-1: kill the page during a parked call.
 - [ ] 143-1: kill the page in a dark and in a light theme. The cover has the color of the theme.
-- [ ] 143-2: read mid-feed, end the app, and open it.
+- [x] 143-2: read mid-feed, end the app, and open it, in a group and in a 1:1 chat. Passed by the owner on an iPhone 17 Pro, 30 November 2026. The place at the bottom (test 2C) is open and intermittent.
 - [ ] 143-2: repeat with a push tap, also a tap that starts the app.
 - [ ] 143-2: repeat with a new user.
 - [ ] 143-2: repeat with a deleted channel.

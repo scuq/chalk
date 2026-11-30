@@ -52,8 +52,29 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Slice 143-2 also fixes a tap on a notification that reaches the app while the
   page loads. The measurement used a page that reloaded after a crash. A real tap
   and a real cold start did not run.
-- Not run on a device: a place after the end of the app and a reopen mid-feed,
-  a stop of the page by iOS, and a place in an open chat on an iPad.
+- The owner passed these device checks on 30 November 2026: a place after the
+  end of the app and a reopen mid-feed, in a group and in a 1:1 chat, and a
+  forced stop of the page in the foreground.
+- Not run on a device: a stop of the page in the background, and a place in an
+  open chat on an iPad. Ten minutes of heavy use in the background did not make
+  iOS end the page.
+- Open, intermittent, and not blocking the phase: the place at the bottom (test
+  2C). Once, after the end of the app and a reopen in a group of 400 messages,
+  the feed was near message 373 and not at 400. A second try showed a saved
+  place with `atBottom` true, and the fault did not come back. The owner reports
+  similar behavior now and then on the released version, which has no place, so
+  an older cause is possible. The simulator did not reproduce it in 7 reopenings,
+  at four connection speeds, with 3 scrolls by finger to the bottom.
+- Open defect, not fixed, the owner decides: in Chromium (iPhone 14 emulation),
+  a row grows by 350 px when the reader is at the bottom, a touch already
+  released the landing anchor, and one scroll event of 1 px falls before the
+  `ResizeObserver` of the same frame. In 6 of 6 runs the feed ended 347 px above
+  the bottom, stopped following, and saved the place with `atBottom` false. A
+  growth of 60 px (below `PINNED_THRESHOLD_PX`) gave 0 of 6. Without the scroll
+  event, 0 of 12. The scroll was synthetic. The scroll listener in
+  `MessageList.tsx` sets `pinnedRef` from the distance to the bottom and cannot
+  tell a scroll of the reader from growth. If this is the cause of test 2C:
+  unknown.
 - Not run: a real push tap. The test server has no APNs key.
 - Open point of 143-1: `MacWebView` of the Mac app has the same unlimited reload.
   The plan does not name it, so it is not changed. The rule for the Mac app
