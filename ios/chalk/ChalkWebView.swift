@@ -97,6 +97,15 @@ struct ChalkWebView: UIViewRepresentable {
         private let server: URL
         private var recovery = PageRecovery()
         private var cover: UIView?
+        /// The task that holds the cover until the page has the color of the theme.
+        private var coverTask: Task<Void, Never>?
+        /// The number of the wait. The end of an old wait must not lift the cover of a newer page.
+        private var coverWait = 0
+        /// The ground color of the theme, read from the page on screen. Until the first page, it is the color of the server screen.
+        private var ground = UIColor(Palette.ground)
+        private var groundObservation: NSKeyValueObservation?
+        /// Reports whether the page on screen finished its load. Before that, the web view can still show the color of the old page.
+        private var pageShown = false
         private let isChild: Bool
         private weak var main: WKWebView?
         /// 140-3a: the engine of the calls of this web view. A new page load or a crash of the page parks it.
@@ -129,6 +138,9 @@ struct ChalkWebView: UIViewRepresentable {
                 main = view
                 // 143-1: the document does not scroll on a phone, so it must not bounce.
                 view.scrollView.bounces = false
+                groundObservation = view.observe(\.underPageBackgroundColor) { [weak self] view, _ in
+                    MainActor.assumeIsolated { self?.noteGround(view) }
+                }
                 NotificationCenter.default.addObserver(
                     self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
                 let observer = CXCallObserver()
@@ -191,10 +203,19 @@ struct ChalkWebView: UIViewRepresentable {
             if !isChild { callEngine?.park(); callScreen?.reset() }
         }
 
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            if !isChild { pageShown = false }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // 136-4d: the page can take a tap target now. A child window does not count.
             if !isChild {
-                hideCover()
+                pageShown = true
+                if cover == nil {
+                    noteGround(webView)
+                } else {
+                    waitForTheme(webView)
+                }
                 PushOpenRouter.shared.pageLoaded()
             }
         }
@@ -221,6 +242,10 @@ struct ChalkWebView: UIViewRepresentable {
                 webView.reload()
                 return
             }
+            pageShown = false
+            coverWait += 1
+            coverTask?.cancel()
+            coverTask = nil
             callEngine?.park(crashed: true)
             callScreen?.reset()
             // A notification tap must wait for the next page.
@@ -258,14 +283,47 @@ struct ChalkWebView: UIViewRepresentable {
         private func showCover(on view: WKWebView) {
             guard cover == nil else { return }
             let plain = UIView(frame: view.bounds)
-            plain.backgroundColor = .systemBackground
+            plain.backgroundColor = ground
             plain.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             plain.accessibilityIdentifier = "page-cover"
             view.addSubview(plain)
             cover = plain
         }
 
+        // Keeps the last ground color of a shown page, because a page that stopped has none. It does not read while a cover is on screen.
+        private func noteGround(_ view: WKWebView) {
+            if pageShown, cover == nil, let color = view.underPageBackgroundColor { ground = color }
+        }
+
+        // The page gets its theme from the server after its load, and paints the default ground before that.
+        // The script asks the page, because at this time the web view still has the color of the old page.
+        // The cover lifts when the script ends, or after `waitSeconds` plus 1 second if the page does not answer.
+        private func waitForTheme(_ view: WKWebView) {
+            coverTask?.cancel()
+            coverWait += 1
+            let wait = coverWait
+            coverTask = Task { [weak self, weak view, ground] in
+                let script = Task { @MainActor in
+                    _ = try? await view?.callAsyncJavaScript(
+                        GroundRule.script, arguments: ["ground": GroundRule.css(ground), "limit": GroundRule.waitSeconds * 1000],
+                        in: nil, contentWorld: .defaultClient)
+                    self?.themeReady(wait)
+                }
+                // A page that does not answer must not stay covered.
+                try? await Task.sleep(for: .seconds(GroundRule.waitSeconds + 1))
+                script.cancel()
+                guard !Task.isCancelled else { return }
+                self?.hideCover()
+            }
+        }
+
+        private func themeReady(_ wait: Int) {
+            if wait == coverWait { hideCover() }
+        }
+
         private func hideCover() {
+            coverTask?.cancel()
+            coverTask = nil
             cover?.removeFromSuperview()
             cover = nil
         }

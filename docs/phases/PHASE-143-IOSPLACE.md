@@ -52,7 +52,7 @@ Each slice starts only when the user asks for it.
 - Add `ios/chalk/PageRecovery.swift`, a pure struct with no WebKit import. It returns `reloadNow`, `waitForForeground`, or `giveUp`.
 - In the background, the app waits and reloads once when the scene is active again.
 - After three terminations in 60 seconds, `giveUp` calls `onStopped`, which shows the server screen. The text says that the page stopped repeatedly.
-- Show a plain cover in the system background color from the termination until `didFinish`.
+- Show a plain cover from the termination until the new page has the theme. The cover has the ground color of the theme (decision of the owner, 30 November 2026).
   Do not use a snapshot of the page, because a snapshot holds message text.
 - If the reload fails, hide the cover.
 - At a termination, call `callEngine?.park(crashed: true)` and `callScreen?.reset()`. Call `callEngine?.stop()` only at `giveUp`. The plan named `stop()` and `reset()` at each termination. The code differs, see the 143-1 record.
@@ -168,9 +168,32 @@ A Swift slice also syncs to the Mac build host and runs `xcodebuild test`.
 
 - `ios/chalk/PageRecovery.swift` is a pure struct with no WebKit import. `terminated(at:background:callWaits:)` returns `reloadNow`, `waitForForeground`, or `giveUp`. `becameActive()` answers true once for each wait.
 - The third termination inside 60 seconds returns `giveUp`. In the background, the rule returns `waitForForeground`, and the app reloads when it becomes active.
-- `ios/chalk/ChalkWebView.swift`: the coordinator shows a plain cover from the termination until `didFinish`. The cover is a `UIView` with `UIColor.systemBackground` on the web view. `ContentView` only passes `onStopped`.
+- `ios/chalk/ChalkWebView.swift`: the coordinator shows a plain cover from the termination until `didFinish`. The cover is a `UIView` on the web view. `ContentView` only passes `onStopped`. The color of the cover is described under "The color of the cover".
 - `bounces` is false on the main web view.
 - `ios/chalkTests/PageRecoveryTests.swift` tests the rule.
+- `ios/chalk/GroundRule.swift` holds the rule for the color of the cover. `Palette` in `ios/Shared/ServerScreen.swift` is no longer private.
+
+### The color of the cover
+
+The cover has the ground color of the theme (decision of the owner, 30 November 2026).
+
+- While a page is on screen, the coordinator reads the color by KVO from `underPageBackgroundColor`.
+- It keeps the last color, because the dead page has none.
+- Before the first page, the color is `Palette.ground` of the server screen.
+- At `didFinish`, the cover stays until the body of the new page has this color and the page painted two frames. `GroundRule.script` checks this through `callAsyncJavaScript`, for 2 s at most.
+- A fallback in Swift lifts the cover after 3 s, for a page that does not answer.
+
+Reason: the theme is a preference that the server syncs. It arrives after the load. At `didFinish`, `underPageBackgroundColor` still has the color of the old page.
+
+Rejected after a measurement: lift the cover when `underPageBackgroundColor` matched. This showed a white frame for about 30 ms to 60 ms, and then the default green for about 0.1 s.
+
+Simulator evidence: frames of a screen recording, color at the left edge.
+
+- Themes green, light, and catppuccin-mocha, system in light mode. At the kill, the screen changed once to a plain frame of the theme color. Then it changed once to content 0.75 s to 0.95 s later. No frame was white or green.
+- A live theme change in the page (snazzy-light), with another theme on the server: the cover had snazzy-light. It lifted after 2.8 s.
+- A second kill came 0.75 s and 0.9 s after the first. The cover came back in the color of the theme. No other color was on screen. Each wait has a number (`coverWait`), so the end of an old wait cannot lift the cover of a newer page.
+- The give-up rule and the tap rule ran again after the change. The tap rule passed 2 of 2 runs.
+- 106 Swift unit tests passed.
 
 ### Deviations from the plan
 
@@ -190,13 +213,9 @@ Setup: iPhone 17 simulator, iOS 27.2, Xcode 27.2, an isolated chalkd, 29 and 30 
 - A kill in the background during a native call, alone in the room, after more than 20 s. The app reloaded at once, without the user. The page was connected again and back in the room 1 s later (new row in `voice_participants`).
 - Three kills inside 60 seconds: the server screen showed "The page of localhost stopped repeatedly. Open the server to try again." Opening the server again restored the place.
 
-### Observation
-
-In light mode the cover is white. Over the dark theme of chalk it shows as a flash. This is open, and the owner chooses.
-
 ### Not run
 
-A real device, and an iPad.
+A real device.
 
 ## Slice record: 143-2
 
@@ -209,6 +228,29 @@ A real device, and an iPad.
 - A restore runs only while `activeChannelAutoPicked` is true. The plan said that the restore keeps the flag true so that it never joins a call. The flag gates only the automatic join of a voice channel.
 - A target that arrives after a restore replaces the place. `/?open=` wins over the place.
 - A reload in a chat now opens that chat again on a phone. The probes `reentry-landing.mjs` and `unread-landing.mjs` go to the list before their reload. `unread-landing.mjs` now reads `CHALK_BASE`.
+
+### Random walk
+
+Run on 30 November 2026, with 4 accounts and 5 chats.
+
+- Three groups of 640, 150, and 60 messages from 2 to 3 senders, with pictures.
+- Two 1:1 chats of 200 and 80 messages.
+- The server page is 50 rows. 92 of the 640 messages are thread replies, so the first page has 19 rows.
+
+Each step of the walk does one of these: switch chats, swipe, end the app, or kill the page. A kill happens in the foreground or in the background.
+In about two of three steps, another account sends 1 to 8 messages meanwhile. Then the walk compares chat, top row, and offset.
+
+- First run, 36 steps: 31 with the same row (largest difference 1.0 px), 4 at the bottom, 1 past the limit.
+  The limit is four pages. That step loaded back to seq 346 for place 299, as designed.
+- After the change of the cover, 10 of 10 steps: 9 with the same row and 1 at the bottom.
+- No step opened a wrong chat.
+- Two more runs sent 8 messages with pictures into each of 4 chats while the reader was mid-feed. The row and the offset stayed the same (0 px).
+- The app ended 50 ms to 1300 ms after a chat opened (6 runs). The app showed the list or that chat, never another one.
+- If the app ends about 0.7 s or less after a chat opened, it can start on the list. The page writes the place up to 1 s later.
+
+- Longer walk, 60 steps, after the change of the cover. The same row came back 49 times (largest difference 0.9 px), and the bottom 11 times. There was no other result.
+- Rotation: in landscape the phone is wider than the phone layout, so it shows the desktop layout. The app clears the place. After the turn back to portrait, the list is on screen. A kill in landscape starts in the parking lot.
+- iPad (A16) simulator, portrait: a kill reloads the page and starts in the parking lot. The place in an open chat was not checked there, because the script of the check failed.
 
 ### A tap that arrives while the page loads
 
@@ -243,7 +285,7 @@ Setup: as in 143-1, a channel of 260 rows with pictures, an unminified bundle.
 
 ### Not run
 
-A real push tap, an iPad, and a real device.
+A real push tap, a place in an open chat on an iPad, and a real device.
 
 ## Slice record: 143-3
 
@@ -275,6 +317,11 @@ An earlier page request alone does not help, because the write still falls in a 
 A candidate for 143-4 is not decided. It holds a fetched page out of the DOM until the scroll phase is idle. It requests the page earlier, and it holds the keep corrections until idle.
 The device run must give the same result before 143-4 starts.
 
+## Decisions
+
+- Slice 143-4 waits for the real device test.
+- The rule for the Mac app comes later. `MacWebView` keeps its reload until then.
+
 ## Device checklist
 
 No device check has run. The simulator checks above do not count. Each item is open.
@@ -283,7 +330,7 @@ No device check has run. The simulator checks above do not count. Each item is o
 - [ ] 143-1: kill the WebContent process from the Debug build with the app in the background.
 - [ ] 143-1: kill the page three times in 60 seconds. The server screen must show the message.
 - [ ] 143-1: kill the page during a parked call.
-- [ ] 143-1: look at the cover in light mode over the dark theme.
+- [ ] 143-1: kill the page in a dark and in a light theme. The cover has the color of the theme.
 - [ ] 143-2: read mid-feed, end the app, and open it.
 - [ ] 143-2: repeat with a push tap, also a tap that starts the app.
 - [ ] 143-2: repeat with a new user.

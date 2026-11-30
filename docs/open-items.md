@@ -34,11 +34,11 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Slice 143-2 also fixes a tap on a notification that reaches the app while the
   page loads. The measurement used a page that reloaded after a crash. A real tap
   and a real cold start did not run.
-- Not run: an iPad, and a real push tap.
-- Open point of 143-1: in light mode the cover is white, and it shows as a flash
-  over the dark theme. The owner chooses.
+- Not run: a place in an open chat on an iPad, and a real push tap.
+- A phone that turns to landscape gets the desktop layout and loses its place.
 - Open point of 143-1: `MacWebView` of the Mac app has the same unlimited reload.
-  The plan does not name it, so it is not changed.
+  The plan does not name it, so it is not changed. The rule for the Mac app
+  comes later.
 - Open point of 143-3: images that load above a reader with a still finger did
   not run, because no write happened.
 - Open decision on 143-4: the simulator shows that WebKit takes back a scroll

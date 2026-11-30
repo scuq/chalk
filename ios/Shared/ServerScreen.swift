@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum Palette {
+enum Palette {
     static let ground = Color(red: 0x05 / 255, green: 0x08 / 255, blue: 0x05 / 255)
     static let card = Color(red: 0x0a / 255, green: 0x11 / 255, blue: 0x0b / 255)
     static let raised = Color(red: 0x0f / 255, green: 0x1c / 255, blue: 0x11 / 255)
