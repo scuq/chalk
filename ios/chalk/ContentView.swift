@@ -10,12 +10,16 @@ struct ContentView: View {
         if let server = model.server {
             ChalkWebView(server: server, onFailure: { reason in
                 model.loadFailed(reason)
+            }, onRefused: { answer in
+                model.pageRefused(answer)
             }, onStopped: {
                 model.pageStopped()
             }, onSwitchServer: {
                 model.chooseServer()
             }, callScreen: call)
             .id(server)
+            // 141-5: Each time a server opens, check it in the background. The task stops when the server changes.
+            .task(id: server) { await model.verify(server) }
             .ignoresSafeArea(.container)
             // The web view is hidden from VoiceOver while the call screen is on.
             .accessibilityHidden(call.model != nil)

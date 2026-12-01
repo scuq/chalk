@@ -239,7 +239,7 @@ The development stack ran through ngrok, as in 136-1.
   - The rule refuses credentials.
   - The rule lowercases the host and drops the default port.
   - The app stores `origin/` in `UserDefaults`.
-  - The app does not probe if the address is a chalk server, as the desktop app does not.
+  - Since slice 141-5, the app checks that the address is a chalk server before it saves it. See [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). The desktop app does not.
 - If the main page fails to load, the app returns to the screen.
   The screen shows "Could not reach <host> (<reason>)", and the field holds the last server.
 - Navigation rule: `ios/Shared/LinkRule.swift` ports `classifyLink` (`desktop/src/links.ts:23-37`).

@@ -9,9 +9,13 @@ import WebKit
 struct MacWebView: NSViewRepresentable {
     let server: URL
     let onFailure: (String) -> Void
+    /// 141-5: The app calls this when the main page is not a chalk server page. The app returns to the server screen.
+    var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(server: server, onFailure: onFailure)
+        let coordinator = Coordinator(server: server, onFailure: onFailure)
+        coordinator.onRefused = onRefused
+        return coordinator
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -29,6 +33,9 @@ struct MacWebView: NSViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate {
         let serverOrigin: String?
         let onFailure: (String) -> Void
+        // 141-5: See `MacWebView.onRefused`.
+        var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
+        private let server: URL
         private let isChild: Bool
         private weak var main: WKWebView?
         // A window and the delegate of its web view stay alive here until the window closes.
@@ -37,6 +44,7 @@ struct MacWebView: NSViewRepresentable {
 
         init(server: URL, onFailure: @escaping (String) -> Void, isChild: Bool = false) {
             serverOrigin = ServerAddress.origin(of: server)
+            self.server = server
             self.onFailure = onFailure
             self.isChild = isChild
         }
@@ -88,6 +96,13 @@ struct MacWebView: NSViewRepresentable {
                let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
                disposition.lowercased().hasPrefix("attachment") {
                 return .download
+            }
+            // 141-5: A server that turns into another site, or into an error page, must not stay on the screen.
+            if !isChild, navigationResponse.isForMainFrame,
+               let http = navigationResponse.response as? HTTPURLResponse,
+               let problem = ServerProbe.pageProblem(status: http.statusCode, url: http.url, server: server) {
+                onRefused(problem)
+                return .cancel
             }
             return navigationResponse.canShowMIMEType ? .allow : .download
         }

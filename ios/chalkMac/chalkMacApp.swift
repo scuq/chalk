@@ -25,10 +25,14 @@ struct MacContentView: View {
 
     var body: some View {
         if let server = model.server {
-            MacWebView(server: server) { reason in
+            MacWebView(server: server, onFailure: { reason in
                 model.loadFailed(reason)
-            }
+            }, onRefused: { answer in
+                model.pageRefused(answer)
+            })
             .id(server)
+            // 141-5: Each time a server opens, check it in the background. The task stops when the server changes.
+            .task(id: server) { await model.verify(server) }
         } else {
             ServerScreen(model: model)
         }

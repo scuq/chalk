@@ -11,7 +11,16 @@ final class AppModel {
     private(set) var servers: ServerList
     var message: String?
 
-    init(defaults: UserDefaults = .standard) {
+    /// 141-5: True while `connect` waits for the server check. The server screen shows "checking…".
+    private(set) var checking = false
+    // Counts the tries. A newer try or `open` makes an older answer stale.
+    private var attempt = 0
+    // The server check. A test replaces it.
+    private let ask: (URL) async -> ServerAnswer
+
+    init(defaults: UserDefaults = .standard,
+         ask: @escaping (URL) async -> ServerAnswer = { await ServerProbe.ask($0) }) {
+        self.ask = ask
         self.defaults = defaults
         servers = ServerList.load(defaults)
         server = servers.startServer
@@ -23,18 +32,49 @@ final class AppModel {
         message = nil
     }
 
-    func connect(_ input: String) {
+    /// 141-5: Saves and opens the address only if the server check says chalk. Otherwise `message` says why, and the typed text stays.
+    func connect(_ input: String) async {
+        guard !checking else { return }
         guard let url = ServerAddress.normalize(input) else {
             message = "That is not a server address chalk can open. Use https://host."
             return
         }
-        open(url)
+        attempt += 1
+        let mine = attempt
+        checking = true
+        message = nil
+        let answer = await ask(url)
+        // A server that the user opened while the check ran wins over this late answer.
+        guard mine == attempt else { return }
+        checking = false
+        if answer == .chalk {
+            open(url)
+        } else {
+            message = answer.message(url.serverLabel)
+        }
+    }
+
+    /// 141-5: Checks in the background a server that is open. Only a definite `.notChalk` returns to the server screen.
+    /// Offline, timeout, unavailable, and redirect answers do nothing here, so a server that is down stays usable.
+    func verify(_ url: URL) async {
+        let answer = await ask(url)
+        guard answer == .notChalk, server == url else { return }
+        pageRefused(answer)
+    }
+
+    /// 141-5: Returns to the server screen with the reason. The entry stays in the list, so the user can forget it.
+    func pageRefused(_ answer: ServerAnswer) {
+        message = answer.message(server?.serverLabel ?? "the server")
+        server = nil
     }
 
     /// Puts url first in the list, saves the list, and shows the server at url.
     /// If `ServerAddress.normalize` rejects url, nothing changes.
     func open(_ url: URL) {
         guard ServerAddress.normalize(url.absoluteString) != nil else { return }
+        // 141-5: Makes a check that is still open stale.
+        attempt += 1
+        checking = false
         servers.remember(url)
         servers.save(defaults)
         message = nil

@@ -4,8 +4,8 @@ A plan to let one user keep several chalk servers in the iOS app, the macOS app,
 One server is active at a time, and the others are muted.
 The design was written on 18 November 2026.
 
-**Status: in progress.** Slice 141-1 is built (2026-11-18). The device checks of 141-1 are open. Slices 141-2 to 141-4 are not started.
-**Tag:** `#servers` and `#ios` → `tools/where.sh -g servers` (this file, `ios/Shared/ServerList.swift`, `ios/chalk/ShellBridge.swift`, `web/src/ios-shell.ts`, and the user menu in `web/src/components/StatusBar.tsx`).
+**Status: in progress.** Slice 141-1 is built (2026-11-18). The device checks of 141-1 are open. Slice 141-5 is built (approved by the owner on 1 December 2026). Slices 141-2 to 141-4 are not started.
+**Tag:** `#servers` and `#ios` → `tools/where.sh -g servers` (this file, `ios/Shared/ServerList.swift`, `ios/Shared/ServerProbe.swift`, `ios/chalk/ShellBridge.swift`, `web/src/ios-shell.ts`, and the user menu in `web/src/components/StatusBar.tsx`).
 
 Decisions from the owner (18 November 2026):
 
@@ -46,7 +46,7 @@ If `server` is nil, `ContentView` shows `ServerScreen`.
 If the list has entries, `ServerScreen` shows a `servers` block above the address field.
 Each row has the host, with the port if the origin has one, and a × button.
 The label of the address field changes from `server address` to `add a server`.
-A typed address that `ServerAddress.normalize` accepts goes through the same `open` call as a tap.
+A tap opens the server with `open`. A typed address that `ServerAddress.normalize` accepts first goes through the server check of slice 141-5. `open` runs only if the answer is chalk.
 
 The × button removes the entry from the list only.
 It clears no cookie and no stored data of that server.
@@ -101,6 +101,7 @@ Slice 138-2 adds a handler with the same name to the macOS app.
 | 141-2 | iOS mute on switch. Before the switch, the page sends `push_unsubscribe` on the old server and sets the badge to 0. The page remembers that the switch muted the server, so the next connect to it registers push again. The app drops a pending notification tap on a switch. | not started |
 | 141-3 | macOS: mute on switch. The server list exists on macOS through the shared code, and slice 138-2 adds the `chalkShell` handler. | not started |
 | 141-4 | Electron: mute on switch for its existing server list. | not started |
+| 141-5 | iOS server check: the app checks that an address is a chalk server before it saves the address. It also checks a server each time its page opens. | built, 2026-12-01. Some checks not run. |
 
 Notes on 141-2:
 
@@ -160,3 +161,77 @@ The owner has not checked these on a device. Use an iPhone with the app:
 - The comment in `ShellBridge` says that the action runs in a new task so that the reply is not held back. The code does not prove that the reply reaches the page before SwiftUI removes the web view. Check 2 shows it.
 - Slices 141-2 to 141-4 are not started. Until 141-2 ships, a switch does not mute the old server.
 - A server with an older chalk has no **switch server** item and no link. An app with only that server has no way back to the server screen, except a load failure. A Home Screen quick action is a candidate. It is not decided.
+
+## Slice record: 141-5
+
+### Problem
+
+The app saved any address that `ServerAddress.normalize` accepted.
+If the address was a site that is not chalk, the page loaded, and the user had no exit.
+A single saved server opened again at each start.
+The owner found this on the Mac in the measurement of phase 138-1.
+A trace of the code showed the same on iOS.
+
+### Design
+
+- The probe is `GET /api/auth/config`.
+  The answer is chalk if the status is 200 and the body is a JSON object with a nonempty string `rp_id` and a Bool `open_registration`.
+  Both fields exist since v0.1.0.
+- The limits are 64 KiB for the body, 10 s for the request, and 15 s in total.
+  The session is ephemeral, stores no cookie, and follows no redirect.
+- Statuses 401, 403, 407, 408, 425, 429, and 500 and above mean not available right now.
+  Other statuses that are not 200, and a redirect to the same origin, mean no chalk server.
+  A redirect to another origin names that origin.
+- A typed address: `AppModel.connect` saves nothing unless the answer is chalk.
+  The typed text stays, and the button shows "checking…".
+  If the user opens a server while the check runs, that server wins over the late answer.
+- A server that is open: each time a server page opens (start, tap on a row, and after `connect`), `AppModel.verify` runs in the background.
+  Only a definite "no chalk server" returns to the server screen.
+  The entry stays in the list, so the user can forget it.
+  Offline, timeout, unavailable, and redirect answers do nothing there.
+- A page that the web view got: a main-frame response from another origin, a status of 500 and above, or a 4xx on "/" returns to the server screen.
+  The entry stays. This includes the 503 maintenance page of Caddy.
+- A tunnel or a host that answers 404 while the server is down counts as "no chalk server".
+
+Rejected:
+
+- `/api/server-identity`. It exists only since v0.8.0, and it answers 404 if it is not configured.
+- The status alone. Some sites answer 200 to any path.
+
+### What was built
+
+- `ios/Shared/ServerProbe.swift` is new: `ServerAnswer` and `ServerProbe` with `classify`, `pageProblem`, and `ask`.
+- `ios/Shared/AppModel.swift`: `connect` is async, and `verify`, `pageRefused`, and `checking` are new. `init` takes the check as a parameter, for tests.
+- `ios/Shared/ServerScreen.swift` blocks the button while it checks.
+- `ios/chalk/ChalkWebView.swift`, `ios/chalkMac/MacWebView.swift`: `onRefused`, and the response check in `decidePolicyFor navigationResponse`.
+- `ios/chalk/ContentView.swift` and `ios/chalkMac/chalkMacApp.swift`: the `.task(id:)` line that calls `verify`.
+- `ios/chalkTests/ServerProbeTests.swift` is new.
+
+### Limits
+
+- The check prevents mistakes. It is not a security check. A hostile site can imitate the answer. The server pin keeps that job.
+- A sign-in proxy that redirects to another host no longer works with the apps.
+- Electron has no probe, and this slice does not cover it. Not decided.
+
+### Checks done
+
+- `xcodebuild test` passed with 119 Swift tests in 20 suites, on the simulator. The `chalkMac` Debug build succeeded.
+- The Go checks, the web suite (2206 tests), `tsc`, and the build passed.
+- A live probe from the simulator: the test server is chalk, `example.com` and `google.com` are no chalk server, and an unknown host is unreachable.
+- The app on an iPhone 17 simulator, with one saved server each: `example.com` and `google.com` returned to the list with the message. The test server showed its sign-in page. An unknown host showed the old failure message.
+
+### Open checklist
+
+Not run:
+
+1. A typed address in the UI, by hand.
+2. A device.
+3. The Mac app.
+4. A real 503 maintenance page.
+5. A redirect at page load, alone.
+6. A call that is open when the page is refused. Unknown: what the call does.
+
+### Open points
+
+- The point of 141-1 about an older chalk did not change. That chalk has no **switch server** item.
+  An app with only that server has no way back to the server screen, except a load failure or a refused page.

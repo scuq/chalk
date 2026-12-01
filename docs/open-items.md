@@ -11,7 +11,7 @@ release. A stale pointer is worse than none, because it still reads as current.
 
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
-Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
+Phase 141 is in progress. Slices 141-1 and 141-5 are built, and some device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
 Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
@@ -171,7 +171,7 @@ keys that went to a replaced identity. Record in
   The phase doc has a read-only query for wraps from a signer without a stored
   identity. It found none on the development database.
 
-## Phase 141 — servers: IN PROGRESS, 141-1 built
+## Phase 141 — servers: IN PROGRESS, 141-1 and 141-5 built
 
 Several servers for each user in the native shells. One server is active, and
 the others are muted. Record in
@@ -190,6 +190,13 @@ the others are muted. Record in
 - A server with an older chalk has no **switch server** item and no link. An
   app with only that server has no way back to the server screen, except a load
   failure. A Home Screen quick action is a candidate. It is not decided.
+- Slice 141-5 is built (approved on 1 December 2026): the iOS app checks that
+  an address is a chalk server before it saves it, and checks a server each
+  time its page opens. The simulator run and 119 Swift tests passed. Not run:
+  the typed address by hand, a device, the Mac app, a real 503 maintenance
+  page, a redirect at page load alone, and a call that is open when the page is
+  refused. A sign-in proxy that redirects to another host no longer works with
+  the apps. Electron has no probe. Not decided.
 - Slices 141-2 (iOS mute), 141-3 (macOS mute), and 141-4
   (Electron mute) are not started. Slice 141-3 keeps only mute on macOS. The
   server list exists on macOS through the shared code, and slice 138-2 adds the
@@ -1014,15 +1021,20 @@ same space.
   says so. In the app the call continues, and the view does not say so.
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
   in progress. Slice 138-1 compiles on the Mac (Debug build of 29 November
-  2026), and the measurement is open. The build proves compilation only. The
-  plan has two milestones. Milestone A removes Electron from macOS. Milestone B
+  2026). Its stop conditions passed on 1 December 2026: items 1 to 5 of the
+  checklist ran on macOS 27.2.1 (arm64) with a debugger attached, and the
+  stop rule is not triggered. Item 4 needs no native throttling measure and no
+  native call engine on this result, with that debugger caveat. The plan has two milestones. Milestone A removes Electron from macOS. Milestone B
   follows it with native push (138-8), mute (141-3), and passkeys if a path
   exists. The installed Electron updater swaps the native app into place. The
   floor of the native app is macOS 26. Macs with an earlier macOS lose the
   desktop app. The swap loses the server pin and the local verification
-  records, and the owner accepts this. Open: the 10-item measurement checklist
-  and the six added items on the Mac, and `xcodebuild test` for the `chalk`
-  scheme. If calls, audio while hidden, or screen share fail with no public API
+  records, and the owner accepts this. Open: items 6 to 16 of the checklist on the Mac, item 17 in the rehearsal of
+  slice 138-11a, and `xcodebuild test` for the `chalk` scheme. A wrong https
+  address (a site that is not chalk) was saved and loaded on the Mac. On iOS
+  the code showed no exit from such a page, and a single saved server opened
+  again at each start. Slice 141-5 (probe before save) is built. Nobody ran
+  it on a device or on the Mac. If calls, audio while hidden, or screen share fail with no public API
   path, the work stops and the owner decides. The Developer ID certificate must
   come from the paid account of the iOS app before slice 138-9. It is not
   created yet. Slice 138-11a ships the first native release, and slice 138-11b

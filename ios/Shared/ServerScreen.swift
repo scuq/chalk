@@ -18,6 +18,7 @@ struct ServerScreen: View {
     @State private var showLicenses = false
     @FocusState private var focused: Bool
 
+    private var blocked: Bool { empty || model.checking }
     private var empty: Bool { address.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
@@ -51,7 +52,7 @@ struct ServerScreen: View {
                             .autocorrectionDisabled()
                             .submitLabel(.go)
                             .focused($focused)
-                            .onSubmit { if !empty { model.connect(address) } }
+                            .onSubmit { connect() }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
                             .background(Palette.ground)
@@ -68,19 +69,19 @@ struct ServerScreen: View {
                             .background(Palette.error.opacity(0.08))
                             .overlay(Rectangle().stroke(Palette.error, lineWidth: 1))
                     }
-                    Button { model.connect(address) } label: {
-                        Text("connect")
+                    Button { connect() } label: {
+                        Text(model.checking ? "checking…" : "connect")
                             .font(.system(size: 15, design: .monospaced))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .foregroundStyle(empty ? Palette.muted : Palette.accent)
+                            .foregroundStyle(blocked ? Palette.muted : Palette.accent)
                             .background(Palette.raised)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 6)
-                                    .stroke(empty ? Palette.border : Palette.accent, lineWidth: 1))
+                                    .stroke(blocked ? Palette.border : Palette.accent, lineWidth: 1))
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
-                    .disabled(empty)
+                    .disabled(blocked)
                 }
                 .padding(24)
                 .background(Palette.card)
@@ -108,6 +109,11 @@ struct ServerScreen: View {
             #endif
         }
         .preferredColorScheme(.dark)
+    }
+
+    private func connect() {
+        guard !blocked else { return }
+        Task { await model.connect(address) }
     }
 
     // 141-1: one row for each remembered server. A tap opens the server, and × forgets it.

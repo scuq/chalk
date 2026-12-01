@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Fixed
+- iOS app: the app checks that an address is a chalk server before it saves it. A wrong address no longer leaves you stuck, also after you restart the app.
+
 ## v0.14.1 — 1 December 2026 — Your place in a chat, and a feed that no longer skips
 
 ### Changed

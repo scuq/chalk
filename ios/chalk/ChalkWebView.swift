@@ -6,6 +6,8 @@ import WebKit
 struct ChalkWebView: UIViewRepresentable {
     let server: URL
     let onFailure: (String) -> Void
+    /// 141-5: The app calls this when the main page is not a chalk server page. The app returns to the server screen.
+    var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
     /// 143-1: the app calls this when the page stopped repeatedly. The app does not load the page again.
     var onStopped: @MainActor () -> Void = {}
     var onSwitchServer: @MainActor () -> Void = {}
@@ -14,6 +16,7 @@ struct ChalkWebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(server: server, onFailure: onFailure)
+        coordinator.onRefused = onRefused
         coordinator.onStopped = onStopped
         return coordinator
     }
@@ -93,6 +96,8 @@ struct ChalkWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, CXCallObserverDelegate {
         let serverOrigin: String?
         let onFailure: (String) -> Void
+        // 141-5: See `ChalkWebView.onRefused`.
+        var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
         var onStopped: @MainActor () -> Void = {}
         private let server: URL
         private var recovery = PageRecovery()
@@ -193,6 +198,14 @@ struct ChalkWebView: UIViewRepresentable {
                let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
                disposition.lowercased().hasPrefix("attachment") {
                 return .download
+            }
+            // 141-5: A server that turns into another site, or into an error page, must not stay on the screen. The cover hides first.
+            if !isChild, navigationResponse.isForMainFrame,
+               let http = navigationResponse.response as? HTTPURLResponse,
+               let problem = ServerProbe.pageProblem(status: http.statusCode, url: http.url, server: server) {
+                hideCover()
+                onRefused(problem)
+                return .cancel
             }
             return navigationResponse.canShowMIMEType ? .allow : .download
         }
