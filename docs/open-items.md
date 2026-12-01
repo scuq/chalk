@@ -9,7 +9,7 @@ Latest release: **v0.14.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b is open, and so is the watch of the place at the bottom (test 2C).
+Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slice 141-1 is built, and its device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
@@ -93,16 +93,22 @@ the row where the reader was, and the scroll of the feed is measured. Record in
 - Open points of 143-3: images that load above a reader with a still finger, a
   new message at the bottom, and the keyboard did not run on the device. In the
   simulator, no write happened for the images.
-- Slice 143-4b is built and checked on the iPhone 17 simulator. The device check is
-  open. Older pages are requested two screens early. A page that arrives during
+- Slice 143-4b is built and checked on the iPhone 17 simulator. The owner passed
+  the device check on 1 December 2026 (iPhone 17 Pro, Debug build, test server
+  through a tunnel, group of 400 messages). Older pages are requested two screens early. A page that arrives during
   a touch or a glide waits until the scroll rests, and the row under the top
   edge is put back. WebKit took back a scroll write during a touch or a glide
   (on the iPhone 17 Pro, 4 of 5 prepend writes within 13 ms to 50 ms). In the
   simulator, the old build skipped 84 to 282 messages in a fast flick, and the
   new build skipped 0 in 8 flick runs. The cost is that a fast flick stops at
-  the top of the loaded messages until the scroll rests. Not run: a real phone,
-  120 Hz, an iPad, Safari, a real network, a finger that stays down for a long
-  time at the top, and pages of the thread panel. The device checks are in the
+  the top of the loaded messages until the scroll rests. The owner says that
+  this stop is acceptable. In the valid recording, three pages joined at rest and
+  none in a touch or a glide, and 8 writes were not taken back. In 143-3, 4 of 5
+  joins were taken back. The first fast-flick try stopped near message 203 and
+  was not recorded, and the cause is undecided. The check did not run on a 120 Hz
+  screen (the recorder sampled about 60 frames per second), on an iPad, in
+  Safari, for pages of the thread panel, or for pictures that load under a held
+  finger. A real network was used only through the tunnel. The checks are in the
   phase doc.
 - Open point of 143-4a: the keep correction (a held row in mid-feed) is
   unchanged, because no measurement shows what is right when pictures load above

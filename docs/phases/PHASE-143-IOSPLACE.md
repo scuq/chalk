@@ -4,7 +4,7 @@ A plan to keep the place of the reader after the iOS page restarts.
 The plan also measures the jumps of the chat feed on a phone, and then reduces them.
 The design was written on 29 November 2026.
 
-**Status: in progress.** Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The owner passed the device check of 143-4a on 30 November 2026, and the watch of the place at the bottom (test 2C) stays open. Slice 143-4b is built and checked on the simulator, and its device check is open. The owner approved it on 30 November 2026.
+**Status: in progress.** Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built, and the simulator checks are done (29 and 30 November 2026). A device run of 143-3 is recorded, in part, and some device checks passed (30 November 2026). The owner passed the device check of 143-4a on 30 November 2026, and the watch of the place at the bottom (test 2C) stays open. Slice 143-4b is built and checked on the simulator. The owner approved it on 30 November 2026 and passed its device check on 1 December 2026, with the limits in its slice record.
 **Tag:** `#ios` → `tools/where.sh -g ios`. The paths of this phase are on the `#ios` line of `docs/tags.md`.
 
 Line numbers in this document are a snapshot of 29 November 2026.
@@ -135,7 +135,7 @@ The user did not select these parts. They are not in scope for this phase.
 | 143-2 | The page keeps your place: `place.ts`, the restore action, and the `place` landing target. | built, simulator checked, device checks open |
 | 143-3 | Measure the scroll with a Debug-only recorder and a Debug-only Swift sensor. This slice is a gate. | built, simulator result recorded, device run recorded, in part |
 | 143-4a | The follow rule: `follow.ts`, no write during a touch or a glide, and an instant follow of a message on a touch screen. | built, simulator checked, device checked, 2C watch open |
-| 143-4b | Older pages: requested early, added at rest, and the row under the top edge put back. | built, simulator checked, device check open |
+| 143-4b | Older pages: requested early, added at rest, and the row under the top edge put back. | built, simulator checked, device checked (with limits) |
 
 ## Paperwork
 
@@ -452,7 +452,9 @@ One batch of 270 s ended early at its time limit (5 of 7 runs each). It counts w
 
 ### Not run
 
-A real device.
+The simulator checks are all that this record holds.
+The owner passed the device check of 143-4a on 30 November 2026 (see the checklist).
+Still open: a finger held still while pictures load.
 
 ## Slice record: 143-4b
 
@@ -538,17 +540,54 @@ New build:
 
 A fast flick stops at the top of the loaded messages until the scroll rests.
 
+### Device check (1 December 2026)
+
+The owner ran the check on an iPhone 17 Pro, a Debug build, and the test server through a tunnel. The group had 400 messages.
+The tunnel log shows that the phone loaded the bundle with 143-4b.
+
+Passed by eye:
+
+- Slow drags past message 350 and past message 300 had no jump.
+- Message 1 was reachable, and the cap showed.
+- A flick up and back down to message 400 passed.
+- The finger stayed still for about 5 s near the top of the loaded messages. After the finger lifted, the feed showed the same row.
+
+Place after the end of the app:
+
+- The place was at about message 250. The app ended in the app switcher and opened again. The feed showed the same row.
+- The server log shows the disconnect and one new page load. The feed height was 17038 px, which fits about 200 loaded messages.
+- An earlier pass of this check does not count, because the log shows no page load.
+
+The stop at the top of the loaded messages:
+
+- The owner says that it is acceptable ("I guess it is ok").
+
+Fast flicks:
+
+- The first try stopped the feed near message 203, where 351 was expected. That try was not recorded, and the cause is undecided.
+- The first recording is void. All 400 messages were already loaded (33599 px, constant), and no page joined.
+- The valid recording starts at the bottom with about 200 loaded messages (17038 px). It has 16 swipes: 10, then 2, then 4. The counts come from the recorded touch phases.
+- Three pages joined, at 14.53 s, 19.21 s, and 29.73 s. Each join came about 0.2 s after the native phase became idle (14.33 s, 19.04 s, and 29.53 s).
+- 0 of 3 joins fell in a touch or a glide.
+- The recording has 8 writes. All are `restoreKeep` in the phase idle, with 13256 px in total. None was taken back.
+- The distance from the bottom was the same before and after each join, except 23 px in the two joins at offset 0. The loading line probably causes the 23 px. That is inferred and not measured.
+- The samples show one frame at 495 px, one at 1344 px, and one 5 px off at the second growth. The corrective write has the same millisecond as the sample, and the recorder samples before the resize observer. The frame is likely not painted. That is not proven.
+- The 143-3 device run had five joins, all in a glide, and 4 of 5 were taken back.
+- The recording has offsets and not message numbers, so it gives no count of skipped messages. The claim that no row was skipped rests on the offsets.
+
 ### Not run
 
-- A real phone, a 120 Hz screen, an iPad, Safari, and a real network.
-- A finger that stays down for a long time at the top.
+- A 120 Hz screen. The recorder sampled about 60 frames per second.
+- An iPad and Safari.
 - Pages of the thread panel.
+- Pictures that load under a held finger.
+- A real network. Only the tunnel was used.
 
 `ScrollProbe` stays until the point 2C is settled.
 
 ## Decisions
 
-- Slice 143-4a passed the device check on 30 November 2026. Slice 143-4b is approved (30 November 2026), built, and checked on the simulator. Its device check is open.
+- Slice 143-4a passed the device check on 30 November 2026. Slice 143-4b is approved (30 November 2026), built, and checked on the simulator. It passed its device check on 1 December 2026, with the limits in its slice record. The owner accepts the stop at the top of the loaded messages ("I guess it is ok").
 - The rule for the Mac app comes later. `MacWebView` keeps its reload until then.
 
 ## Device checklist
@@ -577,7 +616,7 @@ The simulator checks above do not count. The device run of 143-3 is in its slice
 - [x] 143-4a: scroll up a few lines slowly. The feed stays where you put it. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [x] 143-4a: end the app and reopen it three times at the bottom (test 2C). The newest message showed each time. Passed by the owner on an iPhone 17 Pro, 30 November 2026, against the test server.
 - [ ] 143-4a: use the phone for a few days and watch the place at the bottom (test 2C).
-- [ ] 143-4b: fling up through the pages of a group of 400 messages with `chalkScroll.report()`, and compare the counts with 143-3. No message may be skipped.
-- [ ] 143-4b: feel the stop at the top of the loaded messages in a fast fling. The older page must join when the scroll rests.
-- [ ] 143-4b: drag up slowly through several pages with a finger.
-- [ ] 143-4b: scroll to message 1 of the channel. The cap "beginning of channel" must show.
+- [x] 143-4b: fling up through the pages of a group of 400 messages with `chalkScroll.report()`, and compare the counts with 143-3. No message may be skipped. Passed on an iPhone 17 Pro, 1 December 2026, against the test server through a tunnel. The valid recording has three joins, none in a touch or a glide, and 8 writes, none taken back. In 143-3, 4 of 5 joins were taken back. The claim that no row was skipped rests on offsets, not on message numbers. The first fast-flick try stopped near message 203, was not recorded, and is undecided.
+- [x] 143-4b: feel the stop at the top of the loaded messages in a fast fling. The older page must join when the scroll rests. Passed on an iPhone 17 Pro, 1 December 2026. The pages joined about 0.2 s after the native phase became idle. The owner says that the stop is acceptable ("I guess it is ok"). The recorder sampled about 60 frames per second, so 120 Hz did not run.
+- [x] 143-4b: drag up slowly through several pages with a finger. Passed by eye on an iPhone 17 Pro, 1 December 2026: no jump past message 350 and past message 300. A finger held still for about 5 s near the top, and then lifted, kept the same row. The place at about message 250 survived the end of the app (same row, one new page load).
+- [x] 143-4b: scroll to message 1 of the channel. The cap "beginning of channel" must show. Passed on an iPhone 17 Pro, 1 December 2026: message 1 was reachable and the cap showed.
