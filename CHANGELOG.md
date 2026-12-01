@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.1 — 1 December 2026 — Your place in a chat, and a feed that no longer skips
 
 ### Changed
 - A phone turned sideways now keeps the phone layout and your place. With the keyboard open, the headers hide, so you can type and send.
