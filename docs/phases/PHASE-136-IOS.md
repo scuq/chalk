@@ -277,7 +277,7 @@ The development stack ran through ngrok, as in 136-1.
 
 #### Tests
 
-The new Swift Testing target `chalkTests` has 10 tests in two suites (`ios/chalkTests/RulesTests.swift`).
+The new Swift Testing target `chalkTests` has 10 tests in two suites (`ios/chalkTests/RulesTests.swift`, now `ios/SharedTests/RulesTests.swift`).
 The tests mirror `desktop/src/config.test.ts` and `desktop/src/links.test.ts`, and add the https-only rule.
 All pass.
 Run them on the Mac over SSH:
@@ -407,7 +407,7 @@ Checks (a), (b), (c), and (f) passed. Checks (d) and (e) are open.
 - Web: 2045 of 2045 pass.
   New: `web/src/ios-shell.test.ts` (2 tests), a case in `push.test.ts` (the env helper has `iosShell`), and `interruptPlan` in `phone-call.test.ts`.
 - Swift: 16 of 16 pass on the simulator.
-  New: `PhoneCallTrackerTests` (3) and `ShellMarkTests` (3) in `ios/chalkTests/RulesTests.swift`.
+  New: `PhoneCallTrackerTests` (3) and `ShellMarkTests` (3) in `ios/chalkTests/RulesTests.swift` (now `ios/chalkTests/PhoneRulesTests.swift`).
 - The full Go suite passes. This slice has no Go change.
 
 #### Device checklist

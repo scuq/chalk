@@ -23,12 +23,22 @@ struct chalkMacApp: App {
 struct MacContentView: View {
     @Bindable var model: AppModel
 
+    /// 138-2a: The tests of `chalkMacTests` run inside this app, with the real bundle identifier and its saved server.
+    /// In a test run, the app shows a placeholder and opens no server.
+    private let testHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     var body: some View {
-        if let server = model.server {
+        if testHost {
+            Text("chalk test host")
+        } else if let server = model.server {
             MacWebView(server: server, onFailure: { reason in
                 model.loadFailed(reason)
             }, onRefused: { answer in
                 model.pageRefused(answer)
+            }, onStopped: {
+                model.pageStopped()
+            }, onSwitchServer: {
+                model.chooseServer()
             })
             .id(server)
             // 141-5: Each time a server opens, check it in the background. The task stops when the server changes.

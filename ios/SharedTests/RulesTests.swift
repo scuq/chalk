@@ -1,6 +1,10 @@
 import Foundation
 import Testing
+#if os(iOS)
 @testable import chalk
+#else
+@testable import chalkMac
+#endif
 
 @MainActor
 struct ServerAddressTests {
@@ -22,10 +26,22 @@ struct ServerAddressTests {
         #expect(normalized("HTTPS://Chat.Example.ORG") == "https://chat.example.org/")
     }
 
-    @Test func plainHTTPIsRejectedEvenForLoopback() {
-        #expect(normalized("http://chat.example.org") == nil)
-        #expect(normalized("http://127.0.0.1:8080/") == nil)
-        #expect(normalized("http://localhost:8080") == nil)
+    @Test func plainHTTPIsRejectedEvenForLoopbackWithoutTheDebugRule() {
+        for input in ["http://chat.example.org", "http://127.0.0.1:8080/", "http://localhost:8080", "http://[::1]:8080"] {
+            #expect(ServerAddress.normalize(input, loopbackHTTP: false) == nil)
+        }
+    }
+
+    @Test func debugRuleOpensPlainHTTPOnlyToLoopback() {
+        let open = { (input: String) in ServerAddress.normalize(input, loopbackHTTP: true)?.absoluteString }
+        #expect(open("http://127.0.0.1:8080/x?y=1") == "http://127.0.0.1:8080/")
+        #expect(open("http://LocalHost:8443") == "http://localhost:8443/")
+        #expect(open("http://localhost:80") == "http://localhost/")
+        #expect(open("http://[::1]:8443") == "http://[::1]:8443/")
+        #expect(open("http://chat.example.org") == nil)
+        #expect(open("http://127.0.0.2") == nil)
+        #expect(open("http://localhost.chat.example.org") == nil)
+        #expect(open("localhost:8443") == "https://localhost:8443/")
     }
 
     @Test func otherSchemesCredentialsAndGarbageAreRejected() {
@@ -71,55 +87,5 @@ struct LinkRuleTests {
 
     @Test func withNoServerNothingIsInApp() {
         #expect(LinkRule.classify("https://chat.example.org/", serverOrigin: nil) == .external)
-    }
-}
-
-@MainActor
-struct PhoneCallTrackerTests {
-    @Test func tellsOncePerConnectedCall() {
-        var tracker = PhoneCallTracker()
-        let call = UUID()
-        #expect(tracker.update(id: call, connected: false, ended: false) == false)
-        #expect(tracker.update(id: call, connected: true, ended: false) == true)
-        #expect(tracker.update(id: call, connected: true, ended: false) == false)
-        #expect(tracker.update(id: call, connected: true, ended: true) == false)
-        let next = UUID()
-        #expect(tracker.update(id: next, connected: true, ended: false) == true)
-    }
-
-    @Test func aDeclinedCallTellsNothing() {
-        var tracker = PhoneCallTracker()
-        let call = UUID()
-        #expect(tracker.update(id: call, connected: false, ended: false) == false)
-        #expect(tracker.update(id: call, connected: false, ended: true) == false)
-    }
-
-    @Test func twoCallsAtOnceTellOncePerCall() {
-        var tracker = PhoneCallTracker()
-        let a = UUID(), b = UUID()
-        #expect(tracker.update(id: a, connected: true, ended: false) == true)
-        #expect(tracker.update(id: b, connected: true, ended: false) == true)
-        #expect(tracker.update(id: a, connected: true, ended: false) == false)
-    }
-}
-
-@MainActor
-struct ShellMarkTests {
-    @Test func scriptDefinesTheMark() {
-        let s = ShellMark.script(version: "1.0")
-        #expect(s.contains("\"chalkIOS\""))
-        #expect(s.contains("shell: \"chalk-ios/1.0\""))
-        #expect(s.contains("configurable: false"))
-    }
-
-    @Test func versionCannotBreakOutOfTheString() {
-        let s = ShellMark.script(version: "1\"; alert(1); \"")
-        #expect(!s.contains("alert(1)\";"))
-        #expect(s.contains("chalk-ios/1alert1"))
-    }
-
-    @Test func phoneCallEventMatchesThePage() {
-        #expect(ShellMark.phoneCallEvent == "chalk-ios-phone-call")
-        #expect(ShellMark.phoneCallScript.contains("chalk-ios-phone-call"))
     }
 }

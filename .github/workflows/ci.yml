@@ -130,8 +130,12 @@ jobs:
   # If the image has no iPhone simulator, the job also writes a warning.
   # Like every job in this file, it runs only on manual dispatch.
   # release.yml has no iOS step, so iOS cannot break a release.
-  # The scheme is not in the repository. Xcode makes it with the test target.
+  # The scheme chalk is not in the repository.
+  # Xcode makes it with the test target.
   # If the run cannot find the scheme, share the scheme in the project.
+  # The scheme chalkMac is in the repository.
+  # Its step builds the macOS app and runs chalkMacTests, with an ad-hoc signature.
+  # Both steps sign ad hoc, because the test keychainRoundTrip in PushTests needs a signature.
   ios:
     runs-on: macos-latest
     continue-on-error: true
@@ -162,4 +166,11 @@ jobs:
             xcrun simctl list devices available
             exit 0
           fi
-          xcodebuild test -project chalk.xcodeproj -scheme chalk -destination "id=$udid" CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -project chalk.xcodeproj -scheme chalk -destination "id=$udid" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+      - name: swift tests on macOS
+        if: steps.xcode.outputs.found == 'true'
+        working-directory: ios
+        run: |
+          xcodebuild test -project chalk.xcodeproj -scheme chalkMac -destination platform=macOS \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=

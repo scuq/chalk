@@ -199,8 +199,8 @@ the others are muted. Record in
   the apps. Electron has no probe. Not decided.
 - Slices 141-2 (iOS mute), 141-3 (macOS mute), and 141-4
   (Electron mute) are not started. Slice 141-3 keeps only mute on macOS. The
-  server list exists on macOS through the shared code, and slice 138-2a adds the
-  `chalkShell` handler.
+  server list exists on macOS through the shared code, and slice 138-2a added the
+  `chalkShell` handler, and it works in the running app.
 
 ## Phase 140 — native call engine for iOS: BUILT, SHIPPED IN v0.14.0, 140-8 deferred
 
@@ -1028,20 +1028,23 @@ same space.
   on 1 December 2026 (ad-hoc build, no debugger) confirmed it for 5 min each of
   covered, hidden, and minimized. It also showed that a hidden page with no call
   stops (timers stood still up to 448 s in an 11.5 min run), and that `WKPreferences.inactiveSchedulingPolicy =
-  .none` keeps it running for 10 min. Slice 138-2a sets it. Longer runs,
+  .none` keeps it running for 10 min. Slice 138-2a set it. Longer runs,
   battery power, and sleep are open. The plan has two milestones. Milestone A removes Electron from macOS. Milestone B
   follows it with native push (138-8), mute (141-3), and passkeys if a path
   exists. The installed Electron updater swaps the native app into place. The
   floor of the native app is macOS 26. Macs with an earlier macOS lose the
   desktop app. The swap loses the server pin and the local verification
   records, and the owner accepts this. Open: items 7, 9, and 14 of the checklist, the picker of item 5, item 17 in the
-  rehearsal of slice 138-11a, a Developer ID build, and `xcodebuild test` for the `chalk` scheme. A wrong https
+  rehearsal of slice 138-11a, a Developer ID build, and `xcodebuild test` for the `chalk` scheme on the Mac. A wrong https
   address (a site that is not chalk) was saved and loaded on the Mac. On iOS
   the code showed no exit from such a page, and a single saved server opened
   again at each start. Slice 141-5 (probe before save) is built. Nobody ran
   it on a device or on the Mac. If calls, audio while hidden, or screen share fail with no public API
-  path, the work stops and the owner decides. Slice 138-2 is split into 138-2a (floor, test target, CI compile check, page
-  recovery, `chalkShell`, the scheduling setting) and 138-2b (window, zoom, edit
+  path, the work stops and the owner decides. Slice 138-2 is split into 138-2a and 138-2b. Slice 138-2a is built. It sets the floor 26.0, the executable
+  `chalk`, the test target `chalkMacTests`, and a CI step. It adds page recovery, `chalkShell`, the
+  scheduling setting, and plain http to loopback in a Debug build. On 2 December 2026 the macOS suite passed 41 tests in 5 suites, and the
+  iOS suite 120 tests in 20 suites in the simulator. On 2 December 2026 the owner checked four things in the running app. Plain http to a loopback chalkd worked, with no App Transport Security exception. Switch server from the page and recovery of the main window worked. The first start after the rename of the executable showed no keychain dialog.
+  Open in the running app: the recovery of a child window (only the code shows it) and the hidden-page run with the setting. When the app is ready, the owner tests the first local build in daily use for some days. That is the hidden-page run. Slice 138-2b (window, zoom, edit
   menu, icon, print). The `Notification` shim of 138-5 always replaces the page
   object. A keychain dialog after a rebuild is a suspected cause of a stuck
   sign-in, and slice 138-10 must test it. The Developer ID certificate must

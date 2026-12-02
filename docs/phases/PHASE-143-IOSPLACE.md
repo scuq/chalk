@@ -49,7 +49,7 @@ Each slice starts only when the user asks for it.
 
 ### 143-1: recovery in Swift
 
-- Add `ios/chalk/PageRecovery.swift`, a pure struct with no WebKit import. It returns `reloadNow`, `waitForForeground`, or `giveUp`.
+- Add `ios/chalk/PageRecovery.swift` (slice 138-2a moved it to `ios/Shared/`), a pure struct with no WebKit import. It returns `reloadNow`, `waitForForeground`, or `giveUp`.
 - In the background, the app waits and reloads once when the scene is active again.
 - After three terminations in 60 seconds, `giveUp` calls `onStopped`, which shows the server screen. The text says that the page stopped repeatedly.
 - Show a plain cover from the termination until the new page has the theme. The cover has the ground color of the theme (decision of the owner, 30 November 2026).
@@ -57,7 +57,7 @@ Each slice starts only when the user asks for it.
 - If the reload fails, hide the cover.
 - At a termination, call `callEngine?.park(crashed: true)` and `callScreen?.reset()`. Call `callEngine?.stop()` only at `giveUp`. The plan named `stop()` and `reset()` at each termination. The code differs, see the 143-1 record.
 - Set `scrollView.bounces = false` on the main web view. The document does not scroll on a phone (135-4).
-- Add `ios/chalkTests/PageRecoveryTests.swift`.
+- Add `ios/chalkTests/PageRecoveryTests.swift` (slice 138-2a moved it to `ios/SharedTests/`).
 
 Files: `ios/chalk/ChalkWebView.swift`, `ios/chalk/ContentView.swift`, `ios/chalk/PushRegistrar.swift`, `ios/Shared/AppModel.swift`.
 
@@ -167,11 +167,11 @@ A Swift slice also syncs to the Mac build host and runs `xcodebuild test`.
 
 ### What was built
 
-- `ios/chalk/PageRecovery.swift` is a pure struct with no WebKit import. `terminated(at:background:callWaits:)` returns `reloadNow`, `waitForForeground`, or `giveUp`. `becameActive()` answers true once for each wait.
+- `ios/chalk/PageRecovery.swift` (now `ios/Shared/PageRecovery.swift`) is a pure struct with no WebKit import. `terminated(at:background:callWaits:)` returns `reloadNow`, `waitForForeground`, or `giveUp`. `becameActive()` answers true once for each wait.
 - The third termination inside 60 seconds returns `giveUp`. In the background, the rule returns `waitForForeground`, and the app reloads when it becomes active.
 - `ios/chalk/ChalkWebView.swift`: the coordinator shows a plain cover from the termination until `didFinish`. The cover is a `UIView` on the web view. `ContentView` only passes `onStopped`. The color of the cover is described under "The color of the cover".
 - `bounces` is false on the main web view.
-- `ios/chalkTests/PageRecoveryTests.swift` tests the rule.
+- `ios/chalkTests/PageRecoveryTests.swift` (now `ios/SharedTests/PageRecoveryTests.swift`) tests the rule.
 - `ios/chalk/GroundRule.swift` holds the rule for the color of the cover. `Palette` in `ios/Shared/ServerScreen.swift` is no longer private.
 
 ### The color of the cover

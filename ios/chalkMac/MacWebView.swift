@@ -11,10 +11,15 @@ struct MacWebView: NSViewRepresentable {
     let onFailure: (String) -> Void
     /// 141-5: The app calls this when the main page is not a chalk server page. The app returns to the server screen.
     var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
+    /// 138-2a: The app calls this when the main page stopped too often. The app returns to the server screen.
+    var onStopped: @MainActor () -> Void = {}
+    /// 138-2a: The page asked for the server screen through the `chalkShell` handler.
+    var onSwitchServer: @MainActor () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(server: server, onFailure: onFailure)
         coordinator.onRefused = onRefused
+        coordinator.onStopped = onStopped
         return coordinator
     }
 
@@ -22,6 +27,11 @@ struct MacWebView: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.isElementFullscreenEnabled = true
+        // 138-2a: Without this setting, WebKit stops the timers of a hidden page, and messages arrive only when the window shows again.
+        config.preferences.inactiveSchedulingPolicy = .none
+        config.userContentController.addScriptMessageHandler(
+            ShellBridge(serverOrigin: context.coordinator.serverOrigin, onSwitchServer: onSwitchServer),
+            contentWorld: .page, name: ShellBridge.name)
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         view.load(URLRequest(url: server))
@@ -35,6 +45,9 @@ struct MacWebView: NSViewRepresentable {
         let onFailure: (String) -> Void
         // 141-5: See `MacWebView.onRefused`.
         var onRefused: @MainActor (ServerAnswer) -> Void = { _ in }
+        // 138-2a: See `MacWebView.onStopped`.
+        var onStopped: @MainActor () -> Void = {}
+        private var recovery = PageRecovery()
         private let server: URL
         private let isChild: Bool
         private weak var main: WKWebView?
@@ -119,8 +132,18 @@ struct MacWebView: NSViewRepresentable {
             onFailure(ns.localizedDescription)
         }
 
+        // 138-2a: The rule of the iOS app (143-1), for the main window and for each child window.
+        // The system does not suspend a Mac app in the background as it does an iOS app, so the call passes background: false and a reload never waits.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            webView.reload()
+            switch recovery.terminated(at: ProcessInfo.processInfo.systemUptime, background: false, callWaits: false) {
+            case .reloadNow, .waitForForeground:
+                // If the web view has no loaded URL, reload returns nil. The main window then loads the server address, and a child window closes.
+                if webView.reload() == nil {
+                    if isChild { webView.window?.close() } else { webView.load(URLRequest(url: server)) }
+                }
+            case .giveUp:
+                if isChild { webView.window?.close() } else { onStopped() }
+            }
         }
 
         // MARK: downloads

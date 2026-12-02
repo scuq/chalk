@@ -5,7 +5,7 @@ One server is active at a time, and the others are muted.
 The design was written on 18 November 2026.
 
 **Status: in progress.** Slice 141-1 is built (2026-11-18). The device checks of 141-1 are open. Slice 141-5 is built (approved by the owner on 1 December 2026). Slices 141-2 to 141-4 are not started.
-**Tag:** `#servers` and `#ios` → `tools/where.sh -g servers` (this file, `ios/Shared/ServerList.swift`, `ios/Shared/ServerProbe.swift`, `ios/chalk/ShellBridge.swift`, `web/src/ios-shell.ts`, and the user menu in `web/src/components/StatusBar.tsx`).
+**Tag:** `#servers` and `#ios` → `tools/where.sh -g servers` (this file, `ios/Shared/ServerList.swift`, `ios/Shared/ServerProbe.swift`, `ios/Shared/ShellBridge.swift`, `web/src/ios-shell.ts`, and the user menu in `web/src/components/StatusBar.tsx`).
 
 Decisions from the owner (18 November 2026):
 
@@ -55,7 +55,7 @@ It clears no cookie and no stored data of that server.
 
 The page asks for the server screen through the `chalkShell` bridge:
 
-- Page to app: `window.webkit.messageHandlers.chalkShell.postMessage({op: "switchServer"})` with a reply. The handler is `ShellBridge` in `ios/chalk/ShellBridge.swift`. It follows the pattern of `PushBridge`.
+- Page to app: `window.webkit.messageHandlers.chalkShell.postMessage({op: "switchServer"})` with a reply. The handler is `ShellBridge` in `ios/Shared/ShellBridge.swift`. It follows the pattern of `PushBridge`.
 - The handler answers only the main frame of the server origin. It refuses other frames with the error "refused", and unknown requests with "unknown request".
 - The handler replies true to `switchServer`, and then calls `AppModel.chooseServer`. That sets `server` to nil, and SwiftUI shows the server screen.
 - Page side: `nativeShellBridge` in `web/src/ios-shell.ts` finds the handler by its shape, and `requestServerSwitch` sends the request. `App.tsx` gives `StatusBar` the `onSwitchServer` prop only if `nativeShellBridge` finds a handler.
@@ -116,7 +116,7 @@ Notes on 141-2:
 - `ios/Shared/AppModel.swift` holds a `ServerList`, and has `open` and `forget`. The properties `lastServer` and the function `applySettingsToggle` are gone.
 - `ios/Shared/ServerScreen.swift` shows the list. The field no longer fills itself with the last server.
 - `ios/chalk/ContentView.swift` passes `onSwitchServer` to the web view. It no longer reads the scene phase.
-- `ios/chalk/ShellBridge.swift` is new: `ShellRequest` and `ShellBridge`.
+- `ios/chalk/ShellBridge.swift` is new: `ShellRequest` and `ShellBridge`. Slice 138-2a moved it to `ios/Shared/ShellBridge.swift`.
 - `ios/chalk/ChalkWebView.swift` adds the `chalkShell` handler next to `chalkPush`.
 - `ios/chalk/Settings.bundle/Root.plist` is removed.
 - `web/src/ios-shell.ts` has `SHELL_HANDLER`, `nativeShellBridge`, and `requestServerSwitch`.
@@ -126,7 +126,7 @@ Notes on 141-2:
 
 ### Tests
 
-- `ios/chalkTests/ServerListTests.swift` is new, with 10 tests. The tests cover:
+- `ios/chalkTests/ServerListTests.swift` is new, with 10 tests. Slice 138-2a moved it to `ios/SharedTests/ServerListTests.swift`. The tests cover:
   - The order, the duplicate rule, the address rule, and the limit of 20.
   - `forget`, `startServer`, and the migration of 136-2.
   - Saving and loading, `AppModel`, and `ShellRequest`.
@@ -205,7 +205,7 @@ Rejected:
 - `ios/Shared/ServerScreen.swift` blocks the button while it checks.
 - `ios/chalk/ChalkWebView.swift`, `ios/chalkMac/MacWebView.swift`: `onRefused`, and the response check in `decidePolicyFor navigationResponse`.
 - `ios/chalk/ContentView.swift` and `ios/chalkMac/chalkMacApp.swift`: the `.task(id:)` line that calls `verify`.
-- `ios/chalkTests/ServerProbeTests.swift` is new.
+- `ios/chalkTests/ServerProbeTests.swift` is new. Slice 138-2a moved it to `ios/SharedTests/ServerProbeTests.swift`.
 
 ### Limits
 

@@ -1,6 +1,10 @@
 import Foundation
 import Testing
+#if os(iOS)
 @testable import chalk
+#else
+@testable import chalkMac
+#endif
 
 @MainActor
 struct ServerProbeTests {
