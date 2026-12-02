@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5), and items 6 to 16 are open. Item 17 belongs to the rehearsal of slice 138-11a. Slices 138-2 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Items 7, 9, and 14 are open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slices 138-2a to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -77,7 +77,7 @@ Electron has no push, no autostart, no global shortcut, and no deep link on macO
 - Add a macOS app target, `chalkMac`, to `ios/chalk.xcodeproj`. The target is in `ios/chalk.xcodeproj/project.xcproj`. It was written by hand, because the project file is readable JSON.
 - Move the platform-neutral Swift files from `ios/chalk/` to a new synchronized folder, `ios/Shared/`. Both app targets compile that folder.
 - Put the macOS-only code in `ios/chalkMac/`.
-- Set the deployment target of `chalkMac` to macOS 26.0. The project file holds 14.0 now, and slice 138-2 changes it. The iOS target keeps its floor.
+- Set the deployment target of `chalkMac` to macOS 26.0. The project file holds 14.0 now, and slice 138-2a changes it. The iOS target keeps its floor.
 - Build one universal binary (arm64 and x86_64), because macOS 26 also runs on some Intel Macs. A test on macOS 26 and a test on an Intel Mac are open. The Mac that the developer uses runs macOS 27.2.1 on arm64.
 
 These files are in `ios/Shared/`:
@@ -90,10 +90,10 @@ These files are in `ios/Shared/`:
 - `ServerScreen.swift`
 
 The server list and the server screen compile on macOS.
-`ShellBridge` exists on iOS in `ios/chalk/ShellBridge.swift`. It is not in the `chalkMac` target yet, and slice 138-2 only adds it to the target.
+`ShellBridge` exists on iOS in `ios/chalk/ShellBridge.swift`. It is not in the `chalkMac` target yet, and slice 138-2a only adds it to the target.
 Slice 141-5 also changed `MacWebView.swift`: it adds `onRefused` and a check of the main-frame response.
-Slice 138-2 also moves `PageRecovery.swift` (phase 143, no UIKit) to `ios/Shared/`. It replaces the endless reload in `MacWebView.swift`.
-`pageStopped` is already in `ios/Shared/AppModel.swift` since slice 143-1, and slice 138-2 only wires the Mac to it. The endless reload also applies to child windows.
+Slice 138-2a also moves `PageRecovery.swift` (phase 143, no UIKit) to `ios/Shared/`. It replaces the endless reload in `MacWebView.swift`.
+`pageStopped` is already in `ios/Shared/AppModel.swift` since slice 143-1, and slice 138-2a only wires the Mac to it. The endless reload also applies to child windows.
 
 `PushContent.swift`, `PushCrypto.swift`, and `PushKeys.swift` are already in `ios/PushShared/`, since phase 136-4d.
 `PushOpenRouter` and `PushBridge` stay in `ios/chalk/PushRegistrar.swift` until slice 138-8 needs them.
@@ -116,7 +116,7 @@ The app defines the browser APIs that the page already uses, or it uses a name t
 | Bridge | Direction | Contract | Slice |
 | --- | --- | --- | --- |
 | Shell mark and idle | both | `window.chalkDesktop = {shell: "chalk-macos/<version>", platform: "darwin", idle: {get, subscribe}}`, the shape in `desktop/src/preload.ts`. `web/src/presence/desktop-idle.ts` detects it. | 138-4 |
-| Server screen | page to app, reply | handler `chalkShell`, `{op: "switchServer"}`, as in [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). The handler is `ShellBridge`. | 138-2 |
+| Server screen | page to app, reply | handler `chalkShell`, `{op: "switchServer"}`, as in [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). The handler is `ShellBridge`. | 138-2a |
 | Banners | page to app | A `window.Notification` shim. | 138-5 |
 | Badge | page to app | A `navigator.setAppBadge` shim. | 138-6 |
 | Push | page to app, reply | handler `chalkPush`, the phase 136 contract in `web/src/notify/ios-push.ts`. | 138-8 |
@@ -128,7 +128,9 @@ Rules for the bridge:
 - The `chalkPush` bridge and the availability text in `web/src/notify/push.ts` and `PushSettings.tsx` belong to slice 138-8.
 
 The shims are a design. Nobody measured them.
-A document-start user script installs a shim only where the page lacks the API.
+The `window.Notification` shim always replaces `window.Notification` in the main frame, because `Notification` exists in the web view and is unusable there (see "Driver run of 1 December 2026").
+Its `requestPermission` always settles, from the Notification Center permission.
+The `setAppBadge` shim installs only where the page lacks the API.
 The page uses only `permission`, `requestPermission`, the constructor, `onclick`, and `close` of `Notification`.
 Of the options of the constructor, the page uses only `title`, `body`, `tag`, and `silent`.
 The permission value must be available synchronously, so the app injects it into the script at document start.
@@ -141,12 +143,12 @@ A document-start user script also defines `window.chalkDesktop` and forwards `id
 
 - Idle and lock: `CGEventSource.secondsSinceLastEventType` for idle time, the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and the `NSWorkspace` sleep, wake, and session notifications. The values match `desktop/src/idle.ts`: a 15 s poll and a `locked` flag that the app derives on each read.
 - Menu bar item: `NSStatusItem` with Open, Switch server, Check for updates, and Quit. A close of the window hides it, as `closeToTray` does in the Electron app.
-- Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. The list is `ios/Shared/ServerList.swift`, and it gives the macOS app the remembered server list that `desktop/src/config.ts` has. Slice 138-2 adds the `chalkShell` handler. Slice 141-3 keeps only mute on macOS.
+- Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. The list is `ios/Shared/ServerList.swift`, and it gives the macOS app the remembered server list that `desktop/src/config.ts` has. Slice 138-2a adds the `chalkShell` handler. Slice 141-3 keeps only mute on macOS.
 - Web view host: an `NSViewRepresentable` with the navigation rules of `ChalkWebView.swift`. Camera, microphone, and screen capture go only to the home server origin. `MacWebView` has no own permission rule for screen capture, so checklist item 5 records its behavior.
 - Child windows: one `NSWindow` for each page pop-up, with the same navigation lock. The call pop-out of slices 104-6 and 104-7 uses this.
 - Downloads: `WKDownloadDelegate` writes to the Downloads folder.
 - Server address: https only. A debug build also accepts plain http to loopback.
-- Page recovery: `PageRecovery` and `pageStopped`. `pageStopped` exists since slice 143-1, and slice 138-2 wires the Mac to it.
+- Page recovery: `PageRecovery` and `pageStopped`. `pageStopped` exists since slice 143-1, and slice 138-2a wires the Mac to it.
 
 Native calls on macOS stay in reserve.
 The iOS app has native calls because iOS suspends the page. macOS has no equal app suspension, but the throttling of a web view is unmeasured.
@@ -159,7 +161,7 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 - The app has the hardened runtime and no App Sandbox. An app in the sandbox cannot replace its own bundle.
 - The release job signs with a Developer ID certificate, notarizes with `notarytool`, and staples the ticket.
 - The job builds one universal app and zips it two times, as `chalk-desktop-<version>-macos-arm64.zip` and `chalk-desktop-<version>-macos-x64.zip`. Each archive holds `chalk.app`. The names match the `chalk-desktop-*` glob, so `SHA256SUMS.desktop` and its Ed25519 signature cover them with no change to the signing steps.
-- The Electron updater on the Mac reads these names. It needs `chalk.app/Contents/MacOS/chalk` in the zip (`desktop/src/selfupdate/updater.ts`). The target has no `EXECUTABLE_NAME` setting now, so the executable is `chalkMac`. Slice 138-2 sets `EXECUTABLE_NAME` to `chalk`, because a rename of the executable after signing breaks the signature. The built product is `chalkMac.app`, and the job renames the bundle at packaging.
+- The Electron updater on the Mac reads these names. It needs `chalk.app/Contents/MacOS/chalk` in the zip (`desktop/src/selfupdate/updater.ts`). The target has no `EXECUTABLE_NAME` setting now, so the executable is `chalkMac`. Slice 138-2a sets `EXECUTABLE_NAME` to `chalk`, because a rename of the executable after signing breaks the signature. The built product is `chalkMac.app`, and the job renames the bundle at packaging.
 - The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.12.5 in the project only marks local builds, and `tools/ios-version.sh` stays as it is.
 - The app takes the tag as its version, as the desktop build does (see [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md)).
 - `tools/desktop-changed.sh` must also compare `ios/chalkMac/` and `ios/Shared/`, and slice 138-9 changes it. It does not compare the project file, because each iOS upload changes that file. A settings-only change uses `force_desktop`. A Mac-only change then also gives Windows and Linux an update, and the owner accepts that cost.
@@ -201,17 +203,18 @@ Milestone A: Electron is gone from macOS.
 
 | Order | Slice | Content | Status |
 | --- | --- | --- | --- |
-| 1 | 138-1 | Measurement. Create the target and `ios/Shared/`. Load the home server in a bare window. Run the checklist below on the Mac. Create the phase doc, the tags line, and the index row. | compiles on the Mac (Debug build of 29 November 2026). Stop conditions passed on 1 December 2026, items 6 to 16 open |
-| 2 | 138-2 | Shell parity. It adds `PageRecovery`, wires the Mac to `pageStopped` (already in `AppModel.swift`, also for child windows), and adds the `chalkShell` handler (`ShellBridge` joins the target). It sets `EXECUTABLE_NAME` to `chalk`. It adds window position memory, zoom, the edit menu, and spell check. It adds the app icon, plain http to loopback in a debug build, and the first macOS test target. It sets the deployment target to 26.0. The mute part stays in slice 141-3. | not started |
-| 3 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Candidates: print of the phrase (`window.print`), output device, and screen share. | not started |
-| 4 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
-| 5 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. | not started |
-| 6 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim is active only where the page has no `Notification`. | not started |
-| 7 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
-| 8 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and a macOS test step in `ci.yml`. The job publishes nothing before 138-11a. | not started |
-| 9 | 138-10 | Self-update and rollback in Swift, and the key equality test. | not started |
-| 10 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
-| 11 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
+| 1 | 138-1 | Measurement. Create the target and `ios/Shared/`. Load the home server in a bare window. Run the checklist below on the Mac. Create the phase doc, the tags line, and the index row. | compiles on the Mac (Debug build of 29 November 2026). Stop conditions passed on 1 December 2026. A driver run measured most of items 6 to 16 |
+| 2 | 138-2a | The macOS 26 floor, `EXECUTABLE_NAME` `chalk`, the first macOS test target, and a compile check of the Mac target in `ci.yml` (moved from the test step of 138-9). It adds `PageRecovery` and wires the Mac to `pageStopped` (already in `AppModel.swift`, also for child windows). It adds the `chalkShell` handler (`ShellBridge` joins the target). It sets `WKPreferences.inactiveSchedulingPolicy` to `.none`, which keeps a hidden page running. It allows plain http to loopback in a debug build. The mute part stays in slice 141-3. | not started |
+| 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | not started |
+| 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Candidates: output device and screen share. Print of the phrase moved to 138-2b. | not started |
+| 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
+| 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. | not started |
+| 7 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
+| 8 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
+| 9 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | not started |
+| 10 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
+| 11 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
+| 12 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
 
 Milestone B: after the removal.
 
@@ -253,7 +256,7 @@ The code was written on a machine with no Swift toolchain.
 It compiles on the Mac (Debug build of 29 November 2026). The build proves compilation only.
 The owner ran items 1 to 5 of the checklist on 1 December 2026, and the stop conditions passed (see "Results of 1 December 2026").
 When the Mac finds a defect, the same slice corrects it before the commit proposal.
-Items 6 to 16 of the checklist are open.
+The driver run of 1 December 2026 measured most of items 6 to 16. Items 7, 9, 14, and 17 are open.
 
 ### What changed in code
 
@@ -275,23 +278,23 @@ Items 6 to 16 of the checklist are open.
 
 - `PushContent.swift`, `PushCrypto.swift`, and `PushKeys.swift` are in `ios/PushShared/`, not in `ios/chalk/`. Phase 136-4d moved them. `PushOpenRouter` and `PushBridge` stay in `ios/chalk/PushRegistrar.swift`. The macOS app first uses them in slice 138-8.
 - The product name is `chalkMac`, so the bundle is `chalkMac.app`, not `chalk.app`. The project file names a target product by its path in the Products group, and `chalk.app` is already the iOS product. Two products with one path would collide. The display name is `chalk`, but the app menu has the name `chalkMac`. Slice 138-9 gives the archive `chalk.app`.
-- The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. The icon arrives in slice 138-2.
-- There is no macOS test target yet. It arrives in 138-2 with the first macOS logic that has tests.
+- The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. The icon arrives in slice 138-2b.
+- There is no macOS test target yet. It arrives in 138-2a with the first macOS logic that has tests.
   For 138-1 the Mac check is to build the `chalkMac` scheme, and to run `xcodebuild test` for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
 - 138-1 does not define `window.chalkDesktop`. That arrives in 138-4.
 - The web view uses only public WebKit API.
   If screen share fails in the measurement, a private WebKit preference is one possible path. That decision belongs to slice 138-7.
-- The deployment target is macOS 14.0 in the project file. The native floor is macOS 26, and slice 138-2 changes the setting.
+- The deployment target is macOS 14.0 in the project file. The native floor is macOS 26, and slice 138-2a changes the setting.
 
 ### The `chalkMac` target
 
 The target has these settings:
 
 - Folders: `Shared` (members `chalk` and `chalkMac`) and `chalkMac` (member `chalkMac`).
-- SDK: `macosx`. Deployment target: macOS 14.0 (slice 138-2 sets 26.0).
+- SDK: `macosx`. Deployment target: macOS 14.0 (slice 138-2a sets 26.0).
 - Hardened runtime: on. App Sandbox: off (`ENABLE_APP_SANDBOX` is `NO`).
 - Entitlements: `chalkMac/chalkMac.entitlements`.
-- Executable: `chalkMac`, because the target has no `EXECUTABLE_NAME` setting. Slice 138-2 sets it to `chalk`.
+- Executable: `chalkMac`, because the target has no `EXECUTABLE_NAME` setting. Slice 138-2a sets it to `chalk`.
 - Bundle identifier: `at.73c.chalk`. `MARKETING_VERSION`: 0.12.5. Display name: `chalk`.
 - Generated Info.plist with the microphone and camera usage strings of `ios/Info.plist`.
 - Default isolation: MainActor, as in the iOS target.
@@ -317,20 +320,20 @@ Record the macOS version with the results.
 | 3 | Join a call with microphone and camera, with a second participant in a browser. | Ok (1 December 2026). |
 | 4 | Hide, minimize, and cover the window during the call for five minutes. The audio continues in both directions. | Works (1 December 2026). Not stated: the exact durations. A debugger was attached. |
 | 5 | Share the screen. Record which picker appears and the macOS version. | Works: share, stop, and share again (1 December 2026). Not stated: which picker appeared. |
-| 6 | Select a different output device in the call settings (`setSinkId`). | |
-| 7 | Register and use a passkey. | |
-| 8 | Read `typeof Notification` and `navigator.serviceWorker` in the page. | |
-| 9 | Download an attachment and print the recovery phrase page. | |
-| 10 | Open the call pop-out window. | |
-| 11 | Check that call audio starts without a click in the page (audio autoplay in a call). | |
-| 12 | Open the call pop-out window on a second display. | |
-| 13 | Hide the window for more than 10 minutes, and receive a message. Record the state of the page when the window returns. | |
-| 14 | Put the Mac to sleep, wake it, and check that the page reconnects. | |
-| 15 | Call `window.print` in the page. Record the result. | |
-| 16 | Call `navigator.setAppBadge` in the page. Record the result. | |
+| 6 | Select a different output device in the call settings (`setSinkId`). | Owner: the output devices seem ok (owner, 1 December 2026). `setSinkId` exists. Not stated: which devices. |
+| 7 | Register and use a passkey. | Open. `PublicKeyCredential` exists. Nobody registered a passkey. |
+| 8 | Read `typeof Notification` and `navigator.serviceWorker` in the page. | `typeof Notification` is `"function"` with permission `"default"`, and `new Notification` fires an error. Not established: if `requestPermission` settles. `serviceWorker` is in `navigator` with 0 registrations, and `PushManager` is false (owner, 1 December 2026). |
+| 9 | Download an attachment and print the recovery phrase page. | Print: no dialog (see item 15). Download: open. |
+| 10 | Open the call pop-out window. | Opened, and the video played (driver run, 1 December 2026). The call continued after close. |
+| 11 | Check that call audio starts without a click in the page (audio autoplay in a call). | Pass. After a leave and rejoin by script with no user gesture, the audio element played and advanced. The stream was silent (driver run, 1 December 2026). |
+| 12 | Open the call pop-out window on a second display. | The video kept playing after a move to the second (built-in) display. A natively closed `window.open` window reported `closed` true and fired `pagehide` (driver run, 1 December 2026). |
+| 13 | Hide the window for more than 10 minutes, and receive a message. Record the state of the page when the window returns. | Without a call, the page stopped when hidden (see "Driver run of 1 December 2026"). `inactiveSchedulingPolicy` `.none` fixes it for 10 min. Longer runs are open. |
+| 14 | Put the Mac to sleep, wake it, and check that the page reconnects. | Open. |
+| 15 | Call `window.print` in the page. Record the result. | No dialog. The owner answered "no" (owner, 1 December 2026). |
+| 16 | Call `navigator.setAppBadge` in the page. Record the result. | `navigator.setAppBadge` is undefined (owner, 1 December 2026). The shim of 138-6 is necessary. |
 | 17 | Swap the app with the Electron updater while `/Applications` is not writable. Record where the app installs. This check belongs to the rehearsal of slice 138-11a. | |
 
-Item 4 decides if slice 138-3 needs a native measure against web view throttling. It also decides if the native calls in reserve are necessary.
+Item 4 had a debugger attached in the owner run. The driver run repeated it without one. It decides if slice 138-3 needs a native measure against web view throttling. It also decides if the native calls in reserve are necessary.
 Item 5 also records the behavior of `MacWebView`, which has no own permission rule for screen capture.
 Item 7 is expected to fail, because Apple ties passkeys in an app to domains listed at build time.
 The result is recorded, and passkeys stay a known limit unless the measurement finds a path.
@@ -357,7 +360,7 @@ This file does not claim them.
 
 Result for item 4: with the debugger caveat, no native throttling measure and no native call engine is necessary.
 The stop rule is not triggered.
-Items 6 to 16 are open.
+Items 6 to 16 are in the next subsection.
 
 The developer built an ad-hoc build of HEAD with deployment target 26.0 for arm64 and x86_64. It compiled. It was unsigned, and nobody started it.
 
@@ -367,6 +370,71 @@ A trace of the code shows that on iOS no exit exists on such a page.
 The trace also shows that a single saved server opens again at each start.
 Nobody ran this on an iOS device.
 Slice 141-5 (probe before save) is built for iOS and for the Mac code, and the owner approved it on 1 December 2026. See [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). Nobody ran the Mac app with it.
+
+### Driver run of 1 December 2026
+
+The developer ran a second measurement. It replaces the Finder repeat that the owner did not state.
+The build was an ad-hoc signed copy of the Mac target at commit 3417447 (before slice 141-5). It had its own identifier, no hardened runtime, and a small test driver.
+It started without a debugger on macOS 27.2.1, arm64, on AC power.
+The server was a local throwaway chalkd (TLS proxy, SSH tunnel, own database, removed afterwards).
+The second participant was a headless Chromium bot.
+This build is not the Developer ID build. The owner run had the hardened runtime, and this run did not. A Developer ID build is not measured.
+
+Calls (item 4). The page reported hidden in all three runs.
+
+- Covered 5 min, app hidden 5 min, and minimized 5 min gave the same result.
+- About 50 packets/s flowed both ways, and the bot never saw a second below 25.
+- The Mac had no bad 20 s window, and concealed audio was at most 0.02 %.
+- The microphone sound reached the bot in all three runs (audio energy not 0).
+- The bot was muted, so the received direction is packets and playback progress only.
+- One minute visible before the runs gave the same numbers, but both sides were muted (chalk joins muted).
+
+Other items:
+
+- Item 11: the audio element played with no user gesture.
+- Items 10 and 12: a first run looked like a stuck pop-out button. The driver held the web view. There is no defect.
+- Item 13, no call, first run: the window was hidden 11.5 min. Timers stood still for up to 448 s. A message sent after 10.5 min did not appear in the next 60 s. It appeared when the driver woke the page. The socket reported open.
+
+Keep-awake run. The window was hidden 10 min for each mode, the driver timer was stopped, and messages were sent at 2, 5.5, and 9 min.
+
+| Mode | Messages | Longest timer gap |
+| --- | --- | --- |
+| `inactiveSchedulingPolicy` `.none` and `ProcessInfo.beginActivity(userInitiatedAllowingIdleSystemSleep)` | All three shown within 0.4 s | 2 s |
+| `beginActivity` only | First shown after 0.3 s. The second and third did not arrive while hidden, nor in about 8 s after the window returned | 387 s |
+| `inactiveSchedulingPolicy` `.none` only | All three shown within 0.3 s | 2 s |
+| Neither (control) | First shown after 0.2 s. The second and third did not arrive in the same time | 386 s |
+
+No mode closed the socket, and the page was the same in all modes.
+While the app is awake and hidden, 1 s timers run about every 2 s.
+
+Conclusion: `WKPreferences.inactiveSchedulingPolicy = .none` alone keeps a hidden page running for 10 min.
+`beginActivity` alone does not, and this result does not need it.
+The setting is public API on macOS 14. The Apple header text describes web views that are detached from windows.
+Without it, notifications (138-5), the badge (138-6), and hide on close (138-3) cannot work while the window is hidden.
+Slice 138-2a sets it.
+Open: runs longer than 10 min (hours), battery power and energy cost, Low Power Mode, display off, sleep (item 14), and the signed release build.
+Open and unknown: why no frames arrived in the 8 s after the return in the two failing modes.
+
+Owner console results:
+
+- `Notification` is a function with permission `"default"`. `new Notification` fires an error. Nobody established if `requestPermission` settles.
+- `navigator.setAppBadge` is undefined. `serviceWorker` is in `navigator` with 0 registrations. `PushManager` is false.
+- `PublicKeyCredential` is a function, and `setSinkId` is true.
+- `window.print` shows no dialog. The owner answered "no".
+
+Design change for 138-5: the `Notification` shim always replaces `window.Notification` in the main frame, because a rule "only where the page lacks it" does nothing here.
+`requestPermission` always settles, from the Notification Center permission.
+The badge shim rule does not change.
+
+Other findings:
+
+- WebKit keeps a "WebCrypto Master Key" in the login keychain. After a rebuild of the ad-hoc copy under the same identifier, the page stopped answering during sign-in. The process was idle and SecurityAgent ran. Under a fresh identifier, the sign-in worked.
+- The likely cause is a keychain access dialog, because the signature changed. The cause is not proven.
+- Slice 138-10 must test that an update shows no such dialog. Check the same on rebuilds with the development certificate.
+- The server pin refused a replaced throwaway server identity in the Mac web view, as designed. It happened once.
+- The macOS microphone prompt keeps the page in "joining…" until the user answers it.
+
+Plan decision by the owner (1 and 2 December 2026): slice 138-2 is split into 138-2a and 138-2b (see "Slices").
 
 ## Paperwork
 
@@ -386,7 +454,7 @@ For each slice:
 
 1. On the development machine, run the full chain: `go build ./... && go vet ./...`, `gofmt -l .`, `go test ./...`, and in `web/` `npx tsc --noEmit`, `node test.mjs`, `node build.mjs`. In `desktop/`, run `npm test` when the slice changes that directory.
 2. Page-side changes get tests in the existing files: `web/src/presence/desktop-idle.test.ts`, `web/src/notify/ios-push.test.ts`, `web/src/notify/push.test.ts`, and a test for each shim.
-3. On the Mac, run `xcodebuild test` for the `chalkMac` scheme (from 138-2) and for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
+3. On the Mac, run `xcodebuild test` for the `chalkMac` scheme (from 138-2a) and for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
 4. The owner runs the manual checklist of the slice in the built app, and this file records the result.
 5. For 138-9, a workflow run must produce the notarized archives. For 138-10, one real update must run on the Mac against a local feed.
 6. For 138-11a, the rehearsal of the swap runs on the Mac before the tag (see "Slice 138-11 in detail").

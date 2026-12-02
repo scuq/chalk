@@ -199,7 +199,7 @@ the others are muted. Record in
   the apps. Electron has no probe. Not decided.
 - Slices 141-2 (iOS mute), 141-3 (macOS mute), and 141-4
   (Electron mute) are not started. Slice 141-3 keeps only mute on macOS. The
-  server list exists on macOS through the shared code, and slice 138-2 adds the
+  server list exists on macOS through the shared code, and slice 138-2a adds the
   `chalkShell` handler.
 
 ## Phase 140 — native call engine for iOS: BUILT, SHIPPED IN v0.14.0, 140-8 deferred
@@ -1024,18 +1024,27 @@ same space.
   2026). Its stop conditions passed on 1 December 2026: items 1 to 5 of the
   checklist ran on macOS 27.2.1 (arm64) with a debugger attached, and the
   stop rule is not triggered. Item 4 needs no native throttling measure and no
-  native call engine on this result, with that debugger caveat. The plan has two milestones. Milestone A removes Electron from macOS. Milestone B
+  native call engine on this result, with that debugger caveat. A driver run
+  on 1 December 2026 (ad-hoc build, no debugger) confirmed it for 5 min each of
+  covered, hidden, and minimized. It also showed that a hidden page with no call
+  stops (timers stood still up to 448 s in an 11.5 min run), and that `WKPreferences.inactiveSchedulingPolicy =
+  .none` keeps it running for 10 min. Slice 138-2a sets it. Longer runs,
+  battery power, and sleep are open. The plan has two milestones. Milestone A removes Electron from macOS. Milestone B
   follows it with native push (138-8), mute (141-3), and passkeys if a path
   exists. The installed Electron updater swaps the native app into place. The
   floor of the native app is macOS 26. Macs with an earlier macOS lose the
   desktop app. The swap loses the server pin and the local verification
-  records, and the owner accepts this. Open: items 6 to 16 of the checklist on the Mac, item 17 in the rehearsal of
-  slice 138-11a, and `xcodebuild test` for the `chalk` scheme. A wrong https
+  records, and the owner accepts this. Open: items 7, 9, and 14 of the checklist, the picker of item 5, item 17 in the
+  rehearsal of slice 138-11a, a Developer ID build, and `xcodebuild test` for the `chalk` scheme. A wrong https
   address (a site that is not chalk) was saved and loaded on the Mac. On iOS
   the code showed no exit from such a page, and a single saved server opened
   again at each start. Slice 141-5 (probe before save) is built. Nobody ran
   it on a device or on the Mac. If calls, audio while hidden, or screen share fail with no public API
-  path, the work stops and the owner decides. The Developer ID certificate must
+  path, the work stops and the owner decides. Slice 138-2 is split into 138-2a (floor, test target, CI compile check, page
+  recovery, `chalkShell`, the scheduling setting) and 138-2b (window, zoom, edit
+  menu, icon, print). The `Notification` shim of 138-5 always replaces the page
+  object. A keychain dialog after a rebuild is a suspected cause of a stuck
+  sign-in, and slice 138-10 must test it. The Developer ID certificate must
   come from the paid account of the iOS app before slice 138-9. It is not
   created yet. Slice 138-11a ships the first native release, and slice 138-11b
   removes the darwin code of Electron one release later.

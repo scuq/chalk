@@ -76,7 +76,7 @@ The test ids are `auth-server` and `auth-switch-server`. The rule `.chalk-auth-s
 The line is not on `RecoveryScreen` (the phrase screen after signup) and not on the TOTP-enroll branch of `RecoveryResetScreen.tsx`.
 
 The handler name is generic on purpose.
-Slice 138-2 adds a handler with the same name to the macOS app.
+Slice 138-2a adds a handler with the same name to the macOS app.
 
 ## Rejected
 
@@ -99,7 +99,7 @@ Slice 138-2 adds a handler with the same name to the macOS app.
 | --- | --- | --- |
 | 141-1 | iOS server list, the list on the server screen, the **switch server** item, the `chalkShell` bridge, and removal of the Settings toggle. | built, 2026-11-18. Device checks open. |
 | 141-2 | iOS mute on switch. Before the switch, the page sends `push_unsubscribe` on the old server and sets the badge to 0. The page remembers that the switch muted the server, so the next connect to it registers push again. The app drops a pending notification tap on a switch. | not started |
-| 141-3 | macOS: mute on switch. The server list exists on macOS through the shared code, and slice 138-2 adds the `chalkShell` handler. | not started |
+| 141-3 | macOS: mute on switch. The server list exists on macOS through the shared code, and slice 138-2a adds the `chalkShell` handler. | not started |
 | 141-4 | Electron: mute on switch for its existing server list. | not started |
 | 141-5 | iOS server check: the app checks that an address is a chalk server before it saves the address. It also checks a server each time its page opens. | built, 2026-12-01. Some checks not run. |
 
