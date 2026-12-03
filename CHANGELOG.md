@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.2 — 3 December 2026 — A native Mac app
 
 ### Added
 - A native Mac app. It opens without right-click and Open, because it is signed with a Developer ID and notarized by Apple. It needs macOS 26 or later. A close hides the window, and calls and messages continue. A menu bar item shows a count and has Open chalk, Switch Server…, the update entries, and Quit chalk. Notification Center shows your chalk notifications, and a click opens the channel. The Dock shows the count of unread items. Away detection, print, spell check, zoom, downloads, file upload, camera, microphone, and screen share work. The app updates itself and can roll back to the previous version. Passkeys do not work in the app. Use a browser for a passkey.
