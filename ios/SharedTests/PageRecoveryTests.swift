@@ -63,8 +63,7 @@ struct PageRecoveryTests {
     }
 
     @Test func stoppedPageShowsItsOwnMessage() {
-        let defaults = UserDefaults(suiteName: "PageRecoveryTests")!
-        defaults.removePersistentDomain(forName: "PageRecoveryTests")
+        let defaults = MemorySettings()
         let model = AppModel(defaults: defaults)
         model.open(URL(string: "https://chat.cyberdyne.example/")!)
         model.pageStopped()

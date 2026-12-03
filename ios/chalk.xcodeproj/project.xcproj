@@ -26,6 +26,7 @@
     { "kind": "folder", "path": "PushShared", "target-membership": [ "chalk", "chalkPush" ] },
     { "kind": "folder", "path": "chalkTests", "target-membership": [ "chalkTests" ] },
     { "kind": "folder", "path": "SharedTests", "target-membership": [ "chalkTests", "chalkMacTests" ] },
+    { "kind": "folder", "path": "chalkMacTests", "target-membership": [ "chalkMacTests" ] },
     {
       "kind": "folder",
       "path": "chalkPush",
@@ -187,6 +188,7 @@
         "resources",
       ],
       "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_ENTITLEMENTS": "chalkMac/chalkMac.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "COMBINE_HIDPI_IMAGES": "YES",

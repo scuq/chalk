@@ -12,12 +12,7 @@ struct ServerListTests {
     private let b = URL(string: "https://b.example.org:8443/")!
     private let c = URL(string: "https://c.example.org/")!
 
-    private func freshDefaults() -> UserDefaults {
-        let name = "chalk-tests-\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        d.removePersistentDomain(forName: name)
-        return d
-    }
+    private func freshDefaults() -> MemorySettings { MemorySettings() }
 
     @Test func rememberPutsTheServerFirstWithoutDuplicates() {
         var list = ServerList()
@@ -91,6 +86,7 @@ struct ServerListTests {
 
     @Test func shellRequestParsesOnlyKnownOps() {
         #expect(ShellRequest(["op": "switchServer"]) == .switchServer)
+        #expect(ShellRequest(["op": "print"]) == .print)
         #expect(ShellRequest(["op": "other"]) == nil)
         #expect(ShellRequest("switchServer") == nil)
     }

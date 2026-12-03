@@ -15,6 +15,8 @@ struct MacWebView: NSViewRepresentable {
     var onStopped: @MainActor () -> Void = {}
     /// 138-2a: The page asked for the server screen through the `chalkShell` handler.
     var onSwitchServer: @MainActor () -> Void = {}
+    /// 138-2b: The zoom and the reload of the View menu act on this page.
+    var page: MacPage?
 
     func makeCoordinator() -> Coordinator {
         let coordinator = Coordinator(server: server, onFailure: onFailure)
@@ -30,15 +32,32 @@ struct MacWebView: NSViewRepresentable {
         // 138-2a: Without this setting, WebKit stops the timers of a hidden page, and messages arrive only when the window shows again.
         config.preferences.inactiveSchedulingPolicy = .none
         config.userContentController.addScriptMessageHandler(
-            ShellBridge(serverOrigin: context.coordinator.serverOrigin, onSwitchServer: onSwitchServer),
+            ShellBridge(serverOrigin: context.coordinator.serverOrigin, onSwitchServer: onSwitchServer,
+                        onPrint: { MacWebView.print($0) }),
             contentWorld: .page, name: ShellBridge.name)
+        // 138-2b: A child window gets this configuration too, so the print window of the recovery phrase prints natively.
+        config.userContentController.addUserScript(WKUserScript(
+            source: ShellBridge.printScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
+        page?.attach(view)
         view.load(URLRequest(url: server))
         return view
     }
 
     func updateNSView(_ view: WKWebView, context: Context) {}
+
+    /// 138-2b: Shows the print dialog for the page in view, as a sheet on its window.
+    static func print(_ view: WKWebView) {
+        let operation = view.printOperation(with: NSPrintInfo.shared)
+        // 138-2b: Without a frame on the view of the operation, the print has blank pages.
+        operation.view?.frame = view.bounds
+        if let window = view.window {
+            operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+        } else {
+            operation.run()
+        }
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate {
         let serverOrigin: String?

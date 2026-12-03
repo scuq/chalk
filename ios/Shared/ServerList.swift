@@ -49,7 +49,7 @@ struct ServerList: Equatable {
     ///
     /// If defaults holds no list, the single server of 136-2 becomes the only entry.
     /// The function removes the keys of 136-2 and saves the result.
-    static func load(_ defaults: UserDefaults) -> ServerList {
+    static func load(_ defaults: SettingsStore) -> ServerList {
         var list = ServerList()
         if let stored = defaults.stringArray(forKey: listKey) {
             for string in stored.reversed() {
@@ -65,7 +65,7 @@ struct ServerList: Equatable {
     }
 
     /// Stores the list in defaults.
-    func save(_ defaults: UserDefaults) {
+    func save(_ defaults: SettingsStore) {
         defaults.set(servers.map(\.absoluteString), forKey: Self.listKey)
     }
 }

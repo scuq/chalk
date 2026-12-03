@@ -3,7 +3,7 @@ import Observation
 
 @Observable
 final class AppModel {
-    private let defaults: UserDefaults
+    private let defaults: SettingsStore
 
     /// The server that the app shows, or nil for the server screen.
     var server: URL?
@@ -18,7 +18,7 @@ final class AppModel {
     // The server check. A test replaces it.
     private let ask: (URL) async -> ServerAnswer
 
-    init(defaults: UserDefaults = .standard,
+    init(defaults: SettingsStore = UserDefaults.standard,
          ask: @escaping (URL) async -> ServerAnswer = { await ServerProbe.ask($0) }) {
         self.ask = ask
         self.defaults = defaults

@@ -12,12 +12,7 @@ struct ServerProbeTests {
     private let b = URL(string: "https://b.example.org:8443/")!
     private let good = Data(#"{"rp_id":"a.example.org","rp_name":"chalk","open_registration":false,"dev_mode":false}"#.utf8)
 
-    private func freshDefaults() -> UserDefaults {
-        let name = "chalk-tests-\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name)!
-        d.removePersistentDomain(forName: name)
-        return d
-    }
+    private func freshDefaults() -> MemorySettings { MemorySettings() }
 
     private func answer(_ status: Int, _ body: String = "", location: String? = nil) -> ServerAnswer {
         ServerProbe.classify(status: status, location: location, body: Data(body.utf8), from: a)

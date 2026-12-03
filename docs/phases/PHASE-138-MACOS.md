@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Items 7, 9, and 14 are open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slices 138-2b to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Items 7, 9, and 14 are open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slices 138-3 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -205,7 +205,7 @@ Milestone A: Electron is gone from macOS.
 | --- | --- | --- | --- |
 | 1 | 138-1 | Measurement. Create the target and `ios/Shared/`. Load the home server in a bare window. Run the checklist below on the Mac. Create the phase doc, the tags line, and the index row. | compiles on the Mac (Debug build of 29 November 2026). Stop conditions passed on 1 December 2026. A driver run measured most of items 6 to 16 |
 | 2 | 138-2a | The macOS 26 floor, `EXECUTABLE_NAME` `chalk`, the first macOS test target, and a compile check of the Mac target in `ci.yml` (moved from the test step of 138-9). It adds `PageRecovery` and wires the Mac to `pageStopped` (already in `AppModel.swift`, also for child windows). It adds the `chalkShell` handler (`ShellBridge` joins the target). It sets `WKPreferences.inactiveSchedulingPolicy` to `.none`, which keeps a hidden page running. It allows plain http to loopback in a debug build. The mute part stays in slice 141-3. | built, checked in the running app on 2 December 2026, except the child-window recovery |
-| 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | not started |
+| 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | built, checked in the running app except print |
 | 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Candidates: output device and screen share. Print of the phrase moved to 138-2b. | not started |
 | 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
 | 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. | not started |
@@ -278,7 +278,7 @@ The driver run of 1 December 2026 measured most of items 6 to 16. Items 7, 9, 14
 
 - `PushContent.swift`, `PushCrypto.swift`, and `PushKeys.swift` are in `ios/PushShared/`, not in `ios/chalk/`. Phase 136-4d moved them. `PushOpenRouter` and `PushBridge` stay in `ios/chalk/PushRegistrar.swift`. The macOS app first uses them in slice 138-8.
 - The product name is `chalkMac`, so the bundle is `chalkMac.app`, not `chalk.app`. The project file names a target product by its path in the Products group, and `chalk.app` is already the iOS product. Two products with one path would collide. The display name is `chalk`, but the app menu has the name `chalkMac`. Slice 138-9 gives the archive `chalk.app`.
-- The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. The icon arrives in slice 138-2b.
+- The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. Slice 138-2b added the icon.
 - Slice 138-1 had no macOS test target. Slice 138-2a added `chalkMacTests`.
   For 138-1 the Mac check was to build the `chalkMac` scheme, and to run `xcodebuild test` for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
 - 138-1 does not define `window.chalkDesktop`. That arrives in 138-4.
@@ -482,6 +482,54 @@ Fixed in this slice: the `ios` step of `ci.yml` ran with `CODE_SIGNING_ALLOWED=N
 With no signature, the test `keychainRoundTrip` in `PushTests` failed, because the keychain needs a signature.
 The step now runs with `CODE_SIGN_IDENTITY=-`, `CODE_SIGN_STYLE=Manual`, and `DEVELOPMENT_TEAM=`, the same flags as the macOS step, so it signs ad hoc.
 With these flags the full iOS suite (120 tests in 20 suites, including `keychainRoundTrip`) passed on the Mac on 2 December 2026.
+
+## Slice 138-2b
+
+Status: built. The owner checked it in the running app on macOS 26, except print.
+
+What the slice does:
+
+- View menu: **Reload Page** (⌘R), **Actual Size** (⌘0), **Zoom In** (⌘+), and **Zoom Out** (⌘-). The shortcut is ⌘+ and not ⌘=, because on a German keyboard + is its own key.
+- The zoom steps are in `ios/Shared/PageZoom.swift`, from 50 % to 300 %.
+- The class `MacPage` in `chalkMacApp.swift` holds the page for the menu commands. It saves the zoom under the key `pageZoom`, clamps the value on load, and applies it to each new page.
+- Edit menu: **Spelling and Grammar** has **Check Spelling While Typing**. It is on by default, because the app registers the key `WebContinuousSpellCheckingEnabled` as true.
+- Help menu: the dead item "chalk Help" is gone (`CommandGroup(replacing: .help) {}`). macOS keeps the Help menu with only its search field. This is accepted on purpose.
+- App icon: `ios/chalkMac/Assets.xcassets/AppIcon.appiconset`, rendered from `desktop/icons/icon.icns` of the Electron app. `ASSETCATALOG_COMPILER_APPICON_NAME` is set in the project.
+- Native print: `ShellBridge` has the request `print` (`ShellRequest.print`). `ShellBridge.printScript` replaces `window.print` with a `chalkShell` message. Only the Mac passes `onPrint`, so on iOS `print` stays an unknown request.
+- `MacWebView.print` runs `WKWebView.printOperation`. The view of the operation needs its frame set, or the print has blank pages.
+- Window position: SwiftUI `Window` already saves its frame. The slice has no code for it.
+
+Measured on macOS 26:
+
+- The default Edit menu of SwiftUI has no Spelling submenu.
+- WKWebView has spell check off by default.
+- WKWebView answers `toggleContinuousSpellChecking:`, although the SDK does not declare it. The app therefore sends the action with `NSApp.sendAction`.
+- A user script with `forMainFrameOnly` is injected into the `about:blank` child that `window.open("")` makes. After `document.write`, its message has `isMainFrame` true and the server origin. The print window of the recovery phrase therefore prints itself.
+- An iframe cannot print.
+- `ios/chalkMacTests/MacShellTests.swift` covers these three print results.
+- Launch Services caches icons by path. After the first build with an icon, the Dock showed the blank placeholder. Register the bundle again with `lsregister -f` to show the icon.
+
+Fixed in this slice: since slice 138-2a, the shared tests wrote `chalk-tests-*.plist` files into the real `~/Library/Preferences` on each macOS run.
+A cleanup in `deinit` never runs, because Swift Testing keeps the suite instances.
+Removal of the files fails, because the preferences daemon writes them again.
+The app code now saves through the protocol `SettingsStore` (`ios/Shared/SettingsStore.swift`), which `UserDefaults` implements.
+The tests use the in-memory `MemorySettings` (`ios/SharedTests/MemorySettings.swift`). A test run leaves no file.
+
+Measured on the Mac:
+
+- The macOS suite passes 55 tests in 9 suites.
+- The iOS suite passes 124 tests in 21 suites.
+
+The owner checked these in the running app on macOS 26:
+
+- The icon
+- The zoom, and its persistence across a restart
+- The window position across a restart
+- The spelling underline and the suggestions
+- **Reload Page**
+- The missing Help item
+
+Open: print in the running app. Check **Print** from the page, and check the print window of the recovery phrase. Only the tests cover both.
 
 ## Paperwork
 
