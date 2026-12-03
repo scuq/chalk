@@ -240,6 +240,8 @@ Slice 138-11a is the first native release. The migration design applies to it.
 - First start imports the servers from `~/Library/Application Support/chalk-desktop/desktop.json`. The app removes nothing in that folder.
 - The new profile loses the session, the local verification records, the server pin, and the device settings. The pin and the verification records are security state, so the release text and the threat model must say it. The first contact with the server pins it again. The owner accepted this loss on 30 November 2026.
 - macOS asks again for microphone, camera, screen recording, and notifications, because the bundle identifier changes.
+- The installed Electron app (`/Applications/chalk.app`, version 0.12.4) has the bundle identifier `org.chalk.desktop` and the icon file `electron.icns`. The native app has `at.73c.chalk`. When the native app replaces the Electron app at the same path, macOS treats it as a new app. It has new camera, microphone, and notification permissions, and new notification settings.
+- In the rehearsal, check if the Electron app shows the default icon of Electron.
 - After the swap, the user signs in again. The encryption phrase is not always necessary. After a login with password and TOTP, the page unlocks the identity from the stored wrap (`web/src/auth/seed-unlock.ts`). The phrase is necessary after a passkey login, if the server holds no password wrap, or if the unlock fails.
 - Below macOS 26, the old updater does not check the macOS version. It swaps, and the new app does not start. This includes macOS 14 and 15, where Electron runs today. The user must rename `chalk.app.old` to `chalk.app`. The release text must say this before the tag is pushed. No earlier release can guard it safely, because a Mac can skip that release.
 - If `/Applications` is not writable, the old updater installs into its data folder. Two apps then exist. Checklist item 17 covers this case.
@@ -512,6 +514,7 @@ Measured on macOS 26:
 - An iframe cannot print.
 - `ios/chalkMacTests/MacShellTests.swift` covers these three print results.
 - Launch Services caches icons by path. After the first build with an icon, the Dock showed the blank placeholder. Register the bundle again with `lsregister -f` to show the icon.
+- The files `icon_16x16.png` and `icon_32x32.png` were noise. The small sizes in `icon.icns` use old formats, and the extraction decoded them wrong. The developer rendered both again from the 1024 px master on 3 December 2026. The larger sizes were correct. For this reason the Dock showed the right icon, and Finder and the keychain dialog showed noise or a generic icon. After the fix, Finder and the Dock show the right icon.
 
 Fixed in this slice: since slice 138-2a, the shared tests wrote `chalk-tests-*.plist` files into the real `~/Library/Preferences` on each macOS run.
 A cleanup in `deinit` never runs, because Swift Testing keeps the suite instances.
@@ -738,11 +741,19 @@ Findings from the check:
 
 Open:
 
-- The banner shows a generic white icon, although the app bundle has the right icon (the Dock shows it). Launch Services had more than 20 registrations under `at.73c.chalk`: old Mac test builds, the iOS archive, and iOS simulator apps. The Mac app shares this identifier with the iOS app. During the check the owner unregistered the old Mac test builds with `lsregister -u` and kept every file. The likely cause is that Notification Center resolves the identifier to another copy, or that its own icon cache is old. Unknown: this is not proven.
+- The banner shows a generic placeholder icon. Finder and the Dock show the right icon since the fix of slice 138-2b. The cause of the banner icon is unknown. The developer tried four steps, and none changed the banner:
+  - `killall NotificationCenter`.
+  - A restart of `usernoted` and `iconservicesagent`.
+  - Removing chalk from **System Settings** > **Notifications**, and allowing it again.
+  - Unregistering more than 20 stale registrations under `at.73c.chalk` (iOS simulator apps, iOS device builds, iOS archives, and old Mac test builds). The developer kept every file. Launch Services then held only the Debug build.
+- The earlier theory was that Notification Center resolves the identifier to another copy. This theory is weaker now, because Launch Services resolved the identifier to the right bundle and the placeholder stayed.
+- Not tried: clearing the system icon cache on disk. It needs `sudo` and a restart.
+- Open question: what macOS 26 expects of an app icon in notifications.
+- Next test: the first notarized release in `/Applications` on a Mac that never had the broken icons.
 - A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9b.
 - The notification settings of the Mac app show "this browser cannot receive push." The text is true, but it names a browser. Slice 138-8 words it for the app.
 
-Update of 3 December 2026: slice 138-9b made a Developer ID signed build. The owner can install it in `/Applications` and test the banner icon with it. This test is not done.
+Update of 3 December 2026: slice 138-9b made a Developer ID signed build. The owner can install it in `/Applications` and test the banner icon with it. The test is not done. See the open items above.
 
 ## Slice 138-6
 
@@ -859,6 +870,7 @@ The check. On 3 December 2026 the owner ran the same command lines in Terminal o
 Setup notes:
 
 - The first import of the certificate in the Keychain Access interface failed with error -25294 (`errSecNoSuchKeychain`). An import into the login keychain worked.
+- A Development signed build can create the WebKit item "chalk WebCrypto Master Key" in the login keychain. Then the first start of a Developer ID signed build on that Mac shows a keychain access dialog once. This is expected (the finding of slice 138-1). On a user's Mac, the first native app creates the key, and all later Developer ID builds share the same signing identity.
 - In a Terminal whose active developer directory is the Command Line Tools, `xcodebuild`, `notarytool`, and `stapler` need `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 Not checked:
@@ -866,7 +878,7 @@ Not checked:
 - A run of the job on GitHub. It runs only on a `v*` tag.
 - Xcode 27 on the runner image.
 - The keychain steps on a runner.
-- The banner icon of slice 138-5 with the signed app in `/Applications`.
+- The banner icon of slice 138-5 with the first notarized release in `/Applications` on a Mac that never had the broken icons.
 
 ## Paperwork
 
