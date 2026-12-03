@@ -163,7 +163,7 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 - The release job signs with a Developer ID certificate, notarizes with `notarytool`, and staples the ticket.
 - The job builds one universal app and zips it two times, as `chalk-desktop-<version>-macos-arm64.zip` and `chalk-desktop-<version>-macos-x64.zip`. Each archive holds `chalk.app`. The names match the `chalk-desktop-*` glob, so `SHA256SUMS.desktop` and its Ed25519 signature cover them with no change to the signing steps.
 - The Electron updater on the Mac reads these names. It needs `chalk.app/Contents/MacOS/chalk` in the zip (`desktop/src/selfupdate/updater.ts`). Slice 138-2a set `EXECUTABLE_NAME` to `chalk` (before it, the executable was `chalkMac`), because a rename of the executable after signing breaks the signature. The built product is `chalkMac.app`, and the job renames the bundle at packaging.
-- The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.12.5 in the project only marks local builds, and `tools/ios-version.sh` stays as it is. The job sets `CURRENT_PROJECT_VERSION` to 1, because a new version starts at build 1 (the rule of [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md) for iOS, and no rule existed for the Mac).
+- The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.14.1 in the project (the latest release, like the iOS target) only marks local builds, and `tools/ios-version.sh` stays as it is. The job sets `CURRENT_PROJECT_VERSION` to 1, because a new version starts at build 1 (the rule of [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md) for iOS, and no rule existed for the Mac).
 - The app takes the tag as its version, as the desktop build does (see [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md)).
 - `tools/desktop-changed.sh` must also compare `ios/chalkMac/` and `ios/Shared/`, and slice 138-9a changed it. It does not compare the project file, because each iOS upload changes that file. A settings-only change uses `force_desktop`. A Mac-only change then also gives Windows and Linux an update, and the owner accepts that cost.
 - Until 138-11a, the native job keeps its archives as the workflow artifact `native-macos` and adds nothing to the release. The archive names equal the Electron names, so an earlier upload starts the swap too soon. The artifact name is not `desktop-*` on purpose (see "Slice 138-9a").
@@ -516,6 +516,16 @@ Measured on macOS 26:
 - Launch Services caches icons by path. After the first build with an icon, the Dock showed the blank placeholder. Register the bundle again with `lsregister -f` to show the icon.
 - The files `icon_16x16.png` and `icon_32x32.png` were noise. The small sizes in `icon.icns` use old formats, and the extraction decoded them wrong. The developer rendered both again from the 1024 px master on 3 December 2026. The larger sizes were correct. For this reason the Dock showed the right icon, and Finder and the keychain dialog showed noise or a generic icon. After the fix, Finder and the Dock show the right icon.
 
+Update of 3 December 2026:
+
+- `ios/chalkMac/AppIcon.icon` is a macOS 26 icon made in Icon Composer. It has `icon.json` and `Assets/chalk-glyph-1024.png`. The green chalk mark is one layer with scale 0.88. The fill is an automatic gradient from `#080b0d`, and the Liquid Glass effects are on.
+- The name equals the name of `AppIcon.appiconset`, so `actool` compiles both into `Assets.car`. It has an `IconImageStack` with light, dark, and tinted appearances, and the old sizes and `AppIcon.icns` as fallback.
+- The project file needs no change, because `ios/chalkMac` is a synchronized folder.
+- Reason: macOS 26 draws an app that has only an old-style icon shrunk on a grey platter.
+- Scale 0.75 made the mark look too small in the Dock next to the old icon. At scale 1.0 the tail of the bubble was cut off. The owner has not yet judged 0.88 in the Dock.
+- The macOS suite passes 82 tests with the icon.
+- `MARKETING_VERSION` of the `chalkMac` target in `ios/chalk.xcodeproj/project.xcproj` is now 0.14.1, the latest release, like the iOS target. It only marks local builds. The release job sets the version from the tag.
+
 Fixed in this slice: since slice 138-2a, the shared tests wrote `chalk-tests-*.plist` files into the real `~/Library/Preferences` on each macOS run.
 A cleanup in `deinit` never runs, because Swift Testing keeps the suite instances.
 Removal of the files fails, because the preferences daemon writes them again.
@@ -741,16 +751,23 @@ Findings from the check:
 
 Open:
 
-- The banner shows a generic placeholder icon. Finder and the Dock show the right icon since the fix of slice 138-2b. The cause of the banner icon is unknown. The developer tried four steps, and none changed the banner:
-  - `killall NotificationCenter`.
-  - A restart of `usernoted` and `iconservicesagent`.
-  - Removing chalk from **System Settings** > **Notifications**, and allowing it again.
-  - Unregistering more than 20 stale registrations under `at.73c.chalk` (iOS simulator apps, iOS device builds, iOS archives, and old Mac test builds). The developer kept every file. Launch Services then held only the Debug build.
-- Observation of 3 December 2026. Under `at.73c.chalk`, only the Debug build (in Xcode's DerivedData) is registered. The macOS permission prompt for notifications shows the right icon. The chalk row in **System Settings** > **Notifications** shows the generic placeholder. The banners also show it. The prompt takes the icon from the running app. The settings row and the banners come from the notification service, which finds the app by its bundle identifier. So the icon files are right, and the open question is how the notification service finds the app. Two causes are possible. Neither is proven. One is a registration of the notification service from the time the small icons were noise. The other is a build in DerivedData instead of `/Applications`.
-- The earlier theory was that Notification Center resolves the identifier to another copy. This theory is weaker now, because Launch Services resolved the identifier to the right bundle and the placeholder stayed.
-- Not tried: clearing the system icon cache on disk. It needs `sudo` and a restart.
-- Open question: what macOS 26 expects of an app icon in notifications.
-- Next test: the first notarized release in `/Applications` on a Mac that never had the broken icons.
+- The banner shows a generic placeholder icon. The cause is unknown. The owner set the banner icon aside on 3 December 2026, and it stays open. The permission prompt, Finder, and the Dock show the right icon. The chalk row in **System Settings** > **Notifications** and the Notification Center banner show the generic placeholder. The prompt takes the icon from the running app. The settings row and the banners come from the notification service, which finds the app by its bundle identifier.
+- Investigation of 3 December 2026, all on the owner's Mac, all without result:
+  - The notification service database (`~/Library/Group Containers/group.com.apple.usernoted/db2/db`) stores only the bundle identifier of each app. It stores no path and no icon.
+  - Spotlight finds every copy of the app on disk, and Launch Services registers each one again. An unregister lasts only until the next index. All copies use `at.73c.chalk`. They are old Mac builds in the `build/` folders of the checkout, test builds in `/tmp`, iOS simulator builds, iOS device builds, and iOS archives. The owner removed the two old Mac builds that had no icon.
+  - Tried: removing chalk from **System Settings** > **Notifications** and allowing it again.
+  - Tried: a restart of `usernoted`, `iconservicesagent`, and `NotificationCenter`.
+  - Tried: a reboot, and a new version (0.14.1).
+  - Tried: deleting the per-user IconServices index, `$(getconf DARWIN_USER_CACHE_DIR)com.apple.iconservices/store.index`, after `lsregister -f`.
+  - Tried: the macOS 26 icon `AppIcon.icon` (see "Slice 138-2b").
+  - Tried: a copy of the app in `/Applications` ("chalk native.app") as the only registered Mac copy.
+  - Not tried: clearing the system icon store `/Library/Caches/com.apple.iconservices.store`. It needs `sudo`.
+  - Not tried: a notarized release on a Mac that never had a chalk build.
+  - Public reports used:
+    - flashmind-labs/beep#1256: IconServices caches icons by bundle identifier in the per-user `store.index`.
+    - juev/hermes-macos#4: duplicate Launch Services records.
+    - TrussC-org/TrussC#1378 and PR #1400: the macOS 26 platter, and `Assets.car` with an Icon Composer icon.
+- Next test: the first notarized release on a Mac that never had a chalk build.
 - A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9b.
 - The notification settings of the Mac app show "this browser cannot receive push." The text is true, but it names a browser. Slice 138-8 words it for the app.
 
