@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Items 7, 9, and 14 are open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slices 138-3 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Item 14 and print in the running app stay open. Slices 138-3 to 138-6 and 138-8 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -48,8 +48,9 @@ The phase number is 138. The index in `docs/phase-log.md` ended at 137, and no p
 
 `docs/phases/PHASE-104-DESKTOP.md` rates a macOS `WKWebView`.
 Calls work, and screen share works on macOS 14 and later.
-The page has no `Notification`, no WebAuthn, and no `setSinkId`.
-That table came from research, not from a measurement.
+The research table said that the page has no `Notification`, no WebAuthn, and no `setSinkId`.
+The table came from research, not from a measurement.
+The measurement of 138-1 found `PublicKeyCredential` and `setSinkId` (items 6 and 7).
 Every shell result on macOS stays research until the measurement of slice 138-1.
 The measurement is the gate: slice 138-1 measures each item on the Mac before other code is written.
 The other gaps get a slice or a recorded limit after the measurement.
@@ -206,9 +207,9 @@ Milestone A: Electron is gone from macOS.
 | 1 | 138-1 | Measurement. Create the target and `ios/Shared/`. Load the home server in a bare window. Run the checklist below on the Mac. Create the phase doc, the tags line, and the index row. | compiles on the Mac (Debug build of 29 November 2026). Stop conditions passed on 1 December 2026. A driver run measured most of items 6 to 16 |
 | 2 | 138-2a | The macOS 26 floor, `EXECUTABLE_NAME` `chalk`, the first macOS test target, and a compile check of the Mac target in `ci.yml` (moved from the test step of 138-9). It adds `PageRecovery` and wires the Mac to `pageStopped` (already in `AppModel.swift`, also for child windows). It adds the `chalkShell` handler (`ShellBridge` joins the target). It sets `WKPreferences.inactiveSchedulingPolicy` to `.none`, which keeps a hidden page running. It allows plain http to loopback in a debug build. The mute part stays in slice 141-3. | built, checked in the running app on 2 December 2026, except the child-window recovery |
 | 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | built, checked in the running app except print |
-| 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Candidates: output device and screen share. Print of the phrase moved to 138-2b. | not started |
+| 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Print of the phrase moved to 138-2b. | done, record only, with no code. Download, upload, and external link work. Passkeys are an accepted limit. Item 14 and print in the running app stay open |
 | 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
-| 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. | not started |
+| 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. It also hides or explains the passkey section of the page in the native apps (see "Slice 138-7"). | not started |
 | 7 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
 | 8 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
 | 9 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | not started |
@@ -256,7 +257,7 @@ The code was written on a machine with no Swift toolchain.
 It compiles on the Mac (Debug build of 29 November 2026). The build proves compilation only.
 The owner ran items 1 to 5 of the checklist on 1 December 2026, and the stop conditions passed (see "Results of 1 December 2026").
 When the Mac finds a defect, the same slice corrects it before the commit proposal.
-The driver run of 1 December 2026 measured most of items 6 to 16. Items 7, 9, 14, and 17 are open.
+The driver run of 1 December 2026 measured most of items 6 to 16. Items 14 and 17 are open. The owner closed items 7 and 9 on 3 December 2026 (see "Slice 138-7").
 
 ### What changed in code
 
@@ -321,9 +322,9 @@ Record the macOS version with the results.
 | 4 | Hide, minimize, and cover the window during the call for five minutes. The audio continues in both directions. | Works (1 December 2026). Not stated: the exact durations. A debugger was attached. |
 | 5 | Share the screen. Record which picker appears and the macOS version. | Works: share, stop, and share again (1 December 2026). Not stated: which picker appeared. |
 | 6 | Select a different output device in the call settings (`setSinkId`). | Owner: the output devices seem ok (owner, 1 December 2026). `setSinkId` exists. Not stated: which devices. |
-| 7 | Register and use a passkey. | Open. `PublicKeyCredential` exists. Nobody registered a passkey. |
+| 7 | Register and use a passkey. | Fails (3 December 2026). `PublicKeyCredential` exists. Registration in Settings shows "passkey creation was cancelled." The owner accepted passkeys as a limit (see "Slice 138-7"). |
 | 8 | Read `typeof Notification` and `navigator.serviceWorker` in the page. | `typeof Notification` is `"function"` with permission `"default"`, and `new Notification` fires an error. Not established: if `requestPermission` settles. `serviceWorker` is in `navigator` with 0 registrations, and `PushManager` is false (owner, 1 December 2026). |
-| 9 | Download an attachment and print the recovery phrase page. | Print: no dialog (see item 15). Download: open. |
+| 9 | Download an attachment and print the recovery phrase page. | Download: good (3 December 2026, see "Slice 138-7"). Print: no dialog in 138-1 (see item 15). Slice 138-2b added print, and it is open in the running app. |
 | 10 | Open the call pop-out window. | Opened, and the video played (driver run, 1 December 2026). The call continued after close. |
 | 11 | Check that call audio starts without a click in the page (audio autoplay in a call). | Pass. After a leave and rejoin by script with no user gesture, the audio element played and advanced. The stream was silent (driver run, 1 December 2026). |
 | 12 | Open the call pop-out window on a second display. | The video kept playing after a move to the second (built-in) display. A natively closed `window.open` window reported `closed` true and fired `pagehide` (driver run, 1 December 2026). |
@@ -335,8 +336,8 @@ Record the macOS version with the results.
 
 Item 4 had a debugger attached in the owner run. The driver run repeated it without one. It decides if slice 138-3 needs a native measure against web view throttling. It also decides if the native calls in reserve are necessary.
 Item 5 also records the behavior of `MacWebView`, which has no own permission rule for screen capture.
-Item 7 is expected to fail, because Apple ties passkeys in an app to domains listed at build time.
-The result is recorded, and passkeys stay a known limit unless the measurement finds a path.
+Item 7 failed, because Apple ties passkeys in an app to domains listed at build time.
+The result is recorded, and passkeys stay a known limit (see "Slice 138-7").
 Items 15 and 16 test the `window.print` gap and the `setAppBadge` shim of slice 138-6.
 
 ### Results of 1 December 2026
@@ -530,6 +531,30 @@ The owner checked these in the running app on macOS 26:
 - The missing Help item
 
 Open: print in the running app. Check **Print** from the page, and check the print window of the recovery phrase. Only the tests cover both.
+
+## Slice 138-7
+
+Status: done, record only. The slice needed no code, because the Mac app already had the paths from 138-1.
+The owner checked these in the running app on 3 December 2026.
+The build was the Debug build from Xcode on macOS 26, after commit 9d3f42e, with the ngrok server.
+
+Results:
+
+- Download (item 9): an attachment lands in Downloads, and Finder opens with the file selected. A second download of the same file gets a free name ("name 2.ext"). Good.
+- Upload: the attach button of the composer opens the file panel as a sheet on the window, and the upload works. Good.
+- External link: an https link in a message opens in the default browser, not in the app. Good.
+- Passkey (item 7): registration in Settings shows "passkey creation was cancelled." The owner accepted passkeys as a known limit.
+- Sleep and wake (item 14), and print of the recovery phrase page in the running app: not tested. The owner deferred both. They stay open.
+
+Cause of the passkey result. A code trace shows it. Nobody measured it on the device.
+WebKit in an app refuses WebAuthn for a relying party domain that is not an associated domain compiled into the app.
+It raises `NotAllowedError`, and `classifyWebAuthnError` in the page maps every `NotAllowedError` to `user_cancelled`.
+Each self-hosted server has its own domain, so no build-time list can name them.
+
+The misleading message stays for now.
+The page reads no shell mark before it offers passkeys.
+A page change that hides or explains the passkey section in the native apps belongs to slice 138-4, which adds the Mac shell mark.
+The iOS app has the same gap. Nobody tried it there.
 
 ## Paperwork
 
