@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Item 14 and print in the running app stay open. Slices 138-3 to 138-6 and 138-8 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Item 14 and print in the running app stay open. Slices 138-4 to 138-6 and 138-8 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -143,7 +143,7 @@ A document-start user script also defines `window.chalkDesktop` and forwards `id
 ### Native parts
 
 - Idle and lock: `CGEventSource.secondsSinceLastEventType` for idle time, the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and the `NSWorkspace` sleep, wake, and session notifications. The values match `desktop/src/idle.ts`: a 15 s poll and a `locked` flag that the app derives on each read.
-- Menu bar item: `NSStatusItem` with Open, Switch server, Check for updates, and Quit. A close of the window hides it, as `closeToTray` does in the Electron app.
+- Menu bar item: Open, Switch server, Check for updates, and Quit. Slice 138-3 built it as a SwiftUI `MenuBarExtra` with Open chalk, Switch Server…, and Quit chalk. Check for Updates comes with 138-10. A close of the window hides it, as `closeToTray` does in the Electron app.
 - Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. The list is `ios/Shared/ServerList.swift`, and it gives the macOS app the remembered server list that `desktop/src/config.ts` has. Slice 138-2a added the `chalkShell` handler. Slice 141-3 keeps only mute on macOS.
 - Web view host: an `NSViewRepresentable` with the navigation rules of `ChalkWebView.swift`. Camera, microphone, and screen capture go only to the home server origin. `MacWebView` has no own permission rule for screen capture, so checklist item 5 records its behavior.
 - Child windows: one `NSWindow` for each page pop-up, with the same navigation lock. The call pop-out of slices 104-6 and 104-7 uses this.
@@ -208,7 +208,7 @@ Milestone A: Electron is gone from macOS.
 | 2 | 138-2a | The macOS 26 floor, `EXECUTABLE_NAME` `chalk`, the first macOS test target, and a compile check of the Mac target in `ci.yml` (moved from the test step of 138-9). It adds `PageRecovery` and wires the Mac to `pageStopped` (already in `AppModel.swift`, also for child windows). It adds the `chalkShell` handler (`ShellBridge` joins the target). It sets `WKPreferences.inactiveSchedulingPolicy` to `.none`, which keeps a hidden page running. It allows plain http to loopback in a debug build. The mute part stays in slice 141-3. | built, checked in the running app on 2 December 2026, except the child-window recovery |
 | 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | built, checked in the running app except print |
 | 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Print of the phrase moved to 138-2b. | done, record only, with no code. Download, upload, and external link work. Passkeys are an accepted limit. Item 14 and print in the running app stay open |
-| 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | not started |
+| 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | built, checked in the running app on 3 December 2026 |
 | 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. It also hides or explains the passkey section of the page in the native apps (see "Slice 138-7"). | not started |
 | 7 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
 | 8 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
@@ -555,6 +555,54 @@ The misleading message stays for now.
 The page reads no shell mark before it offers passkeys.
 A page change that hides or explains the passkey section in the native apps belongs to slice 138-4, which adds the Mac shell mark.
 The iOS app has the same gap. Nobody tried it there.
+
+## Slice 138-3
+
+Status: built. The owner checked it in the running app on 3 December 2026.
+The build was the Debug build from Xcode on macOS 26, with the ngrok server.
+
+Problem. SwiftUI destroys the window on a close.
+The `WKWebView` is created in `makeNSView`, and nothing outside the window holds it.
+A close therefore ended a call and the socket, and nothing could reopen the window.
+
+What the slice does:
+
+- `ios/chalkMac/MainWindow.swift` is new. `MainWindow` holds the main `NSWindow` weakly. `adopt` takes the window, and `show` brings it back, deminiaturizes it, and activates the app.
+- `HideOnClose` is an `NSWindowDelegate` in front of the delegate of SwiftUI. `windowShouldClose` orders the window out and returns false.
+- `HideOnClose` passes every other delegate call to the delegate it replaced, through `responds(to:)` and `forwardingTarget(for:)`.
+- The window holds its delegate weakly, so `HideOnClose` is an associated object of the window.
+- A close in full screen leaves full screen first and hides the window on `windowDidExitFullScreen`. An ordered-out full screen window leaves an empty full screen space.
+- `MainWindowReader` is an `NSViewRepresentable`. Its view gives its window to `MainWindow` in `viewDidMoveToWindow`.
+- `MacAppDelegate` shows the hidden window in `applicationShouldHandleReopen`, which a click on the Dock icon calls. `applicationShouldTerminateAfterLastWindowClosed` returns false.
+- `chalkMacApp.swift` adds `@NSApplicationDelegateAdaptor`, `.background(MainWindowReader())`, and a `MenuBarExtra` with **Open chalk**, **Switch Server…**, and **Quit chalk**.
+- The menu bar icon is `ios/chalkMac/Assets.xcassets/MenuIcon.imageset`. It is a template image (18 pt, at 1x and 2x) made from the green strokes of `desktop/icons/icon.png`. The Electron tray uses the colour icon. The template follows the menu bar color in light and dark mode.
+
+Decision. The app has no setting that turns hide on close off.
+The Electron app has `closeToTray` in its picker page.
+On the Mac, a close that keeps the app running is standard.
+**Command-Q** and **Quit chalk** end the app.
+
+Tests, suite `MacMainWindowTests` in `ios/chalkMacTests/MacShellTests.swift`:
+
+- A close hides the window, and the delegate behind sees no close.
+- Other delegate calls reach the delegate behind.
+- A second install changes nothing.
+- The main window of the test host has `HideOnClose`, and the app does not quit after the last window closes.
+
+Measured on the Mac: the macOS suite passes 59 tests in 10 suites, and the iOS suite passes 124 tests in 21 suites.
+
+The owner checked these in the running app on 3 December 2026, and all were good:
+
+- The menu bar icon.
+- A close hides the window. The app stays in the Dock and in the menu bar.
+- A click on the Dock icon shows the page as it was, with no reload.
+- **Open chalk** and **Switch Server…**.
+- Full screen, then **Command-W**: the window leaves full screen and hides.
+- **Command-Q** and **Quit chalk** end the app.
+- With a helper bot user on the dev server, two messages that arrived while the window was hidden showed, and the page played its sound. No Dock badge and no banner showed, as expected. Those belong to slices 138-6 and 138-5.
+- In a call with the bot (its fake microphone played a spoken count), the audio kept playing after the window closed. The call was still running when the window came back.
+
+Hidden-page runs of more than 10 minutes stay open (see "Driver run of 1 December 2026").
 
 ## Paperwork
 

@@ -137,3 +137,64 @@ struct MacPageTests {
         #expect(MacPage(defaults: defaults).zoom == 3)
     }
 }
+
+/// Records the delegate calls that reach the delegate behind `HideOnClose`.
+@MainActor
+private final class RecordingDelegate: NSObject, NSWindowDelegate {
+    var calls: [String] = []
+    func windowDidResize(_ notification: Notification) { calls.append("resize") }
+    func windowWillClose(_ notification: Notification) { calls.append("close") }
+}
+
+@MainActor
+struct MacMainWindowTests {
+    private func window(with delegate: NSWindowDelegate) -> NSWindow {
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.delegate = delegate
+        return window
+    }
+
+    @Test func closeHidesTheWindow() {
+        let inner = RecordingDelegate()
+        let window = window(with: inner)
+        HideOnClose.install(on: window)
+        window.orderFront(nil)
+        window.performClose(nil)
+        #expect(!window.isVisible)
+        #expect(!inner.calls.contains("close"))
+        window.orderFront(nil)
+        #expect(window.isVisible)
+        window.orderOut(nil)
+    }
+
+    @Test func otherCallsReachTheDelegateBehind() {
+        let inner = RecordingDelegate()
+        let window = window(with: inner)
+        HideOnClose.install(on: window)
+        let outer = window.delegate as? NSObject
+        #expect(outer is HideOnClose)
+        #expect(outer?.responds(to: #selector(NSWindowDelegate.windowDidResize(_:))) == true)
+        window.setContentSize(.init(width: 300, height: 150))
+        #expect(inner.calls.contains("resize"))
+    }
+
+    @Test func secondInstallChangesNothing() {
+        let inner = RecordingDelegate()
+        let window = window(with: inner)
+        let first = HideOnClose.install(on: window)
+        let second = HideOnClose.install(on: window)
+        #expect(first === second)
+        #expect(first.inner === inner)
+    }
+
+    @Test func appWindowHidesOnClose() async throws {
+        for _ in 0..<50 where MainWindow.shared.window == nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let window = try #require(MainWindow.shared.window)
+        #expect(window.delegate is HideOnClose)
+        #expect(MacAppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp) == false)
+    }
+}

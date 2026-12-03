@@ -6,6 +6,7 @@ import WebKit
 // SwiftUI saves the frame of the window (autosave name `main`) and restores it at the next start.
 @main
 struct chalkMacApp: App {
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var page = MacPage()
     /// 138-2b: WebKit keeps the setting of "Check Spelling While Typing" under this key.
@@ -20,6 +21,7 @@ struct chalkMacApp: App {
         Window("chalk", id: "main") {
             MacContentView(model: model, page: page)
                 .frame(minWidth: 480, minHeight: 360)
+                .background(MainWindowReader())
         }
         .defaultSize(width: 1200, height: 800)
         .commands {
@@ -50,6 +52,16 @@ struct chalkMacApp: App {
             // 138-2b: The app has no help book, so the item "chalk Help" did nothing and the group is empty.
             // macOS keeps the Help menu with only its search field. The owner accepts this.
             CommandGroup(replacing: .help) {}
+        }
+        // 138-3: The menu bar item stays while the window is hidden. Check for Updates comes with 138-10.
+        MenuBarExtra("chalk", image: "MenuIcon") {
+            Button("Open chalk") { MainWindow.shared.show() }
+            Button("Switch Server…") {
+                MainWindow.shared.show()
+                model.chooseServer()
+            }
+            Divider()
+            Button("Quit chalk") { NSApp.terminate(nil) }
         }
     }
 }
