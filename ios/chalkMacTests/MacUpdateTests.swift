@@ -328,3 +328,63 @@ struct UpdateMenuTests {
         #expect(!MacUpdateController.shared.enabled)
     }
 }
+
+@MainActor
+struct ElectronMigrationTests {
+    private func norm(_ s: String) -> String { ServerAddress.normalize(s)!.absoluteString }
+
+    private let config = Data(#"""
+        {"servers":[{"url":"https://a.example.org"},{"url":"http://plain.example.org"},{"url":"https://b.example.org/"},{"url":"https://a.example.org"}],
+         "last":"https://b.example.org","closeToTray":true,"bounds":{"width":1280,"height":820}}
+        """#.utf8)
+
+    @Test func serversComeLastFirstAndChecked() {
+        let urls = ElectronMigration.servers(fromConfig: config).map(\.absoluteString)
+        #expect(urls == [norm("https://b.example.org"), norm("https://a.example.org")])
+        #expect(ElectronMigration.servers(fromConfig: Data("not json".utf8)).isEmpty)
+    }
+
+    @Test func theImportRunsOnceAndOnlyIntoAnEmptyList() throws {
+        let fixture = try UpdateFixture(); defer { fixture.remove() }
+        let file = fixture.root.appendingPathComponent("desktop.json")
+        try config.write(to: file)
+
+        let fresh = MemorySettings()
+        #expect(ElectronMigration.importServers(into: fresh, config: file))
+        #expect(ServerList.load(fresh).servers.map(\.absoluteString) == [norm("https://b.example.org"), norm("https://a.example.org")])
+        #expect(!ElectronMigration.importServers(into: fresh, config: file))
+
+        let used = MemorySettings()
+        ServerList([URL(string: "https://own.example.org")!]).save(used)
+        #expect(!ElectronMigration.importServers(into: used, config: file))
+        #expect(ServerList.load(used).servers.map(\.absoluteString) == [norm("https://own.example.org")])
+
+        let missing = MemorySettings()
+        #expect(!ElectronMigration.importServers(into: missing, config: fixture.root.appendingPathComponent("none.json")))
+    }
+
+    @Test func aRollbackToElectronSkipsTheNativeVersionAndKeepsTheRest() throws {
+        let fixture = try UpdateFixture(); defer { fixture.remove() }
+        let file = fixture.root.appendingPathComponent("chalk-desktop/desktop.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try config.write(to: file)
+        try ElectronMigration.skip("0.15.0", config: file)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        #expect(object["skippedVersion"] as? String == "0.15.0")
+        #expect(object["notifiedVersion"] as? String == "0.15.0")
+        #expect(object["last"] as? String == "https://b.example.org")
+        #expect((object["servers"] as? [Any])?.count == 4)
+    }
+
+    @Test func theElectronBundleIsRecognized() throws {
+        let fixture = try UpdateFixture(); defer { fixture.remove() }
+        let electron = try UpdateFixture.bundle(at: fixture.root.appendingPathComponent("chalk.app.old"), version: "0.12.4")
+        let plist = electron.appendingPathComponent("Contents/Info.plist")
+        let info = try #require(NSMutableDictionary(contentsOf: plist))
+        info["CFBundleIdentifier"] = "org.chalk.desktop"
+        try info.write(to: plist)
+        #expect(ElectronMigration.isElectron(electron))
+        let native = try UpdateFixture.bundle(at: fixture.root.appendingPathComponent("chalk.app"), version: "0.15.0")
+        #expect(!ElectronMigration.isElectron(native))
+    }
+}

@@ -148,6 +148,10 @@ final class MacUpdateController {
         defaults.set(updater.version, forKey: Self.skippedKey)
         defaults.set(updater.version, forKey: Self.notifiedKey)
         do {
+            // 138-11a: The way back to the Electron app. It must not offer this version again.
+            if ElectronMigration.isElectron(updater.layout.old) {
+                try ElectronMigration.skip(updater.version)
+            }
             let live = try updater.layout.rollback()
             try Self.launch(live)
             NSApp.terminate(nil)

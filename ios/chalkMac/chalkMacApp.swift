@@ -7,7 +7,7 @@ import WebKit
 @main
 struct chalkMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @State private var page = MacPage()
     /// 138-2b: WebKit keeps the setting of "Check Spelling While Typing" under this key.
     @AppStorage(MacPage.spellKey) private var spelling = true
@@ -15,6 +15,11 @@ struct chalkMacApp: App {
     init() {
         // 138-2b: Spell check is on until the user turns it off, as in the Electron app.
         UserDefaults.standard.register(defaults: [MacPage.spellKey: true])
+        // 138-11a: The first start after the switch from the Electron app takes its servers, before the model reads the list.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            ElectronMigration.importServers(into: UserDefaults.standard)
+        }
+        _model = State(initialValue: AppModel())
     }
 
     var body: some Scene {

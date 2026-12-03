@@ -464,6 +464,9 @@ gated on a signature, not on where the bytes came from:
 - The native macOS app (phase 138) checks the same signed table with the same
   key. When it ships in slice 138-11a, it also checks before the swap that the
   new bundle has a valid code signature from the same team as the running app.
+- The switch from the Electron app to the native app on macOS starts with an
+  empty local state. The server pin and the pinned contact identities are
+  pinned again at first contact. The owner accepted this on 30 November 2026.
 - **What this trusts:** scuq's release key. Compromise of that key, of the
   CI secret holding it, or of the machine that generated it is compromise
   of every desktop that updates. GitHub itself is *not* trusted: release

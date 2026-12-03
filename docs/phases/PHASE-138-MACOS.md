@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slice 138-9b is built. The owner ran its command lines on the Mac on 3 December 2026, and Apple accepted the notarization. No run on GitHub exists yet (see "Slice 138-9b"). Slice 138-10 is split. Slice 138-10a is built, with tests and no menu (see "Slice 138-10a"). Slice 138-10b is built, and the owner checked a real update, a rollback, and the keychain on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b"). Slices 138-8, 138-11a, and 138-11b are not started.
+**Status: in progress. Slice 138-11a is built and ships with the next release.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slice 138-9b is built. The owner ran its command lines on the Mac on 3 December 2026, and Apple accepted the notarization. No run on GitHub exists yet (see "Slice 138-9b"). Slice 138-10 is split. Slice 138-10a is built, with tests and no menu (see "Slice 138-10a"). Slice 138-10b is built, and the owner checked a real update, a rollback, and the keychain on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b"). Slice 138-11a is built, and the rehearsal on the Mac ran on 3 December 2026 (see "Slice 138-11a"). Checks stay open until the release. They are the first GitHub run of `native-macos` with signing and notarization, a real update of the native app from a release, and the cases that the rehearsal did not cover (item 17 and the server import on empty settings). Slices 138-8 and 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -166,8 +166,8 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 - The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.14.1 in the project (the latest release, like the iOS target) only marks local builds, and `tools/ios-version.sh` stays as it is. The job sets `CURRENT_PROJECT_VERSION` to 1, because a new version starts at build 1 (the rule of [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md) for iOS, and no rule existed for the Mac).
 - The app takes the tag as its version, as the desktop build does (see [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md)).
 - `tools/desktop-changed.sh` must also compare `ios/chalkMac/` and `ios/Shared/`, and slice 138-9a changed it. It does not compare the project file, because each iOS upload changes that file. A settings-only change uses `force_desktop`. A Mac-only change then also gives Windows and Linux an update, and the owner accepts that cost.
-- Until 138-11a, the native job keeps its archives as the workflow artifact `native-macos` and adds nothing to the release. The archive names equal the Electron names, so an earlier upload starts the swap too soon. The artifact name is not `desktop-*` on purpose (see "Slice 138-9a").
-- The latest mark also needs success of the native job (from 138-11a). If the job fails, the mark is missing and no app updates.
+- Before 138-11a, the native job kept its archives as the workflow artifact `native-macos`, so that an earlier upload did not start the swap too soon. Since 138-11a the artifact is `desktop-macos`, and the release job collects it (see "Slice 138-11a").
+- The latest mark needs success of both desktop jobs, or both skipped (since 138-11a). If the native job fails, the mark is missing and no app updates.
 - The updater is a Swift port of phase 105, in `ios/chalkMac/MacUpdate.swift` (slice 138-10a). It reads the same release, the same signed table, and the same pinned key as `desktop/src/selfupdate/key.ts`. It keeps the disk layout of phase 105: `chalk.app.next`, `.chalk-next`, and `chalk.app.old`.
 - Like the Electron updater, it reads only `SHA256SUMS.desktop.ed25519`. It does not read the `.next` signature file of a key rotation.
 - Before the swap, the updater also checks that the new bundle has a valid code signature from the same team. Slice 138-10 is the first to do this check. `PHASE-105-SELFUPDATE.md` only says that an update of a notarized app must be signed with that identity.
@@ -219,7 +219,7 @@ Milestone A: Electron is gone from macOS.
 | 11 | 138-9b | Developer ID signature, notarization with `notarytool`, stapling, and the release secrets. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | built, checked on the Mac on 3 December 2026. Not checked: a run on GitHub (see "Slice 138-9b") |
 | 12 | 138-10a | The core of the self-update in Swift, with no menu and no dialog: version rules, the signed table, the bundle layout with activate and rollback, the team check of the code signature, and `prepare`. The key equality test in `desktop/`. | built, with tests (see "Slice 138-10a") |
 | 13 | 138-10b | The check 20 s after the start and every 24 h. The menu items Check for Updates…, Restart to update to *X*, and Roll back to the previous version…. The dialogs. The relaunch (`open -n`, then quit). The download offer when the app folder is not writable. The version that the user rolled back from, stored in the settings. The cleanup at start. A test on the Mac that an update shows no keychain access dialog. | built. The owner checked an update and a rollback on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b") |
-| 14 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
+| 14 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. It also has the server import from the Electron app, and the skip of the native version on a rollback to the Electron app. | built, rehearsed on the Mac on 3 December 2026, ships with the next release. Open: checks that the rehearsal did not cover (see "Slice 138-11a") |
 | 15 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
 
 Milestone B: after the removal.
@@ -239,15 +239,20 @@ Slice 138-11a is the first native release. The migration design applies to it.
 - The parity review with the owner is before the tag.
 - Remove the macOS row (`arm64 x64`) from the `desktop` matrix in `.github/workflows/release.yml`, with the ad-hoc signing and zip steps. The native job then uploads its archives under the same names (see "Signing, release, and update").
 - The app keeps `chalk.app.old` while it is the Electron app (`org.chalk.desktop`), until a sign-in on a server works in the native app. A menu command returns to the Electron app. It first writes `skippedVersion` into the Electron `desktop.json`, so that Electron does not offer the same version again.
+  Met in 138-11a. `BundleLayout.cleanup` always keeps `chalk.app.old`, and the native app removes it only through a later update. `rollBack` writes the skip first when `chalk.app.old` is the Electron app. The rehearsal showed `skippedVersion` 0.15.0 in `desktop.json` after the rollback.
 - First start imports the servers from `~/Library/Application Support/chalk-desktop/desktop.json`. The app removes nothing in that folder.
+  Met in 138-11a. `ElectronMigration` does the import (see "Slice 138-11a"). The rehearsal did not run it. Tests cover it.
 - The new profile loses the session, the local verification records, the server pin, and the device settings. The pin and the verification records are security state, so the release text and the threat model must say it. The first contact with the server pins it again. The owner accepted this loss on 30 November 2026.
+  Met in 138-11a. The threat model states it, and so do the CHANGELOG and the release body.
 - macOS asks again for microphone, camera, screen recording, and notifications, because the bundle identifier changes.
 - The installed Electron app (`/Applications/chalk.app`, version 0.12.4) has the bundle identifier `org.chalk.desktop` and the icon file `electron.icns`. The native app has `at.73c.chalk`. When the native app replaces the Electron app at the same path, macOS treats it as a new app. It has new camera, microphone, and notification permissions, and new notification settings.
 - In the rehearsal, check if the Electron app shows the default icon of Electron.
 - After the swap, the user signs in again. The encryption phrase is not always necessary. After a login with password and TOTP, the page unlocks the identity from the stored wrap (`web/src/auth/seed-unlock.ts`). The phrase is necessary after a passkey login, if the server holds no password wrap, or if the unlock fails.
 - Below macOS 26, the old updater does not check the macOS version. It swaps, and the new app does not start. This includes macOS 14 and 15, where Electron runs today. The user must rename `chalk.app.old` to `chalk.app`. The release text must say this before the tag is pushed. No earlier release can guard it safely, because a Mac can skip that release.
+  Met in 138-11a. The release body says it. The rehearsal did not cover macOS below 26, and the owner accepted that.
 - If `/Applications` is not writable, the old updater installs into its data folder. Two apps then exist. Checklist item 17 covers this case.
 - A rehearsal of the swap runs on the Mac against a local feed with a throwaway key, before the tag.
+  Done on 3 December 2026 (see "Rehearsal of 3 December 2026").
 
 Slice 138-11b removes the darwin code, one release after 138-11a.
 Until then, the Electron build for macOS can return if the native release fails.
@@ -988,7 +993,97 @@ Not checked:
 - The download offer for a folder without write access.
 - The daily timer.
 
-No CHANGELOG entry exists, because the Mac app has not shipped.
+No CHANGELOG entry exists for slices before 138-11a, because the Mac app had not shipped. Slice 138-11a added the first two entries.
+
+## Slice 138-11a
+
+Slice 138-11a is built. It ships with the next release. It changes words and the release workflow. It also has two additions in Swift (see "Code additions"). The rehearsal on the Mac ran on 3 December 2026 (see "Rehearsal of 3 December 2026").
+
+### Decisions from the owner (3 December 2026)
+
+- macOS 26 is the minimum. The owner knows that every Mac user of the server runs macOS 26, so there is no gate release. The risk in "Slice 138-11 in detail" stays: on a Mac below macOS 26, the old updater swaps, and the new app does not start. The owner accepted it.
+- The CHANGELOG and the release notes announce the new sign-in again, with no extra verification. The text does not promise anything about the encryption phrase. The owner's switch suggests that the identity comes back with the sign-in, and nobody verified it separately.
+
+### Workflow changes (`release.yml`)
+
+- The `desktop` job no longer builds macOS. The matrix entry and the macOS archive step are gone.
+- The `native-macos` job uploads its archives as the artifact `desktop-macos`, with a retention of 1 day. The release job collects them with the other desktop archives, so they go into the release and into `SHA256SUMS.desktop`.
+- The archives keep the names of the Electron macOS archives and hold `chalk.app/Contents/MacOS/chalk`. An installed Electron app on macOS updates to the native app through its own updater, and the same signed table and key verify it.
+- The release job needs `native-macos`.
+- The latest mark needs both desktop jobs to succeed, or both to be skipped.
+- The release body says that the macOS app is native, signed with Developer ID, and notarized. It also says that the app needs macOS 26 and opens normally. When the app replaces the Electron app, a user signs in once again.
+- The release body also says that on a Mac below macOS 26 the update leaves an app that does not start. The user renames `chalk.app.old` back to `chalk.app`.
+
+### Parity review
+
+| Item | State |
+|---|---|
+| Window position | Built. The owner checked it. |
+| Close hides the window, and calls and messages continue | Built. The owner checked it. |
+| Menu bar item (Open chalk, Switch Server…, update entries, Quit chalk) | Built. The owner checked it. |
+| Dock click shows the window | Built. The owner checked it. |
+| View menu (Reload Page, Actual Size, Zoom In, Zoom Out), zoom saved | Built. The owner checked it. |
+| Spelling and Grammar, on by default | Built. The owner checked it. |
+| Print | Built. The owner checked it in the running app. |
+| Idle and screen-lock away detection | Built. The owner checked it. |
+| Notification Center banners, and a click opens the channel | Built. The owner checked it. The banner icon is open (see "Gaps"). |
+| Dock badge, and a count next to the menu bar icon | Built. The owner checked it. |
+| Downloads to the Downloads folder | Built. The owner checked it. |
+| File upload | Built. The owner checked it. |
+| External links open in the default browser | Built. The owner checked it. |
+| Camera, microphone, and screen share | Built. The owner checked it. |
+| Server list, with Command-Shift-S or the menu | Built. The owner checked it. |
+| Self-update (daily check, background preparation, Restart to Update, Roll Back to the Previous Version…, release key, same-team Developer ID check before the swap) | Built. The owner checked an update and a rollback. A release update is open. |
+| Page recovery after repeated crashes | Built. |
+
+The owner built and checked the features in the running app from 1 December 2026 to 3 December 2026.
+
+### Gaps against Electron on macOS
+
+- The app has no switch that turns off close to tray. On the Mac, a close that keeps the app running is standard.
+- The app has no switch that turns off the daily update check. Electron had both switches on its server picker page.
+- The app has no `--server` launch argument.
+- Passkeys do not work in the app. The page says so, and the user must use a browser.
+- The banner icon question stays open. The banner shows a generic icon on the development Mac of the owner. The next test is the first notarized release on a clean Mac.
+- If the folder of the app is not writable, the app offers the download and does not install.
+
+### Release notes text, in short
+
+- The macOS app is native, signed with Developer ID, and notarized.
+- It needs macOS 26 and opens normally.
+- When it replaces the Electron app, the user signs in once again with a password and an authenticator code.
+- macOS asks again for camera, microphone, and notifications.
+- Local settings of that device start fresh, and so do the pinned contact identities.
+- The servers of the Electron app come along.
+- Roll Back to the Previous Version… returns to the Electron app once.
+
+### Code additions
+
+- `ios/chalkMac/ElectronMigration.swift` is new. It reads the Electron `desktop.json`. `servers(fromConfig:)` returns the server that Electron opened last first, then the others, each through `ServerAddress.normalize`.
+- `importServers(into:config:)` runs once, with the settings key `electronServersImported`. It runs only when the native app has no server list. It runs at the first start, before the app model reads the list, in `chalkMacApp.init`. The test host does not run it.
+- `isElectron(_:)` checks that `CFBundleIdentifier` is `org.chalk.desktop`.
+- `skip(_:config:)` writes `skippedVersion` and `notifiedVersion` into `desktop.json` and keeps every other key.
+- `rollBack` in `MacUpdateController.swift` first writes the native version as skipped, if `chalk.app.old` is the Electron app. Electron then does not offer that version again.
+- `ElectronMigrationTests` has 4 tests in `ios/chalkMacTests/MacUpdateTests.swift`. On the Mac the macOS suite passed 104 tests in 21 suites.
+
+### Rehearsal of 3 December 2026
+
+The rehearsal ran on the Mac of the owner, before the tag.
+
+- Setup: a throwaway Ed25519 key, and a Developer ID signed native 0.15.0 (universal), packed with `tools/macos-native-package.sh`. `SHA256SUMS.desktop` came from `shasum -a 256`, and `openssl pkeyutl -sign -rawin` signed it, which is the command of the release job. A `latest` answer for v0.15.0 and all files came from 127.0.0.1:8765.
+- A copy of the installed Electron app 0.12.4 ran from `~/chalk-rehearsal`, with `--insecure --update-api --update-base --update-key` (the test hooks of phase 105-2). The real `/Applications/chalk.app` stayed unchanged.
+- Result, every step as planned: Electron got `latest`, the table, the signature, and the arm64 zip, and checked them. It showed "chalk 0.15.0 is ready to install".
+- Restart now swapped the bundles and started the native 0.15.0. It opened the server of the owner and the user was signed in. The native settings already had a server list from earlier runs, so the import did not run.
+- Roll Back to the Previous Version… in the native app started Electron 0.12.4 again. Electron removed the rejected native bundle at its start. `desktop.json` held `skippedVersion` 0.15.0, with the server and `last` unchanged.
+- The rehearsal copy shares `desktop.json` with the real app. Afterwards the developer removed the skip from the real file and restored its `notifiedVersion`.
+
+### Not checked
+
+- The first GitHub run of `native-macos` with signing and notarization.
+- A real update of the native app from a release. The rehearsal used a local feed.
+- Item 17: a `/Applications` folder that is not writable. The folder of the owner is writable.
+- The server import on a Mac whose native settings are empty. Tests cover it.
+- macOS below 26. The owner accepted this.
 
 ## Paperwork
 

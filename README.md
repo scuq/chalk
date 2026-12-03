@@ -105,9 +105,9 @@ Everything here is built and released. Features that are off by default say so.
   bar, a call view with a camera flip button, and a screen wake lock. A long
   press on a row opens a sheet. Some checks on a real phone are still open (see
   [docs/open-items.md](docs/open-items.md)).
-- **Desktop app**: an Electron app for Windows, macOS and Linux with a tray,
-  close to tray, a system default browser for links, OS-level away detection,
-  and signed self-update. See [Desktop app](#desktop-app).
+- **Desktop app**: an Electron app for Windows and Linux and a native app for
+  macOS, with a tray or menu bar item, close to tray, a system default browser
+  for links, OS-level away detection, and signed self-update. See [Desktop app](#desktop-app).
 - **Look and feel**: fifteen themes (five light, ten dark), four bundled
   monospace fonts with sans and serif, text-size steps, a full-window width,
   a resizable sidebar and message box, hidden scrollbars as an option, per-user
@@ -289,18 +289,24 @@ rather than putting the site back in front of users mid-repair.
 
 chalk also ships as a desktop app for **Windows, macOS and Linux** (phase
 104, record in [docs/phases/PHASE-104-DESKTOP.md](docs/phases/PHASE-104-DESKTOP.md)).
-It is an Electron shell around your server's own page — nothing of chalk is
-bundled into it, so it is always exactly as current as the server it opens —
-plus the things a browser tab cannot do:
+On Windows and Linux it is an Electron shell. On macOS it is a native app
+(phase 138, record in [docs/phases/PHASE-138-MACOS.md](docs/phases/PHASE-138-MACOS.md)),
+a SwiftUI shell with a `WKWebView`, like the iOS app. Each one is a shell around
+your server's own page — nothing of chalk is bundled into it, so it is always
+exactly as current as the server it opens — plus the things a browser tab
+cannot do:
 
 - **links open in your system default browser**, whatever the app is built on;
 - **close to tray**: closing the window keeps chalk connected, notifications
-  keep arriving, the tray icon brings it back; *Quit* is in the tray and the menu;
+  keep arriving, the tray icon (on macOS, the menu bar item) brings it back;
+  *Quit* is in the tray and the menu;
 - **away detection that sees the whole desktop** (how long since you touched
   the machine, and the screen lock on Windows and macOS), with no browser
   permission prompt;
 - calls, screen sharing (its own picker), passkeys, notifications and the
-  output-device picker work as in Chrome, because it *is* Chromium.
+  output-device picker work as in Chrome on Windows and Linux, because the
+  Electron shell *is* Chromium. On macOS, calls, screen sharing and
+  notifications work, and passkeys do not (see below).
 
 **Download.** Every release carries `chalk-desktop-<version>-<os>-<arch>`
 archives — `windows-x64`/`windows-arm64` (zip), `macos-arm64`/`macos-x64`
@@ -308,17 +314,26 @@ archives — `windows-x64`/`windows-arm64` (zip), `macos-arm64`/`macos-x64`
 `SHA256SUMS.desktop`, which is cosign keyless-signed like the other assets.
 Unpack anywhere and run `chalk`; it asks for your server the first time
 (`https://…` only — the session cookie is `Secure`), remembers it, and
-`Ctrl/Cmd+Shift+S` switches. `chalk --server https://chat.example.org` skips
-the picker.
+`Ctrl/Cmd+Shift+S` switches. On Windows and Linux, `chalk --server
+https://chat.example.org` skips the picker. The macOS app has no `--server`
+argument.
 
 - **Windows** warns about an unknown publisher: the exe is signed with
   chalk's own self-signed certificate (`chalk-codesign.cer` is in the zip;
   import it into *Trusted Publishers* to silence SmartScreen). Toasts are
   attributed to "chalk" only after an installer exists; until then they say
   Electron.
-- **macOS** is not notarized (no Apple developer account): the first launch
-  needs right-click → *Open*. Passkeys need a native module the shell does
-  not have yet; password + TOTP works.
+- **macOS** needs macOS 26 or later. The app is signed with a Developer ID
+  and notarized, so it opens normally, with no right-click → *Open*. Passkeys
+  do not work in the app (the page says so): use a browser for a passkey.
+  Password + TOTP works. When the native app replaces an installed Electron
+  app, you sign in once again with your password and authenticator code,
+  because the Electron app's local storage does not carry over. That includes
+  the local settings of that device, such as sound and theme choices, and
+  the pinned contact identities. macOS asks again for camera, microphone and
+  notifications. The servers of the Electron app come along, so you do not
+  type the address again. *Roll Back to the Previous Version…* returns to the
+  Electron app.
 - **Linux** needs a tray host for the icon (KDE, XFCE, MATE have one; GNOME
   needs an AppIndicator extension — without it the window still hides on
   close and comes back by launching `chalk` again). `chalk
@@ -332,15 +347,24 @@ ever installed) and unpacked *beside* the running version; a dialog, the tray
 and the *chalk* menu then offer **Restart to update**, which starts the new
 version and drops the old one on its next start. Your unpacked copy is never
 modified; the new version lands next to it (or under the app's data directory
-if that place is read-only). On macOS the new `chalk.app` replaces the old
-one at the same path, so a Dock pin keeps working. Wherever verification is
-not possible, the app only tells you and links to the release page.
+if that place is read-only). On macOS the native app updates the same way: it
+checks the same signed table with the same release key, prepares the update in
+the background, and offers **Restart to Update**. It also checks that the new
+app has a Developer ID signature of the same team before it swaps. The new
+`chalk.app` replaces the old one at the same path, so a Dock pin keeps working.
+If the folder of the app is not writable, the macOS app offers the download
+and does not install. Installed Electron apps on macOS update to the native
+app through their own updater. Wherever verification is not possible, the
+app only tells you and links to the release page.
 The version you came from is kept, and *Roll back to the previous version…*
 in the *chalk* menu takes you back (that release is then never offered
-again; the next one is). *Check for updates…* is in the menu and the tray.
-Both switches — close-to-tray and the daily check — are on the server picker
-page (`Ctrl/Cmd+Shift+S`) under *Preferences*, or in `desktop.json` under the
-app's config directory (`chalk-desktop/`).
+again; the next one is). On macOS the entry is *Roll Back to the Previous
+Version…*. *Check for updates…* is in the menu and the tray.
+On Windows and Linux, both switches — close-to-tray and the daily check — are
+on the server picker page (`Ctrl/Cmd+Shift+S`) under *Preferences*, or in
+`desktop.json` under the app's config directory (`chalk-desktop/`). The
+macOS app has neither switch: a close always keeps the app running, and the
+daily check always runs.
 
 ## Architecture
 

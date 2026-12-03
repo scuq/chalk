@@ -214,9 +214,9 @@ jobs:
   # The Electron shell from desktop/, one runner per OS, both CPU
   # architectures per runner (@electron/packager fetches the other arch's
   # Electron). Windows exes are Authenticode-signed with the repo's
-  # self-signed certificate when the secrets exist (tools/make-signing-cert.sh);
-  # macOS is unsigned/ad-hoc (no Apple developer account -- README says how to
-  # open it). A desktop failure must not block the server release: the
+  # self-signed certificate when the secrets exist (tools/make-signing-cert.sh).
+  # 138-11a: macOS is the native app of the native-macos job, no longer Electron.
+  # A desktop failure must not block the server release: the
   # release job tolerates missing desktop artifacts.
   # 144-1: the job is skipped only on a clear "false" from the changes job.
   desktop:
@@ -227,7 +227,6 @@ jobs:
       matrix:
         include:
           - { os: linux,   runner: ubuntu-latest,  archs: "x64 arm64" }
-          - { os: macos,   runner: macos-latest,   archs: "arm64 x64" }
           - { os: windows, runner: windows-latest, archs: "x64 arm64" }
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -317,23 +316,6 @@ jobs:
             tar czf "../dist-desktop/chalk-desktop-$V-linux-$arch.tar.gz" -C out "chalk-linux-$arch"
           done
 
-      - name: Archive (macos)
-        if: matrix.os == 'macos'
-        shell: bash
-        run: |
-          set -euo pipefail
-          V="${GITHUB_REF_NAME#v}"
-          mkdir -p ../dist-desktop
-          for arch in ${{ matrix.archs }}; do
-            # Ad-hoc signature: no Apple identity, but a valid seal, which is
-            # what Apple Silicon requires to run at all and what the
-            # self-updater's bundle swap (105-3) preserves by never touching
-            # the bundle's contents.
-            codesign --force --deep --sign - "out/chalk-darwin-$arch/chalk.app"
-            codesign --verify --deep --strict "out/chalk-darwin-$arch/chalk.app"
-            ditto -c -k --keepParent "out/chalk-darwin-$arch/chalk.app" "../dist-desktop/chalk-desktop-$V-macos-$arch.zip"
-          done
-
       - name: Archive (windows)
         if: matrix.os == 'windows'
         shell: pwsh
@@ -353,10 +335,10 @@ jobs:
           if-no-files-found: error
 
   # 138-9a: the native macOS app (ios/chalkMac), one universal build.
-  # It runs on the same gate as the Electron jobs. Until 138-11a its archives
-  # stay a workflow artifact: the name native-macos keeps them out of the
-  # desktop-* download of the release job, because the archive names are the
-  # names of the Electron macOS archives. The release does not wait for it.
+  # It runs on the same gate as the Electron jobs.
+  # 138-11a: its archives replace the Electron macOS archives under the same
+  # names, so installed Electron apps update to it. The artifact name
+  # desktop-macos puts them into the desktop-* download of the release job.
   # 138-9b: with the MACOS_* secrets the app gets a Developer ID signature and
   # a stapled notarization ticket. Without them (for example in a fork) the
   # job builds the ad-hoc app of 138-9a.
@@ -452,17 +434,17 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/devid.p12"
 
-      - name: Keep the archives as a workflow artifact
+      - name: Upload the archives for the release job
         uses: actions/upload-artifact@v4
         with:
-          name: native-macos
+          name: desktop-macos
           path: dist-native/*
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
 
   # ---- One Release carrying all of it -------------------------------------
   release:
-    needs: [image, binaries, desktop]
+    needs: [image, binaries, desktop, native-macos]
     # The desktop job may fail or be skipped without holding the server
     # release hostage; image and binaries must both have succeeded.
     if: always() && needs.image.result == 'success' && needs.binaries.result == 'success'
@@ -535,7 +517,8 @@ jobs:
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-          DESKTOP: ${{ needs.desktop.result }}
+          # 138-11a: the desktop archives come from two jobs, and both must agree.
+          DESKTOP: ${{ needs.desktop.result == needs.native-macos.result && needs.desktop.result || 'failure' }}
         run: |
           set -euo pipefail
           base=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) || base=""
@@ -570,7 +553,7 @@ jobs:
 
             **Desktop app**: ${{ steps.latest.outputs.note }}
 
-            Desktop archives (`chalk-desktop-<version>-<os>-<arch>`): Windows and Linux x64/arm64, macOS Apple Silicon and Intel. Unpack and run `chalk` — it asks for your server on first start. Windows warns about an unknown publisher (self-signed; `chalk-codesign.cer` is in the zip), macOS needs right-click → Open the first time. Details in the README under "Desktop app". Sums in `SHA256SUMS.desktop`, keyless-signed like the rest.
+            Desktop archives (`chalk-desktop-<version>-<os>-<arch>`): Windows and Linux x64/arm64, macOS Apple Silicon and Intel. Unpack and run `chalk` — it asks for your server on first start. Windows warns about an unknown publisher (self-signed; `chalk-codesign.cer` is in the zip). The macOS app is native, signed with Developer ID and notarized, needs macOS 26, and opens normally; when it replaces the Electron app, you sign in once again with password and authenticator code. On a Mac below macOS 26, the update leaves an app that does not start. Rename chalk.app.old back to chalk.app. Details in the README under "Desktop app". Sums in `SHA256SUMS.desktop`, keyless-signed like the rest.
 
             **App image** (chalkd + web bundle):
             `${{ env.IMAGE }}:${{ needs.image.outputs.version }}`

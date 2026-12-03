@@ -12,7 +12,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- A native Mac app. It opens without right-click and Open, because it is signed with a Developer ID and notarized by Apple. It needs macOS 26 or later. A close hides the window, and calls and messages continue. A menu bar item shows a count and has Open chalk, Switch Server…, the update entries, and Quit chalk. Notification Center shows your chalk notifications, and a click opens the channel. The Dock shows the count of unread items. Away detection, print, spell check, zoom, downloads, file upload, camera, microphone, and screen share work. The app updates itself and can roll back to the previous version. Passkeys do not work in the app. Use a browser for a passkey.
+
 ### Changed
+- Breaking: The Mac app is now a native app. Electron no longer builds it. It needs macOS 26 or later. An installed Electron app on a Mac updates to it by itself. If the Mac app has no servers yet, it takes over the servers of the Electron app, so you do not type the address again. Then sign in once again with your password and authenticator code. Allow camera, microphone, and notifications again. Local settings of that Mac, such as sound and theme choices, start fresh. The pinned contact identities also start fresh. To go back to the Electron app once, select Roll Back to the Previous Version… in the chalk menu.
 - iOS app: passkey buttons now give way to a note that passkeys work only in a browser. Before, the app showed "passkey creation was cancelled."
 
 ### Fixed
