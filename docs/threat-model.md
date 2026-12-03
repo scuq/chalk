@@ -461,6 +461,9 @@ gated on a signature, not on where the bytes came from:
   exists, here is the link" — never to a retry with weaker checks, never to
   a silent install. No pinned key (a fork, or this repo before the key is
   made) means the app never installs anything.
+- The native macOS app (phase 138) checks the same signed table with the same
+  key. When it ships in slice 138-11a, it also checks before the swap that the
+  new bundle has a valid code signature from the same team as the running app.
 - **What this trusts:** scuq's release key. Compromise of that key, of the
   CI secret holding it, or of the machine that generated it is compromise
   of every desktop that updates. GitHub itself is *not* trusted: release
