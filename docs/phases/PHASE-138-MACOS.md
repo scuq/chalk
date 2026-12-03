@@ -746,6 +746,7 @@ Open:
   - A restart of `usernoted` and `iconservicesagent`.
   - Removing chalk from **System Settings** > **Notifications**, and allowing it again.
   - Unregistering more than 20 stale registrations under `at.73c.chalk` (iOS simulator apps, iOS device builds, iOS archives, and old Mac test builds). The developer kept every file. Launch Services then held only the Debug build.
+- Observation of 3 December 2026. Under `at.73c.chalk`, only the Debug build (in Xcode's DerivedData) is registered. The macOS permission prompt for notifications shows the right icon. The chalk row in **System Settings** > **Notifications** shows the generic placeholder. The banners also show it. The prompt takes the icon from the running app. The settings row and the banners come from the notification service, which finds the app by its bundle identifier. So the icon files are right, and the open question is how the notification service finds the app. Two causes are possible. Neither is proven. One is a registration of the notification service from the time the small icons were noise. The other is a build in DerivedData instead of `/Applications`.
 - The earlier theory was that Notification Center resolves the identifier to another copy. This theory is weaker now, because Launch Services resolved the identifier to the right bundle and the placeholder stayed.
 - Not tried: clearing the system icon cache on disk. It needs `sudo` and a restart.
 - Open question: what macOS 26 expects of an app icon in notifications.
