@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slices 138-8, 138-9b, 138-10, 138-11a, and 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slice 138-9b is built. The owner ran its command lines on the Mac on 3 December 2026, and Apple accepted the notarization. No run on GitHub exists yet (see "Slice 138-9b"). Slices 138-8, 138-10, 138-11a, and 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -175,10 +175,11 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 
 Developer ID certificate:
 
-- The certificate comes from the paid account of the iOS app. It is not created yet. On 3 December 2026 the keychain of the Mac build host held only an Apple Development identity.
-- The Developer ID Application certificate is new, because the Apple Development and distribution certificates of iOS cannot sign this app. The Account Holder creates it one time (check on the Apple site before 138-9b).
-- The owner exports the certificate as a `.p12` file and stores it as a release secret. The key must have a backup, because Apple limits the number of these certificates (check on the Apple site before 138-9b).
-- `notarytool` uses an App Store Connect API key of the same team. The owner stores it as a release secret. No Apple secret exists in the workflows now.
+- The certificate comes from the paid account of the iOS app. The owner created it on 3 December 2026, before slice 138-9b. Before that day the keychain of the Mac build host held only an Apple Development identity.
+- The Developer ID Application certificate is new, because the Apple Development and distribution certificates of iOS cannot sign this app.
+- The owner exports the certificate with its private key as a `.p12` file. The owner stores it as the release secrets `MACOS_DEVID_P12_B64` (the file in base64) and `MACOS_DEVID_P12_PASSWORD`. The backup of the `.p12` file is the owner's, because Apple limits the number of these certificates.
+- `notarytool` uses an App Store Connect API key of the same team. The owner stores it as the release secrets `MACOS_NOTARY_KEY_B64` (the `.p8` file in base64), `MACOS_NOTARY_KEY_ID`, and `MACOS_NOTARY_ISSUER_ID`.
+- The owner stored all five secrets on 3 December 2026.
 - The team and the identifier `at.73c.chalk` stay the same, so the same App ID can serve slice 138-8.
 
 Rejected:
@@ -198,7 +199,7 @@ Rejected:
 ## Slices
 
 The paid Apple Developer account is active, and phase 136-5b uploaded the first TestFlight build with it (see PHASE-136-IOS.md).
-No account blocks any slice, but the Developer ID certificate and an App Store Connect API key must exist before slice 138-9b.
+No account blocks any slice. The Developer ID certificate and the App Store Connect API key exist since 3 December 2026.
 
 Milestone A: Electron is gone from macOS.
 
@@ -211,10 +212,10 @@ Milestone A: Electron is gone from macOS.
 | 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | built, checked in the running app on 3 December 2026 |
 | 6 | 138-4a | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change. | built, checked in the running app on 3 December 2026, except a second device that sees the owner as away |
 | 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | built, checked in the running app on 3 December 2026 for Settings only (see "Slice 138-4b") |
-| 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | built, checked in the running app on 3 December 2026. Open: the banner shows a generic icon (see "Slice 138-5") |
+| 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | built, checked in the running app on 3 December 2026. Open: the banner shows a generic icon. The signed build of slice 138-9b now exists for the test (see "Slice 138-5") |
 | 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread count. | built, checked in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6") |
 | 10 | 138-9a | The macOS build job in `release.yml`, the packaging script `tools/macos-native-package.sh`, and the change to `tools/desktop-changed.sh`. The archives have an ad-hoc signature. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | built, checked on the Mac build host on 3 December 2026. Not checked: a run on GitHub (see "Slice 138-9a") |
-| 11 | 138-9b | Developer ID signature, notarization with `notarytool`, stapling, and the release secrets. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | not started. Waits for the Developer ID Application certificate and an App Store Connect API key |
+| 11 | 138-9b | Developer ID signature, notarization with `notarytool`, stapling, and the release secrets. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | built, checked on the Mac on 3 December 2026. Not checked: a run on GitHub (see "Slice 138-9b") |
 | 12 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
 | 13 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
 | 14 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
@@ -741,6 +742,8 @@ Open:
 - A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9b.
 - The notification settings of the Mac app show "this browser cannot receive push." The text is true, but it names a browser. Slice 138-8 words it for the app.
 
+Update of 3 December 2026: slice 138-9b made a Developer ID signed build. The owner can install it in `/Applications` and test the banner icon with it. This test is not done.
+
 ## Slice 138-6
 
 Status: built. The owner checked it in the running app on 3 December 2026.
@@ -827,6 +830,43 @@ Not checked:
 
 - A run of the job on GitHub. It runs only on a `v*` tag, or on a dispatch at a tag.
 - Xcode 27 on the runner image.
+
+## Slice 138-9b
+
+Status: built. The owner ran its command lines on the Mac on 3 December 2026, and they passed. No run of the job on GitHub exists yet.
+
+Design:
+
+- The job `native-macos` has the job variable `SIGNED`. It is `true` when the secret `MACOS_DEVID_P12_B64` is set. Without the secrets, for example in a fork, the job builds the ad-hoc app of slice 138-9a.
+- A step imports the `.p12` file into a keychain for this job only. The keychain has a random password, it is unlocked, it has a partition list for `codesign`, and it is in the search list.
+- The build signs with "Developer ID Application", manual style, and the team. The flag `OTHER_CODE_SIGN_FLAGS` adds `--timestamp` and the job keychain.
+- The build sets `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO`. Xcode adds the entitlement `com.apple.security.get-task-allow` by default, and the Release build of slice 138-9a had it. Notarization refuses that entitlement.
+- A step decodes the `.p8` file and runs `tools/macos-notarize.sh <app>`. The script reads `NOTARY_KEY` (the path of the `.p8` file), `NOTARY_KEY_ID`, and `NOTARY_ISSUER_ID`.
+- The script checks the variables and that the key file is readable. It zips the app with `ditto` and runs `notarytool submit --wait --timeout 45m` with JSON output. It prints the id and the status.
+- If the status is not `Accepted`, the script prints the log of Apple and exits with code 1. Otherwise it runs `stapler staple` and `stapler validate`.
+- The package step sets `NOTARIZED=1`. `tools/macos-native-package.sh` then also requires a valid stapled ticket (`stapler validate`), a Gatekeeper accept (`spctl --assess --type execute`), and no `get-task-allow` entitlement.
+- A last step runs always. It deletes the keychain and the key files.
+- The archives stay the workflow artifact `native-macos` until slice 138-11a. The change set has no CHANGELOG bullet, because nothing is published.
+
+The check. On 3 December 2026 the owner ran the same command lines in Terminal on the Mac, and the version was 0.15.0:
+
+- The Developer ID signed universal build succeeded.
+- Apple accepted the notarization. `stapler staple` and `stapler validate` passed.
+- The strict packaging made two archives of 839 KB each.
+- The developer then read the app over SSH. The signature has the team identifier, the hardened runtime, and a secure timestamp. `spctl` says "accepted, source=Notarized Developer ID".
+- A missing key file now stops the script with its own message. Before, the script said that Apple did not accept the app.
+
+Setup notes:
+
+- The first import of the certificate in the Keychain Access interface failed with error -25294 (`errSecNoSuchKeychain`). An import into the login keychain worked.
+- In a Terminal whose active developer directory is the Command Line Tools, `xcodebuild`, `notarytool`, and `stapler` need `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+
+Not checked:
+
+- A run of the job on GitHub. It runs only on a `v*` tag.
+- Xcode 27 on the runner image.
+- The keychain steps on a runner.
+- The banner icon of slice 138-5 with the signed app in `/Applications`.
 
 ## Paperwork
 

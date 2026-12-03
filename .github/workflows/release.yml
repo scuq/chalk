@@ -357,11 +357,15 @@ jobs:
   # stay a workflow artifact: the name native-macos keeps them out of the
   # desktop-* download of the release job, because the archive names are the
   # names of the Electron macOS archives. The release does not wait for it.
-  # No Developer ID signature yet (138-9b): the build has an ad-hoc seal.
+  # 138-9b: with the MACOS_* secrets the app gets a Developer ID signature and
+  # a stapled notarization ticket. Without them (for example in a fork) the
+  # job builds the ad-hoc app of 138-9a.
   native-macos:
     needs: changes
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.desktop != 'false' }}
     runs-on: macos-latest
+    env:
+      SIGNED: ${{ secrets.MACOS_DEVID_P12_B64 != '' }}
     defaults:
       run:
         working-directory: ios
@@ -382,19 +386,71 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
 
+      # 138-9b: a keychain for this job only. The last step deletes it.
+      - name: Import the Developer ID certificate
+        if: env.SIGNED == 'true'
+        shell: bash
+        env:
+          P12_B64: ${{ secrets.MACOS_DEVID_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_DEVID_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          kc="$RUNNER_TEMP/sign.keychain-db"
+          kcpw=$(openssl rand -hex 24)
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          printf '%s' "$P12_B64" | base64 --decode > "$RUNNER_TEMP/devid.p12"
+          security import "$RUNNER_TEMP/devid.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/devid.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$kc"
+
       - name: Build (universal, version from the tag)
         shell: bash
         run: |
           set -euo pipefail
+          if [ "$SIGNED" = true ]; then
+            # Xcode adds the get-task-allow entitlement by default, and notarization refuses it.
+            # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO stops Xcode from adding it.
+            sign=(CODE_SIGN_IDENTITY="Developer ID Application" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=6X9SR4MVJ7
+                  CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $RUNNER_TEMP/sign.keychain-db")
+          else
+            sign=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+          fi
           xcodebuild build -project chalk.xcodeproj -scheme chalkMac -configuration Release \
             -destination "generic/platform=macOS" -derivedDataPath "$RUNNER_TEMP/dd" \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION=1 \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+            "${sign[@]}"
+
+      - name: Notarize and staple
+        if: env.SIGNED == 'true'
+        shell: bash
+        env:
+          NOTARY_KEY_B64: ${{ secrets.MACOS_NOTARY_KEY_B64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          export NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+          printf '%s' "$NOTARY_KEY_B64" | base64 --decode > "$NOTARY_KEY"
+          ../tools/macos-notarize.sh "$RUNNER_TEMP/dd/Build/Products/Release/chalkMac.app"
 
       - name: Package
         shell: bash
-        run: ../tools/macos-native-package.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/dd/Build/Products/Release/chalkMac.app" ../dist-native
+        run: |
+          set -euo pipefail
+          [ "$SIGNED" = true ] && export NOTARIZED=1
+          ../tools/macos-native-package.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/dd/Build/Products/Release/chalkMac.app" ../dist-native
+
+      - name: Remove the keychain and the API key
+        if: always() && env.SIGNED == 'true'
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/sign.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/devid.p12"
 
       - name: Keep the archives as a workflow artifact
         uses: actions/upload-artifact@v4

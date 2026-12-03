@@ -11,6 +11,12 @@
 # - CFBundleShortVersionString is not the version.
 # - codesign --verify --deep --strict fails.
 #
+# 138-9b: With NOTARIZED=1 the script also stops in three more cases:
+# - The app has no valid stapled ticket.
+# - Gatekeeper does not accept the app.
+# - The app has the get-task-allow entitlement.
+# The release job sets NOTARIZED=1 when it signs the app.
+#
 # 138-9a: The app is universal, so both archives hold the same chalk.app.
 # The Electron updater unpacks the archive with ditto and needs chalk.app/Contents/MacOS/chalk.
 set -euo pipefail
@@ -38,6 +44,12 @@ shown=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$bundle/
 [ "$shown" = "$version" ] || fail "the bundle has version $shown, not $version"
 # The rename of the bundle directory does not change its contents, so the seal stays valid.
 codesign --verify --deep --strict "$bundle" || fail "the code signature of the bundle is not valid"
+if [ "${NOTARIZED:-}" = 1 ]; then
+  xcrun stapler validate "$bundle" >/dev/null || fail "the bundle has no valid stapled ticket"
+  spctl --assess --type execute "$bundle" || fail "Gatekeeper does not accept the bundle"
+  ! codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q get-task-allow ||
+    fail "the bundle has the get-task-allow entitlement"
+fi
 
 mkdir -p "$out"
 for arch in arm64 x64; do
