@@ -94,6 +94,12 @@ struct MainWindowReader: NSViewRepresentable {
 
 /// 138-3: The window stays when it is hidden. A click on the Dock icon shows it again, and a close never quits the app.
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // 138-5: The tests replace Notification Center, so the test host does not start it.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        MainActor.assumeIsolated { MacNotifier.shared.start() }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // If no main window exists, SwiftUI opens one.
         !MainActor.assumeIsolated { MainWindow.shared.show() }

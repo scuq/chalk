@@ -44,10 +44,18 @@ struct MacWebView: NSViewRepresentable {
             contentWorld: .page, name: MacShellMark.handlerName)
         config.userContentController.addUserScript(WKUserScript(
             source: MacShellMark.bundleScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        // 138-5: The page notifications become Notification Center banners.
+        config.userContentController.addScriptMessageHandler(
+            NotifyBridge(serverOrigin: context.coordinator.serverOrigin, notifier: { MacNotifier.shared }),
+            contentWorld: .page, name: MacNotifyScript.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacNotifyScript.script(permission: MacNotifier.shared.permission),
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         page?.attach(view)
         MacIdle.shared.attach(view)
+        MacNotifier.shared.attach(view)
         view.load(URLRequest(url: server))
         return view
     }

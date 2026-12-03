@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Testing
+import UserNotifications
 import WebKit
 @testable import chalkMac
 
@@ -277,5 +278,176 @@ struct MacIdleTests {
     @Test func systemReadGivesAPlausibleState() {
         let state = MacIdle.shared.read()
         #expect(state.idleMs >= 0)
+    }
+}
+
+/// Stands in for Notification Center, so the tests show no permission prompt and no banner.
+@MainActor
+private final class FakeNotifier: Notifier {
+    var permission: String
+    var answer: String
+    var shown: [(id: String, title: String, body: String, tag: String, silent: Bool)] = []
+    var closed: [String] = []
+
+    init(permission: String, answer: String = "granted") {
+        self.permission = permission
+        self.answer = answer
+    }
+
+    /// The permission of the system, which can differ from the one in the script.
+    var system: String?
+
+    func currentPermission() async -> String {
+        if let system { permission = system }
+        return permission
+    }
+
+    func requestPermission() async -> String {
+        permission = answer
+        return permission
+    }
+
+    var refuse = false
+
+    func show(id: String, title: String, body: String, tag: String, silent: Bool, from view: WKWebView) async -> Bool {
+        shown.append((id, title, body, tag, silent))
+        return !refuse
+    }
+
+    func close(id: String) { closed.append(id) }
+}
+
+@MainActor
+struct MacNotifyTests {
+    private let server = "https://chat.example.org"
+
+    private func page(origin: String? = nil, notifier: FakeNotifier) async throws -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(
+            NotifyBridge(serverOrigin: server, notifier: { notifier }), contentWorld: .page, name: MacNotifyScript.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacNotifyScript.script(permission: notifier.permission),
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        let view = WKWebView(frame: .init(x: 0, y: 0, width: 200, height: 100), configuration: config)
+        view.loadHTMLString("<p>page</p>", baseURL: URL(string: (origin ?? server) + "/"))
+        for _ in 0..<50 where view.isLoading || view.url == nil { try await Task.sleep(for: .milliseconds(100)) }
+        return view
+    }
+
+    private func js(_ view: WKWebView, _ body: String) async throws -> Any? {
+        try await view.callAsyncJavaScript(body, contentWorld: .page)
+    }
+
+    @Test func pageGetsTheShimWithThePermission() async throws {
+        let view = try await page(notifier: FakeNotifier(permission: "granted"))
+        #expect(try await js(view, "return 'Notification' in window && Notification.permission") as? String == "granted")
+        #expect(try await js(view, "Notification = null; return typeof Notification") as? String == "function")
+    }
+
+    @Test func aNotificationBecomesABanner() async throws {
+        let notifier = FakeNotifier(permission: "granted")
+        let view = try await page(notifier: notifier)
+        _ = try await js(view, """
+            window.events = [];
+            const n = new Notification("#general", { body: "hello", tag: "chalk-ch-1", silent: true });
+            n.onshow = () => window.events.push("show");
+            return 1
+            """)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(notifier.shown.count == 1)
+        #expect(notifier.shown.first?.title == "#general")
+        #expect(notifier.shown.first?.body == "hello")
+        #expect(notifier.shown.first?.tag == "chalk-ch-1")
+        #expect(notifier.shown.first?.silent == true)
+        #expect(try await js(view, "return window.events.join()") as? String == "show")
+    }
+
+    @Test func noBannerWithoutPermission() async throws {
+        let notifier = FakeNotifier(permission: "default")
+        let view = try await page(notifier: notifier)
+        _ = try await js(view, """
+            window.events = [];
+            const n = new Notification("t"); n.onerror = () => window.events.push("error"); return 1
+            """)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(notifier.shown.isEmpty)
+        #expect(try await js(view, "return window.events.join()") as? String == "error")
+    }
+
+    @Test func pageGetsTheCurrentPermissionAtLoad() async throws {
+        let notifier = FakeNotifier(permission: "default")
+        notifier.system = "granted"
+        let view = try await page(notifier: notifier)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await js(view, "return Notification.permission") as? String == "granted")
+    }
+
+    @Test func aRefusedBannerFiresError() async throws {
+        let notifier = FakeNotifier(permission: "granted")
+        notifier.refuse = true
+        let view = try await page(notifier: notifier)
+        _ = try await js(view, """
+            window.events = [];
+            const n = new Notification("t"); n.onerror = () => window.events.push("error"); n.onshow = () => window.events.push("show"); return 1
+            """)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await js(view, "return window.events.join()") as? String == "error")
+    }
+
+    @Test func requestPermissionSettlesWithTheAnswer() async throws {
+        let notifier = FakeNotifier(permission: "default", answer: "denied")
+        let view = try await page(notifier: notifier)
+        #expect(try await js(view, "return await Notification.requestPermission()") as? String == "denied")
+        #expect(try await js(view, "return Notification.permission") as? String == "denied")
+        #expect(try await js(view, """
+            return await new Promise((r) => Notification.requestPermission((p) => r("callback " + p)))
+            """) as? String == "callback denied")
+    }
+
+    @Test func aClickReachesOnclick() async throws {
+        let notifier = FakeNotifier(permission: "granted")
+        let view = try await page(notifier: notifier)
+        _ = try await js(view, """
+            window.clicks = [];
+            window.n = new Notification("t", { tag: "chalk-ch-2" });
+            window.n.onclick = function () { window.clicks.push(this === window.n); }; return 1
+            """)
+        try await Task.sleep(for: .milliseconds(300))
+        let id = try #require(notifier.shown.first?.id)
+        _ = try await view.callAsyncJavaScript("window.__chalkNotifyClick(id); return 1", arguments: ["id": id], contentWorld: .page)
+        #expect(try await js(view, "return JSON.stringify(window.clicks)") as? String == "[true]")
+    }
+
+    @Test func closeRemovesTheBannerOnce() async throws {
+        let notifier = FakeNotifier(permission: "granted")
+        let view = try await page(notifier: notifier)
+        _ = try await js(view, "const n = new Notification('t'); n.close(); n.close(); return 1")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(notifier.closed.count == 1)
+        #expect(notifier.closed.first == notifier.shown.first?.id)
+    }
+
+    @Test func anotherOriginGetsNoBanner() async throws {
+        let notifier = FakeNotifier(permission: "granted")
+        let view = try await page(origin: "https://other.example.org", notifier: notifier)
+        _ = try await js(view, "new Notification('t'); return 1")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(notifier.shown.isEmpty)
+    }
+
+    @Test func aTagReplacesAndAnOldCloseKeepsTheNewBanner() {
+        var registry = NotifyRegistry()
+        #expect(registry.add(id: "n1", tag: "chalk-ch-1") == "chalk-ch-1")
+        #expect(registry.add(id: "n2", tag: "chalk-ch-1") == "chalk-ch-1")
+        #expect(registry.remove(id: "n1") == nil)
+        #expect(registry.remove(id: "n2") == "chalk-ch-1")
+        #expect(registry.add(id: "n3", tag: "") == "chalk-n3")
+    }
+
+    @Test func permissionMapping() {
+        #expect(MacNotifier.pagePermission(.notDetermined) == "default")
+        #expect(MacNotifier.pagePermission(.denied) == "denied")
+        #expect(MacNotifier.pagePermission(.authorized) == "granted")
+        #expect(MacNotifier.pagePermission(.provisional) == "granted")
     }
 }
