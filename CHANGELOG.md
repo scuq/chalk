@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.5 — 4 December 2026 — A bottom bar for the phone
 
 ### Changed
 - On the phone, the conversation list has a bar at the bottom with chats, voice, park, threads, remind, and more. Threads and reminders show counts. Filter, add a friend, and new channel moved into more. The row of icons at the top of the list is gone.
