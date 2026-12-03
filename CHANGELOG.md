@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## v0.14.3 — 3 December 2026 — The native Mac app arrives
+
+### Fixed
+- Release v0.14.2 did not carry the native Mac app, so an installed Mac app stayed on the Electron app. This release brings the native Mac app that v0.14.2 described.
+
 ## v0.14.2 — 3 December 2026 — A native Mac app
 
 ### Added
