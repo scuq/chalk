@@ -34,6 +34,13 @@ import { createHmac } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 
+// 147-2: on the phone, add a friend and new channel sit in the "more" sheet
+// of the bottom bar. On the desktop the sheet does not exist, so the helper does nothing.
+const openMore = async (page) => {
+  const more = page.locator("[data-testid='zucker-more']:visible");
+  if (await more.count()) await more.click();
+};
+
 const BASE = process.env.CHALK_BASE || 'http://localhost:8443';
 const OUT = '/tmp/chalk-probe/';
 rmSync(OUT, { recursive: true, force: true });
@@ -338,7 +345,7 @@ await register(pageB, USER_B);
 
 say('friending');
 await dismissNudge(pageA, 3000);
-await pageA.locator("[data-testid='zucker-add-friend']").click();
+await openMore(pageA); await pageA.locator("[data-testid='zucker-add-friend']").click();
 await pageA.waitForSelector("[data-testid='friends-panel']", { timeout: 8000 });
 await pageA.locator("[data-testid='friends-directory-row']", { hasText: USER_B }).locator("[data-testid='friends-directory-add']").click();
 await pageA.waitForTimeout(700);
@@ -401,7 +408,7 @@ for (let n = 1; n <= 60; n++) await sendText(pageA, `dm ${n}: short line`);
 await backToList();
 
 say(`seeding group ${GROUP} (with two images)`);
-await pageA.locator("[data-testid='zucker-new-channel']").tap();
+await openMore(pageA); await pageA.locator("[data-testid='zucker-new-channel']").tap();
 await pageA.waitForSelector("[data-testid='create-modal']", { timeout: 8000 });
 await pageA.locator("[data-testid='create-modal-name']").fill(GROUP);
 await pageA.locator("[data-testid='friend-picker-item']").first().click();

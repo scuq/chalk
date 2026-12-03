@@ -15,6 +15,13 @@ import { createHmac } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 
+// 147-2: on the phone, add a friend and new channel sit in the "more" sheet
+// of the bottom bar. On the desktop the sheet does not exist, so the helper does nothing.
+const openMore = async (page) => {
+  const more = page.locator("[data-testid='zucker-more']:visible");
+  if (await more.count()) await more.click();
+};
+
 const BASE = process.env.CHALK_BASE || 'http://localhost:8443';
 const OUT = '/tmp/chalk-follow/';
 rmSync(OUT, { recursive: true, force: true });
@@ -173,7 +180,7 @@ const cB=await br.newContext({baseURL:BASE,viewport:{width:1300,height:900}});co
 const cA=await br.newContext({...devices['iPhone 14'],baseURL:BASE});const A=await cA.newPage();
 await register(A,NAME_A);await register(B,NAME_B);await A.waitForTimeout(9000);await B.waitForTimeout(1000);
 await B.locator("[data-testid='sidebar-add-friend']").click();await B.locator("[data-testid='friends-directory-row']",{hasText:'@'+NAME_A}).locator("[data-testid='friends-directory-add']").click();await B.waitForTimeout(800);await B.locator("[data-testid='friends-panel-close']").click();
-await A.locator("[data-testid='zucker-add-friend']:visible").click();await A.locator("[data-testid='friends-tab-pending']").click();await A.locator("[data-testid='friends-action-accept']").first().click();await A.waitForTimeout(800);await A.locator("[data-testid='friends-panel-close']").click();
+await openMore(A); await A.locator("[data-testid='zucker-add-friend']:visible").click();await A.locator("[data-testid='friends-tab-pending']").click();await A.locator("[data-testid='friends-action-accept']").first().click();await A.waitForTimeout(800);await A.locator("[data-testid='friends-panel-close']").click();
 await B.locator("[data-testid='sidebar-new']").click();await B.locator("[data-testid='create-modal-name']").fill('two');await B.locator("[data-testid='friend-picker-item']").first().click();await B.locator("[data-testid='create-modal-submit']").click();await B.waitForTimeout(2500);
 await B.locator("[data-testid='sidebar-list']").getByText('two',{exact:true}).first().click();await B.waitForSelector("[data-testid='composer-input']");
 for(let i=1;i<=40;i++)await sendText(B,'old '+i);

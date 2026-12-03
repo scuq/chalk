@@ -215,9 +215,9 @@ export function ThreadsIcon() {
   );
 }
 
-// 137-10: FilterIcon is a funnel, the filter button of the phone list head,
-// 18px. It replaced a text magnifier. It is decoration. The button carries
-// aria-label "filter conversations".
+// 137-10: FilterIcon is a funnel, the filter item of the more sheet on the
+// phone list (147-2), 18px. It replaced a text magnifier. It is decoration.
+// The item carries the text "filter conversations".
 export function FilterIcon() {
   return (
     <Icon size={18} fine>
@@ -226,8 +226,9 @@ export function FilterIcon() {
   );
 }
 
-// 137-10: AddFriendIcon is a person with a plus, the add a friend button of
-// the phone list head, 18px. It is decoration. The button carries the label.
+// 137-10: AddFriendIcon is a person with a plus, the add a friend item of
+// the more sheet on the phone list (147-2), 18px. It is decoration. The item
+// carries the text.
 export function AddFriendIcon() {
   return (
     <Icon size={18} fine>
@@ -239,15 +240,58 @@ export function AddFriendIcon() {
   );
 }
 
-// 137-10: NewChannelIcon is a speech bubble with a plus, the new channel
-// button of the phone list head, 18px. It is decoration. The button carries
-// the label.
+// 137-10: NewChannelIcon is a speech bubble with a plus, the new channel item
+// of the more sheet on the phone list (147-2), 18px. It is decoration. The
+// item carries the text.
 export function NewChannelIcon() {
   return (
     <Icon size={18} fine>
       <path d="M4 4.5h16v12H10l-4.5 3.5v-3.5H4z" />
       <path d="M12 7.5v6" />
       <path d="M9 10.5h6" />
+    </Icon>
+  );
+}
+
+// 147-3: VoiceIcon is a speaker with two sound waves, the voice tab of the
+// phone bottom bar, 18px. It is decoration. The tab carries the label.
+export function VoiceIcon() {
+  return (
+    <Icon size={18} fine>
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+      <path d="M16 9a4 4 0 0 1 0 6" />
+      <path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" />
+    </Icon>
+  );
+}
+
+// 147-2: ChatsIcon is a speech bubble with two text lines, the chats tab of
+// the phone bottom bar, 18px. It is decoration. The tab carries the label.
+export function ChatsIcon() {
+  return (
+    <Icon size={18} fine>
+      <path d="M5.5 4.5h13A2.5 2.5 0 0 1 21 7v9a2.5 2.5 0 0 1-2.5 2.5H10L5 22v-3.6A2.5 2.5 0 0 1 3 16V7a2.5 2.5 0 0 1 2.5-2.5Z" />
+      <path d="M7 9h10M7 13h7" />
+    </Icon>
+  );
+}
+
+// 147-2: MoreIcon is three horizontal lines, the more tab of the phone
+// bottom bar, 18px. It is decoration. The tab carries the label.
+export function MoreIcon() {
+  return (
+    <Icon size={18} fine>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Icon>
+  );
+}
+
+// 147-2: CloseIcon is an x, the close button of the phone filter bar, 18px.
+// It is decoration. The button carries the label "close the filter".
+export function CloseIcon() {
+  return (
+    <Icon size={18} fine>
+      <path d="M6 6l12 12M18 6L6 18" />
     </Icon>
   );
 }

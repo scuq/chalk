@@ -10986,39 +10986,8 @@ body.chalk-resizing-y .chalk-composer-resizer {
     min-height: 0;
   }
 
-  /* 137-3: the head, the pinned rows, the filter, the friend rows, and the
-     conversation rows all pad 16px (--chalk-s4) at the sides, so their text
-     and badges share one left edge. 146-2: the head has no vertical
-     padding, so it is 44px high plus its border. */
-  .chalk-zucker-head {
-    display: flex;
-    align-items: center;
-    gap: var(--chalk-s2);
-    padding: 0 var(--chalk-s4);
-    border-bottom: 1px solid var(--chalk-border);
-  }
-
-  .chalk-zucker-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-right: var(--chalk-s2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--chalk-fg-bright);
-  }
-
-  /* 137-10: the head holds the title and five icon buttons. The buttons have
-     no gap and no border, because five boxes and the title do not fit a
-     375px screen. An 18px icon in a 44px button has 13px of air on each
-     side, so the head takes 13px from its right padding. The last icon then
-     ends on the same edge as the row times. */
-  .chalk-zucker-head {
-    gap: 0;
-    padding-right: calc(var(--chalk-s4) - 13px);
-  }
-
-  /* 137-10: a head button is a 44px square. */
+  /* 147-2: a 44px square button with no box. The close button of the
+     filter bar uses it. The list head that held six of them is gone. */
   .chalk-zucker-add {
     position: relative;
     flex: 0 0 auto;
@@ -11043,36 +11012,182 @@ body.chalk-resizing-y .chalk-composer-resizer {
     background: var(--chalk-bg-hover);
   }
 
-  /* 64-5, 137-10: the filter button while its input is showing. */
-  .chalk-zucker-add--active {
+  /* 147-2: on the list screen the footer holds only the dock, so it has no
+     padding, gap, or border. The bar then ends at the bottom of the screen. */
+  .chalk-app--zucker-list .chalk-footer {
+    padding: 0;
+    gap: 0;
+    border-top: none;
+  }
+
+  /* 147-2: the dock holds the tab bar and the more sheet. App.tsx mounts it
+     in the footer through a portal. The z-index puts it above the list only.
+     Panels and modals stay above it. */
+  .chalk-zucker-dock {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+  }
+
+  /* 147-2: the bar is 48px high plus the bottom safe area. It uses theme
+     variables only and has no shadow. */
+  .chalk-zucker-tabbar {
+    display: flex;
+    border-top: 1px solid var(--chalk-border);
     background: var(--chalk-bg-elev);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* 147-2: the five tabs have equal width. A tab is a 48px target with an
+     icon above a 10px label. */
+  .chalk-zucker-tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: none;
+    color: var(--chalk-fg-dim);
+    border: none;
+    font: inherit;
+    font-size: calc(10px * var(--chalk-font-scale));
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--chalk-dur-fast), color var(--chalk-dur-fast);
+  }
+
+  .chalk-zucker-tab:active {
+    background: var(--chalk-bg-hover);
+  }
+
+  /* 147-2: the open view shows by a selected background and the accent
+     color, with no line. The line means "needs you" (146-1). */
+  .chalk-zucker-tab--active {
+    background: var(--chalk-bg-selected);
     color: var(--chalk-accent);
   }
 
-  /* 137-10: the dot of unread replies on the threads button. */
-  .chalk-zucker-add-dot {
-    position: absolute;
-    top: 9px;
-    right: 9px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--chalk-unread);
+  /* 147-2: a tab that needs the user has an accent line on top and an accent
+     count. Threads with unread replies and a due reminder use it. */
+  .chalk-zucker-tab--pending {
+    color: var(--chalk-fg);
   }
 
-  /* 137-10: below 360px the title does not show, and the five buttons spread
-     over the row. */
+  .chalk-zucker-tab--pending .chalk-zucker-tab-count {
+    color: var(--chalk-accent);
+  }
+
+  .chalk-zucker-tab--pending::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 10px;
+    right: 10px;
+    height: 2px;
+    background: var(--chalk-accent);
+  }
+
+  /* 147-2: the icon and the count of a tab, side by side. */
+  .chalk-zucker-tab-ico {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: calc(11px * var(--chalk-font-scale));
+  }
+
+  /* 147-3: the live dot of the voice tab. It wraps the .chalk-rec-dot of the
+     131 live indicator, so it blinks the same way and stays on under
+     prefers-reduced-motion. The dot is 6px instead of 8px. */
+  .chalk-zucker-tab-live {
+    display: inline-flex;
+    color: var(--chalk-error);
+  }
+
+  .chalk-zucker-tab-live .chalk-rec-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .chalk-zucker-tab-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 147-2: the more sheet opens above the bar. The backdrop covers the list
+     and sits behind the dock content, so a tap on it closes the sheet. */
+  .chalk-zucker-more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--chalk-bg) 55%, transparent);
+  }
+
+  .chalk-zucker-more {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    background: var(--chalk-bg-elev);
+    border-top: 1px solid var(--chalk-border-strong);
+  }
+
+  .chalk-zucker-more-item {
+    display: flex;
+    align-items: center;
+    gap: var(--chalk-s3);
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--chalk-s4);
+    background: none;
+    color: var(--chalk-fg);
+    border: none;
+    border-bottom: 1px solid var(--chalk-border);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chalk-zucker-more-item:last-child {
+    border-bottom: none;
+  }
+
+  .chalk-zucker-more-item:active {
+    background: var(--chalk-bg-hover);
+  }
+
+  /* 147-2: the name field and the close button of the filter bar. */
+  .chalk-zucker-filter-row {
+    display: flex;
+    align-items: center;
+    gap: var(--chalk-s1);
+  }
+
+  .chalk-zucker-filter-row .chalk-sidebar-filter-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* 147-2: below 360px the labels hide and the tabs show icons only. */
   @media (max-width: 359px) {
-    .chalk-zucker-title {
+    .chalk-zucker-tab-label {
       display: none;
     }
-
-    .chalk-zucker-head {
-      justify-content: space-between;
-      padding-left: calc(var(--chalk-s4) - 13px);
-    }
   }
 
+  /* 137-3: the pinned rows, the filter, the friend rows, and the
+     conversation rows all pad 16px (--chalk-s4) at the sides, so their text
+     and badges share one left edge. */
   .chalk-zucker-pinned {
     display: flex;
     align-items: center;
@@ -11539,12 +11654,36 @@ body.chalk-resizing-y .chalk-composer-resizer {
     margin-right: var(--chalk-s1);
     background: none;
     color: var(--chalk-fg-bright);
-    border: 1px solid var(--chalk-border);
+    border: 1px solid transparent;
     border-radius: var(--chalk-radius);
     font: inherit;
     font-size: calc(18px * var(--chalk-font-scale));
     line-height: 1;
     cursor: pointer;
+  }
+
+  /* 147-1: an open conversation uses the whole screen height.
+     The global header hides there. The list screen keeps it.
+     The header carried the top safe-area padding, so the shell takes it.
+     Without it the chat bar sits under the notch or the status bar.
+     The back button keeps its 44px target but has no visible frame.
+     The connection dot replaces the connection state of the hidden header.
+     The shell pads 8px at each side, so the feed adds 4px for a 12px edge. */
+  .chalk-app--zucker:not(.chalk-app--zucker-list) .chalk-header {
+    display: none;
+  }
+
+  .chalk-app--zucker:not(.chalk-app--zucker-list) {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .chalk-channel-header-conn {
+    flex: 0 0 auto;
+    margin: 0 var(--chalk-s1);
+  }
+
+  .chalk-messages {
+    padding: 0 4px;
   }
 }
 
@@ -13942,6 +14081,7 @@ html[data-flair-rest][data-flair-banner]
   .chalk-channel-search {
     min-width: 44px;
     justify-content: center;
+    border-color: transparent; /* 147-1: no visible frame, 44px target stays */
   }
 
   .chalk-mode-badge,

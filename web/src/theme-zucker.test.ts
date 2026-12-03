@@ -1,4 +1,4 @@
-// 126-1, 135-1, 137-3, 137-4, 137-8, 137-9, 137-10, 137-11: assertions about theme.css, checked against the stylesheet
+// 126-1, 135-1, 137-3, 137-4, 137-8, 137-9, 137-10, 137-11, 147-2, 147-3: assertions about theme.css, checked against the stylesheet
 // because jsdom has no layout to measure.
 //
 // The first is the "@ voice" shelf's flex-shrink: it must be 0, or the
@@ -11,14 +11,15 @@
 //
 // Five tests (137-3) check the phone conversation rows:
 //   - The row is 64px high, has 16px of side padding, and shades while pressed.
-//   - The head, the pinned rows, and the filter share the 16px left edge.
+//   - The pinned rows and the filter share the 16px left edge (the head went in 147-2).
 //   - Only an unread name is bold.
 //   - The unread dot is at the end of the preview line.
 //   - The last row of a shelf has no bottom border.
 //
 // Two tests (137-4) check the phone list section rows:
 //   - The three rows that expand carry a chevron. Parking and threads were rows
-//     without one in 137-4, and 137-10 made them head buttons.
+//     without one in 137-4, and 137-10 made them head buttons. 147-2 made them
+//     tabs of the bottom bar, and no tab has a chevron.
 //   - The chevron turns with aria-expanded, the sublists fade in, and a pressed row shades.
 //
 // Four tests (137-8, 137-11) check the friends bar and the friend chips:
@@ -30,17 +31,27 @@
 //     and the resize watcher attaches when the line appears.
 //
 // Three tests (137-9) check the filter bar:
-//   - The bar sits under the head with the name field and one chip for each kind.
+//   - The bar is the first row of the list, with the name field, a close button
+//     (147-2), and one chip for each kind.
 //   - Closing the bar clears the text and the kind, and an open bar hides the
 //     rows that are not conversations (only the friends row since 137-10).
 //   - A filter opens the voice and hidden shelves on a hit, and "no matches"
 //     counts all three lists.
 //
-// Two tests (137-10) check the buttons of the list head:
-//   - The head holds five icon buttons in order, with no text glyph, and the
-//     parking lot button carries the name of the parking lot.
-//   - A button is a 44px square with no box, and the title gives way on a
-//     narrow phone.
+// Two tests (147-2) check the bottom bar. They replace the two 137-10 tests of
+// the list head:
+//   - The bar holds the chats, park, threads, remind, and more tabs in order.
+//     The more sheet holds filter, add a friend, and new channel in order. The
+//     park tab carries the name of the parking lot.
+//   - A tab is a 48px target. The active tab has the selected background and
+//     the accent color. A pending tab has the accent line. The labels hide
+//     below 360px.
+//
+// Two tests (147-3) check the voice tab and the voice view:
+//   - The voice tab sits after chats and shows only with a voice room. It has
+//     the live dot, which reuses the live indicator, and the count.
+//   - Voice rooms leave the chats view, the voice view lists them, and the
+//     voice shelf shows in chats only for a filter hit.
 //
 // 135-5 removed the call bar margin test with the bar it checked. The
 // phone call bar has its own assertions in theme-phone-call.test.ts.
@@ -78,8 +89,7 @@ test("a conversation row is 64px high, 16px in from the edge, and shades while p
   assert.match(block(".chalk-zucker-row:active"), /background:\s*var\(--chalk-bg-hover\);/);
 });
 
-test("the head, the pinned rows, and the filter share the rows' 16px left edge", () => {
-  assert.match(block(".chalk-zucker-head"), /padding:\s*0 var\(--chalk-s4\);/);
+test("the pinned rows and the filter share the rows' 16px left edge", () => {
   assert.match(block(".chalk-zucker-pinned"), /padding:\s*0 var\(--chalk-s4\);/);
   assert.match(block(".chalk-zucker-filter"), /padding:\s*var\(--chalk-s2\) var\(--chalk-s4\) 0 var\(--chalk-s4\);/);
 });
@@ -114,8 +124,9 @@ test("the three rows that expand carry a chevron, and the rows that open a scree
     assert.ok(at > 0, id);
     assert.match(list.slice(at, list.indexOf("</button>", at)), /chalk-zucker-chevron/, `${id} has no chevron`);
   }
-  for (const id of ["zucker-parking", "zucker-threads"]) {
+  for (const id of ["zucker-parking", "zucker-threads", "zucker-reminders"]) {
     const at = list.indexOf(`data-testid="${id}"`);
+    assert.ok(at > 0, id);
     assert.doesNotMatch(list.slice(at, list.indexOf("</button>", at)), /chalk-zucker-chevron/, `${id} has a chevron`);
   }
   assert.doesNotMatch(list, /"▾" : "▸"/);
@@ -168,12 +179,14 @@ test("a chip is a 44px target around a small pill, and no chip paints before it 
   assert.match(chipsSrc, /ro\.observe\(el\);\s*return \(\) => ro\.disconnect\(\);\s*\}, \[empty\]\);/);
 });
 
-test("the filter bar sits under the head with the name field and one chip for each kind", () => {
+test("the filter bar is the first row of the list, with the name field, a close button, and one chip for each kind", () => {
   const list = readFileSync(join(resolve(process.cwd(), "src"), "components", "ZuckerList.tsx"), "utf8");
-  const head = list.indexOf('class="chalk-zucker-head"');
+  const root = list.indexOf('data-testid="zucker-list"');
   const bar = list.indexOf('class="chalk-zucker-filter"');
   const friends = list.indexOf('data-testid="zucker-friends"');
-  assert.ok(head > 0 && head < bar && bar < friends, "the bar must come after the head and before the pinned rows");
+  assert.ok(root > 0 && root < bar && bar < friends, "the bar must come before the pinned rows");
+  assert.doesNotMatch(list, /chalk-zucker-head/);
+  assert.match(list.slice(bar, friends), /data-testid="zucker-filter-close"/);
   assert.match(list, /ZUCKER_KINDS\.map\(\(k\) => \(\s*<button[\s\S]*?aria-pressed=\{kind === k\.kind\}/);
   const kinds = block(".chalk-zucker-kinds");
   assert.match(kinds, /flex-wrap:\s*nowrap;/);
@@ -183,7 +196,8 @@ test("the filter bar sits under the head with the name field and one chip for ea
 
 test("closing the bar clears the text and the kind, and an open bar hides the rows that are not conversations", () => {
   const list = readFileSync(join(resolve(process.cwd(), "src"), "components", "ZuckerList.tsx"), "utf8");
-  assert.match(list, /if \(filterOpen\) \{\s*setFilter\(""\);\s*setKind\("all"\);\s*\}/);
+  assert.match(list, /const closeFilter = \(\) => \{\s*setFilter\(""\);\s*setKind\("all"\);\s*setFilterOpen\(false\);\s*\};/);
+  assert.match(list, /onClick=\{closeFilter\}/);
   assert.equal(list.match(/\{!filterOpen && \(/g)?.length, 1);
 });
 
@@ -194,33 +208,44 @@ test("a filter opens the voice and hidden shelves on a hit, and no matches count
   assert.match(list, /\{filtering && visibleRows\.length === 0 && shownVoice\.length === 0 && shownHidden\.length === 0 && \(/);
 });
 
-test("the head holds six icon buttons: parking, threads, reminders, filter, add friend, new channel", () => {
+// 147-2: the order of the tabs and of the sheet items, and the rule that the remind tab always shows.
+test("the bottom bar holds chats, park, threads, remind, and more, and more holds filter, add friend, and new channel", () => {
   const list = readFileSync(join(resolve(process.cwd(), "src"), "components", "ZuckerList.tsx"), "utf8");
-  const head = list.slice(list.indexOf('class="chalk-zucker-head"'), list.indexOf('class="chalk-zucker-filter"'));
-  const order = ["zucker-parking", "zucker-threads", "zucker-reminders", "zucker-filter-toggle", "zucker-add-friend", "zucker-new-channel"].map((id) =>
-    head.indexOf(`data-testid="${id}"`),
-  );
-  assert.ok(order.every((at) => at > 0), "a head button is missing");
+  const dock = list.slice(list.indexOf('class="chalk-zucker-dock"'));
+  assert.ok(dock.length > 0 && list.indexOf('class="chalk-zucker-dock"') > list.indexOf('data-testid="zucker-rows"'), "the dock comes after the rows");
+  const bar = dock.slice(dock.indexOf('data-testid="zucker-tabbar"'));
+  const order = ["zucker-tab-chats", "zucker-parking", "zucker-threads", "zucker-reminders", "zucker-more"].map((id) => bar.indexOf(`data-testid="${id}"`));
+  assert.ok(order.every((at) => at > 0), "a tab is missing");
   assert.deepEqual([...order].sort((a, b) => a - b), order);
-  for (const icon of ["<ParkingIcon size={18} />", "<ThreadsIcon />", "<ReminderIcon size={18} />", "<FilterIcon />", "<AddFriendIcon />", "<NewChannelIcon />"]) {
-    assert.ok(head.includes(icon), `${icon} is not in the head`);
+  for (const label of ["chats", "park", "threads", "remind", "more"]) {
+    assert.match(bar, new RegExp(`<span class="chalk-zucker-tab-label">${label}</span>`));
   }
-  // No text glyph stands in for an icon, and parking and threads are no longer rows.
-  assert.doesNotMatch(head, /⌕|@\+/);
-  assert.doesNotMatch(list, /↳ threads/);
-  // The parking lot can have any name, so the button carries it for a screen reader.
-  assert.match(head, /aria-label=\{parkingName\}/);
+  const sheet = dock.slice(dock.indexOf('data-testid="zucker-more-sheet"'), dock.indexOf('data-testid="zucker-tabbar"'));
+  const items = ["zucker-filter-toggle", "zucker-add-friend", "zucker-new-channel"].map((id) => sheet.indexOf(`data-testid="${id}"`));
+  assert.ok(items.every((at) => at > 0), "a sheet item is missing");
+  assert.deepEqual([...items].sort((a, b) => a - b), items);
+  // The reminders tab always shows, so the tabs do not move; the line marks "due".
+  assert.doesNotMatch(bar, /\{remindersActive > 0 && \(\s*<button/);
+  assert.match(bar, /remindersFired > 0 \? "chalk-zucker-tab--pending" : ""/);
+  assert.match(bar, /threadsUnread > 0 \? "chalk-zucker-tab--pending" : ""/);
+  // The parking lot can have any name, so the tab carries it for a screen reader.
+  assert.match(bar, /aria-label=\{`park: \$\{parkingName\}`\}/);
 });
 
-test("a head button is a 44px square with no box, and the title gives way on a narrow phone", () => {
-  const add = block(".chalk-zucker-add");
-  assert.match(add, /width:\s*44px;/);
-  assert.match(add, /height:\s*44px;/);
-  assert.match(add, /border:\s*none;/);
-  assert.match(block(".chalk-zucker-add:active"), /background:\s*var\(--chalk-bg-hover\);/);
-  assert.match(block(".chalk-zucker-add-dot"), /background:\s*var\(--chalk-unread\);/);
-  assert.match(block(".chalk-zucker-title"), /text-overflow:\s*ellipsis;/);
-  assert.match(css, /@media \(max-width: 359px\) \{\s*\.chalk-zucker-title \{\s*display:\s*none;/);
+// 147-2: the tab size, the active and pending looks, and the narrow phone rule.
+test("a tab is a 48px target, the active one is coloured, a pending one has the accent line, and labels go below 360px", () => {
+  const tab = block(".chalk-zucker-tab");
+  assert.match(tab, /height:\s*48px;/);
+  assert.match(tab, /flex:\s*1 1 0;/);
+  assert.match(block(".chalk-zucker-tabbar"), /padding-bottom:\s*env\(safe-area-inset-bottom\);/);
+  const active = block(".chalk-zucker-tab--active");
+  assert.match(active, /background:\s*var\(--chalk-bg-selected\);/);
+  assert.match(active, /color:\s*var\(--chalk-accent\);/);
+  assert.doesNotMatch(css, /\.chalk-zucker-tab--active::before/);
+  assert.match(block(".chalk-zucker-tab--pending::before"), /background:\s*var\(--chalk-accent\);/);
+  assert.match(css, /@media \(max-width: 359px\) \{\s*\.chalk-zucker-tab-label \{\s*display:\s*none;/);
+  assert.match(block(".chalk-zucker-more-item"), /min-height:\s*48px;/);
+  assert.match(block(".chalk-zucker-add"), /width:\s*44px;/);
 });
 
 test("the last row of a shelf leaves the bottom line to the shelf", () => {
@@ -231,4 +256,31 @@ test("the stylesheet has no drawer rules", () => {
   for (const gone of [".chalk-nav-toggle", ".chalk-nav-backdrop", ".chalk-drawer-", ".chalk-app--nav-open"]) {
     assert.equal(css.includes(gone), false, `${gone} is still in theme.css`);
   }
+});
+
+// 147-3: the order of the tabs, the rule that the tab needs a room, and the live dot.
+test("the voice tab sits after chats, shows only with a voice room, and carries the live dot and the count", () => {
+  const list = readFileSync(join(resolve(process.cwd(), "src"), "components", "ZuckerList.tsx"), "utf8");
+  const bar = list.slice(list.indexOf('data-testid="zucker-tabbar"'));
+  const chats = bar.indexOf('data-testid="zucker-tab-chats"');
+  const voice = bar.indexOf('data-testid="zucker-tab-voice"');
+  const park = bar.indexOf('data-testid="zucker-parking"');
+  assert.ok(chats > 0 && chats < voice && voice < park, "the order is chats, voice, park");
+  assert.match(bar, /\{voiceRows\.length > 0 && \(\s*<button[\s\S]*?data-testid="zucker-tab-voice"/);
+  // The dot reuses the live indicator, so it blinks as the desktop one does and
+  // stays on under reduced motion.
+  assert.match(bar, /<span class="chalk-zucker-tab-live"[^>]*>\s*<span class="chalk-rec-dot" \/>/);
+  assert.match(block(".chalk-zucker-tab-live"), /color:\s*var\(--chalk-error\);/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.chalk-rec-dot \{\s*animation:\s*none;/);
+  assert.match(list, /<span class="chalk-zucker-tab-label">voice<\/span>/);
+});
+
+// 147-3: the views split the rooms from the chats, and a filter still finds a room.
+test("voice rooms leave the chats view, the voice view lists them, and a filter still finds them from chats", () => {
+  const list = readFileSync(join(resolve(process.cwd(), "src"), "components", "ZuckerList.tsx"), "utf8");
+  assert.match(list, /const inVoice = view === "voice" && voiceRows\.length > 0;/);
+  assert.match(list, /\(inVoice \? shownVoice : visibleRows\)\.map\(/);
+  // In the chats view the voice shelf shows only for a filter hit.
+  assert.match(list, /\{!inVoice && filtering && shownVoice\.length > 0 && \(\s*<>\s*<button[\s\S]*?data-testid="zucker-voice"/);
+  assert.match(list, /\{!inVoice && hiddenRows\.length > 0 && \(/);
 });

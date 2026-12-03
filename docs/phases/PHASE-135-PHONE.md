@@ -100,7 +100,7 @@ No claim about voice security goes on screen before `docs/threat-model.md` is ch
 
 ## What was rejected
 
-- A bottom tab bar. One list is enough.
+- A bottom tab bar. One list is enough. Phase 147 reversed this: the list head outgrew its row, so the phone list screen has a bottom bar. See [PHASE-147-PHONENAV.md](PHASE-147-PHONENAV.md).
 - A top call banner. The bottom is in thumb reach.
 - A service worker in this phase. It stays in phase 65.
 - A Navigation API branch. `pushState` and `popstate` are enough, and a second branch doubles the paths to test.

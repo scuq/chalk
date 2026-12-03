@@ -135,7 +135,7 @@ as-built rather than a contemporaneous plan.
 | 143 | iosplace — the iOS app reloads a stopped page only when needed, the phone reopens the chat and the row where you were, the feed scroll is measured, and a reader at the bottom stays there *(in progress, 143-1 to 143-3, 143-4a, and 143-4b built, 143-4a and 143-4b device checked; 2C watch and other device checks open)* | [PHASE-143-IOSPLACE.md](phases/PHASE-143-IOSPLACE.md) |
 | 144 | versioning — the desktop app builds and gets an update offer only when `desktop/` changed *(in progress, 144-1 and 144-4 built)* | [PHASE-144-VERSIONING.md](phases/PHASE-144-VERSIONING.md) |
 | 145 | sideways — a phone on its side keeps the phone layout and your place, and the headers hide while the keyboard is open *(built, 145-1; device checks open)* | [PHASE-145-SIDEWAYS.md](phases/PHASE-145-SIDEWAYS.md) |
-| 147 | phonenav — a bottom bar on the phone list screen, no list head, and a conversation without the global header — **planned, not started** | [PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md) |
+| 147 | phonenav — a bottom bar on the phone list screen, no list head, and a conversation without the global header *(built, 147-1 to 147-3, device checks open)* | [PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

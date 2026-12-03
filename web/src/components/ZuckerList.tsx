@@ -3,19 +3,20 @@
 // message. Presentational only -- rows arrive pre-built from
 // buildConversationList (chat/zucker.ts), navigation lives in App.
 //
-// The head buttons keep the entry points of the removed phone drawer: the
-// parking lot, the thread inbox, add a friend, and new channel. The filter
-// button is also in the head. Since 137-10 each is an icon button, and the
-// parking lot and the threads are no longer pinned rows. The friends row
+// The bottom bar (147-2) keeps the entry points of the removed phone drawer:
+// the parking lot, the thread inbox, and the reminders. Its more sheet holds
+// the filter, add a friend, and new channel. The list has no head. The
+// parking lot and the threads are not pinned rows. The friends row
 // (64-1) is a bar above the list. Since 137-11 it shows friend chips in up to
 // two lines, and a count button at the right expands it in place to the full
 // roster with presence, because the activity-sorted list buries anyone you
 // have not talked to lately.
 //
-// 129-11: the seasonal scene can sit above the header as a row (`scene`).
+// 129-11: the seasonal scene can sit above the rows as a row (`scene`).
 
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { LONG_PRESS_MS, pressMoved } from "../chat/long-press"; // 135-8
 import {
   rowLabel,
@@ -40,12 +41,16 @@ import { CamIcon, MicOffIcon, ScreenIcon } from "./Sidebar";
 import {
   AddFriendIcon,
   ChannelGlyph,
+  ChatsIcon,
   ChevronIcon,
+  CloseIcon,
   FilterIcon,
+  MoreIcon,
   NewChannelIcon,
   ParkingIcon,
   ReminderIcon,
   ThreadsIcon,
+  VoiceIcon,
 } from "./icons";
 import { presenceClass, presenceLabel } from "../chat/presence";
 import { FriendChips } from "./FriendChips";
@@ -63,13 +68,15 @@ interface Props {
   // voice row's "1/4 live" and each live room's occupant line. Absent means
   // nobody anywhere, which is what an empty voiceRosters map says too.
   voiceOccupants?: Record<string, ZuckerOccupant[]>;
-  // null hides the row (prefs.parkingLot.hidden), mirroring the sidebar.
+  // null hides the park tab (prefs.parkingLot.hidden), mirroring the sidebar.
   parkingName: string | null;
+  // 147-2: the count of threads that need the user. Above 0, the threads tab
+  // shows the count and the accent line.
   threadsUnread: number;
-  // 87-4: remindersActive is the count of reminders that are not done. The head
-  // button shows only when it is above 0, so the head stays short. remindersFired
-  // is the count of fired reminders. Above 0, the button gets a dot.
-  // onOpenReminders opens the Reminders panel.
+  // 87-4: remindersActive is the count of reminders that are not done. The
+  // remind tab always shows and displays this count when it is above 0 (147-2).
+  // remindersFired is the count of fired reminders. Above 0, the tab gets the
+  // accent line. onOpenReminders opens the Reminders panel.
   remindersActive: number;
   remindersFired: number;
   onOpenReminders: () => void;
@@ -87,7 +94,7 @@ interface Props {
   // 115-3: friends whose name is waving right now (userID -> wave start).
   waves?: ReadonlyMap<string, number>;
   // 129-11: the seasonal scene row, or null. It renders as the first child,
-  // above the header. The parent decides if it mounts. The list stays
+  // above the rows. The parent decides if it mounts. The list stays
   // presentational.
   scene?: ComponentChildren;
   /** 135-3: false while a chat covers the list. The default is true. The
@@ -95,6 +102,10 @@ interface Props {
    * hidden element loses its scroll offset. The list saves the offset of
    * its rows on scroll and restores it when this prop becomes true. */
   shown?: boolean;
+  /** 147-2: the element that receives the bottom bar through a portal, or
+   * null. With null the list renders no bar. App.tsx gives the dock in the
+   * footer on the phone list screen. */
+  dockTarget?: HTMLElement | null;
   /** 135-8: called with the channel id when a long press or a right-click
    * on a row asks for its sheet. */
   onRowMenu?: (channelID: string) => void;
@@ -123,6 +134,7 @@ export function ZuckerList({
   waves,
   scene,
   shown = true,
+  dockTarget = null,
   onRowMenu,
 }: Props) {
   // 135-8: one long press at a time. The fired flag stops the click that
@@ -167,8 +179,8 @@ export function ZuckerList({
     if (shown && rowsRef.current) rowsRef.current.scrollTop = rowsScroll.current;
   }, [shown]);
   const [friendsOpen, setFriendsOpen] = useState(false);
-  // 64-2/64-5, 137-9: the filter bar is behind the filter button of the head
-  // (a funnel icon since 137-10). It has a name field and a kind chip. The text matches as in the sidebar's
+  // 64-2/64-5, 137-9: the filter bar opens from the filter item of the more
+  // sheet (147-2). It has a name field and a kind chip. The text matches as in the sidebar's
   // rosters (54-1), on the row's match text when it has one. Closing the bar
   // clears the text and the kind, so no invisible filter stays active.
   const [filterOpen, setFilterOpen] = useState(false);
@@ -182,18 +194,56 @@ export function ZuckerList({
   useLayoutEffect(() => {
     if (filterOpen) filterRef.current?.focus();
   }, [filterOpen]);
-  // 95-2: voice rooms are a place, not a conversation -- they live behind
-  // their own pinned row rather than in the activity-sorted list. Split before
-  // the filter so the filter can then run over each half independently.
+  // 147-2: the close button of the filter bar clears the text and the kind
+  // and hides the bar. An empty field does not close it, because a user can
+  // clear the text and then tap a kind chip.
+  const closeFilter = () => {
+    setFilter("");
+    setKind("all");
+    setFilterOpen(false);
+  };
+  // 147-2: moreOpen is true while the more sheet shows. The sheet closes when
+  // the list is hidden and on Escape.
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (!shown) setMoreOpen(false);
+  }, [shown]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
+  // 147-2: fromMore closes the sheet and then runs the action.
+  const fromMore = (act: () => void) => () => {
+    setMoreOpen(false);
+    act();
+  };
+  // 95-2: voice rooms are a place, not a conversation, so the activity-sorted
+  // chats list does not hold them. Split before the filter so the filter can
+  // then run over each half independently. Since 147-3 the rooms show in the
+  // voice view, and in the chats view only as the voice shelf on a filter hit.
   const { rest: chatRows, rooms: voiceRows } = splitVoice(rows);
   const visibleRows = filterZuckerRows(chatRows, kind, filter);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const shownVoice = filterZuckerRows(voiceRows, kind, filter);
   // A collapsed row must not swallow a search hit: while filtering, the voice
-  // list opens itself if it has matches (and stays shut when it has none, so
+  // shelf (chats view only, 147-3) opens itself if it has matches (and stays shut when it has none, so
   // the row does not flash open on every keystroke). 137-9: the kind counts
   // as a filter, and the hidden shelf does the same below.
   const voiceShowing = filtering ? shownVoice.length > 0 : voiceOpen;
+  // 147-3: view is the tab that the user chose. inVoice is true in the voice
+  // view only while at least one voice room exists, so the list falls back to
+  // chats when the last room goes. The rows list scrolls to the top when the
+  // view changes. inVoiceCount is the number of people in all voice rooms.
+  const [view, setView] = useState<"chats" | "voice">("chats");
+  const inVoice = view === "voice" && voiceRows.length > 0;
+  useLayoutEffect(() => {
+    if (rowsRef.current) rowsRef.current.scrollTop = 0;
+  }, [inVoice]);
+  const inVoiceCount = voiceRows.reduce((n, r) => n + (voiceOccupants[r.id] ?? []).length, 0);
   const liveRooms = voiceRows.filter(
     (r) => (voiceOccupants[r.id] ?? []).length > 0,
   ).length;
@@ -320,106 +370,32 @@ export function ZuckerList({
   return (
     <div class="chalk-zucker" data-testid="zucker-list">
       {scene}
-      {/* 137-10: six icon buttons follow the title: parking lot, threads,
-          reminders, filter, add a friend, and new channel. Each icon is
-          decoration and the button carries the label. The parking lot button
-          has the name of the parking lot, because a user can rename it. It
-          does not show when parkingName is null. The reminders button (87-4)
-          shows only when a reminder is active. */}
-      <div class="chalk-zucker-head">
-        <span class="chalk-zucker-title">conversations</span>
-        {parkingName !== null && (
-          <button
-            type="button"
-            class="chalk-zucker-add"
-            onClick={onPark}
-            title={parkingName}
-            aria-label={parkingName}
-            data-testid="zucker-parking"
-          >
-            <ParkingIcon size={18} />
-          </button>
-        )}
-        <button
-          type="button"
-          class="chalk-zucker-add"
-          onClick={onOpenThreads}
-          title={threadsUnread > 0 ? "threads, unread replies" : "threads"}
-          aria-label={threadsUnread > 0 ? "threads, unread replies" : "threads"}
-          data-testid="zucker-threads"
-        >
-          <ThreadsIcon />
-          {/* A dot on the button shows unread replies. */}
-          {threadsUnread > 0 && <span class="chalk-zucker-add-dot" aria-hidden="true" />}
-        </button>
-        {/* 87-4: the dot shows that a reminder has fired, as the dot of the
-            threads button shows unread replies. */}
-        {remindersActive > 0 && (
-          <button
-            type="button"
-            class="chalk-zucker-add"
-            onClick={onOpenReminders}
-            title={remindersFired > 0 ? "reminders, some are due" : "reminders"}
-            aria-label={remindersFired > 0 ? "reminders, some are due" : "reminders"}
-            data-testid="zucker-reminders"
-          >
-            <ReminderIcon size={18} />
-            {remindersFired > 0 && <span class="chalk-zucker-add-dot" aria-hidden="true" />}
-          </button>
-        )}
-        <button
-          type="button"
-          class={`chalk-zucker-add ${filterOpen ? "chalk-zucker-add--active" : ""}`}
-          onClick={() => {
-            if (filterOpen) {
-              setFilter("");
-              setKind("all");
-            }
-            setFilterOpen(!filterOpen);
-          }}
-          title="filter conversations"
-          aria-label="filter conversations"
-          aria-pressed={filterOpen}
-          data-testid="zucker-filter-toggle"
-        >
-          <FilterIcon />
-        </button>
-        <button
-          type="button"
-          class="chalk-zucker-add"
-          onClick={onAddFriend}
-          title="add a friend"
-          aria-label="add a friend"
-          data-testid="zucker-add-friend"
-        >
-          <AddFriendIcon />
-        </button>
-        <button
-          type="button"
-          class="chalk-zucker-add"
-          onClick={onCreateChannel}
-          title="new channel"
-          aria-label="new channel"
-          data-testid="zucker-new-channel"
-        >
-          <NewChannelIcon />
-        </button>
-      </div>
-
-      {/* 137-9: the bar is directly under the head and above the rows it
-          narrows. The chips scroll sideways. */}
+      {/* 137-9: the bar is the first row of the list and sits above the rows
+          it narrows (147-2). The chips scroll sideways. */}
       {filterOpen && (
         <div class="chalk-zucker-filter">
-          <input
-            type="text"
-            class="chalk-sidebar-filter-input"
-            data-testid="zucker-filter"
-            placeholder="name…"
-            value={filter}
-            ref={filterRef}
-            onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
-            aria-label="filter conversations by name"
-          />
+          <div class="chalk-zucker-filter-row">
+            <input
+              type="text"
+              class="chalk-sidebar-filter-input"
+              data-testid="zucker-filter"
+              placeholder="name…"
+              value={filter}
+              ref={filterRef}
+              onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
+              aria-label="filter conversations by name"
+            />
+            <button
+              type="button"
+              class="chalk-zucker-add"
+              onClick={closeFilter}
+              title="close the filter"
+              aria-label="close the filter"
+              data-testid="zucker-filter-close"
+            >
+              <CloseIcon />
+            </button>
+          </div>
           <div class="chalk-zucker-kinds" role="group" aria-label="show">
             {ZUCKER_KINDS.map((k) => (
               <button
@@ -439,7 +415,7 @@ export function ZuckerList({
 
       {/* 137-9: while the bar is open, the rows that are not conversations
           do not render. Since 137-10 this is only the friends row, because
-          the parking lot and the threads are head buttons. The bar then sits
+          the parking lot and the threads are tabs of the bottom bar. The bar sits
           above the rows it narrows, and the list keeps its height when the
           keyboard is up. The voice row stays, because it can hold hits. */}
       {!filterOpen && (
@@ -502,9 +478,10 @@ export function ZuckerList({
         )}
         </>
       )}
-      {/* 95-2: the rooms, behind one row, directly under the friends they are
-          the other half of -- "who is around" and "where they are talking". */}
-      {voiceRows.length > 0 && (
+      {/* 95-2: the voice shelf is one row under the friends. Since 147-3 it
+          shows in the chats view only when a filter has hits among the voice
+          rooms, so a search still finds a room from chats. */}
+      {!inVoice && filtering && shownVoice.length > 0 && (
         <>
           <button
             type="button"
@@ -545,10 +522,14 @@ export function ZuckerList({
         {filtering && visibleRows.length === 0 && shownVoice.length === 0 && shownHidden.length === 0 && (
           <li class="chalk-zucker-friends-empty">no matches</li>
         )}
-        {visibleRows.map((r) => conversationRow(r, false))}
+        {inVoice && filtering && shownVoice.length === 0 && visibleRows.length + shownHidden.length > 0 && (
+          <li class="chalk-zucker-friends-empty">no matches</li>
+        )}
+        {/* 147-3: the voice view lists the voice rooms in the main list. */}
+        {(inVoice ? shownVoice : visibleRows).map((r) => conversationRow(r, false))}
       </ul>
 
-      {hiddenRows.length > 0 && (
+      {!inVoice && hiddenRows.length > 0 && (
         <>
           <button
             type="button"
@@ -574,6 +555,163 @@ export function ZuckerList({
             </ul>
           )}
         </>
+      )}
+      {/* 147-2: the bottom bar. A portal puts it in the footer of the app, so
+          a call bar sits above it and the bar ends at the screen bottom. The
+          chats, park, threads, remind, and more tabs have equal width. The
+          more sheet holds filter, add a friend, and new channel. The park tab
+          does not show when parkingName is null. The remind tab always
+          shows, so the tabs do not move. */}
+      {dockTarget && createPortal(
+        <div class="chalk-zucker-dock">
+          {moreOpen && (
+            <>
+              <div
+                class="chalk-zucker-more-backdrop"
+                onClick={() => setMoreOpen(false)}
+                data-testid="zucker-more-backdrop"
+              />
+              <div class="chalk-zucker-more" role="menu" aria-label="more" data-testid="zucker-more-sheet">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="chalk-zucker-more-item"
+                  onClick={fromMore(() => setFilterOpen(true))}
+                  data-testid="zucker-filter-toggle"
+                >
+                  <FilterIcon />
+                  <span>filter conversations</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="chalk-zucker-more-item"
+                  onClick={fromMore(onAddFriend)}
+                  data-testid="zucker-add-friend"
+                >
+                  <AddFriendIcon />
+                  <span>add a friend</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="chalk-zucker-more-item"
+                  onClick={fromMore(onCreateChannel)}
+                  data-testid="zucker-new-channel"
+                >
+                  <NewChannelIcon />
+                  <span>new channel</span>
+                </button>
+              </div>
+            </>
+          )}
+          <nav class="chalk-zucker-tabbar" aria-label="sections" data-testid="zucker-tabbar">
+            <button
+              type="button"
+              class={`chalk-zucker-tab ${inVoice ? "" : "chalk-zucker-tab--active"}`}
+              aria-current={inVoice ? undefined : "page"}
+              onClick={() => {
+                setMoreOpen(false);
+                if (inVoice) setView("chats");
+                else if (rowsRef.current) rowsRef.current.scrollTop = 0;
+              }}
+              data-testid="zucker-tab-chats"
+            >
+              <span class="chalk-zucker-tab-ico"><ChatsIcon /></span>
+              <span class="chalk-zucker-tab-label">chats</span>
+            </button>
+            {/* 147-3: the voice tab shows only when a voice room exists. With
+                people in voice it shows the live dot and the count. */}
+            {voiceRows.length > 0 && (
+              <button
+                type="button"
+                class={`chalk-zucker-tab ${inVoice ? "chalk-zucker-tab--active" : ""}`}
+                aria-current={inVoice ? "page" : undefined}
+                onClick={() => {
+                  setMoreOpen(false);
+                  if (!inVoice) setView("voice");
+                  else if (rowsRef.current) rowsRef.current.scrollTop = 0;
+                }}
+                title={inVoiceCount > 0 ? `voice, ${inVoiceCount} in voice` : "voice"}
+                aria-label={inVoiceCount > 0 ? `voice, ${inVoiceCount} in voice` : "voice"}
+                data-testid="zucker-tab-voice"
+              >
+                <span class="chalk-zucker-tab-ico">
+                  <VoiceIcon />
+                  {inVoiceCount > 0 && (
+                    <>
+                      <span class="chalk-zucker-tab-live" aria-hidden="true" data-testid="zucker-tab-voice-live">
+                        <span class="chalk-rec-dot" />
+                      </span>
+                      <span class="chalk-zucker-tab-count">{inVoiceCount}</span>
+                    </>
+                  )}
+                </span>
+                <span class="chalk-zucker-tab-label">voice</span>
+              </button>
+            )}
+            {parkingName !== null && (
+              <button
+                type="button"
+                class="chalk-zucker-tab"
+                onClick={fromMore(onPark)}
+                title={parkingName}
+                aria-label={`park: ${parkingName}`}
+                data-testid="zucker-parking"
+              >
+                <span class="chalk-zucker-tab-ico"><ParkingIcon size={18} /></span>
+                <span class="chalk-zucker-tab-label">park</span>
+              </button>
+            )}
+            <button
+              type="button"
+              class={`chalk-zucker-tab ${threadsUnread > 0 ? "chalk-zucker-tab--pending" : ""}`}
+              onClick={fromMore(onOpenThreads)}
+              title={threadsUnread > 0 ? `threads, ${threadsUnread} need you` : "threads"}
+              aria-label={threadsUnread > 0 ? `threads, ${threadsUnread} need you` : "threads"}
+              data-testid="zucker-threads"
+            >
+              <span class="chalk-zucker-tab-ico">
+                <ThreadsIcon />
+                {threadsUnread > 0 && <span class="chalk-zucker-tab-count">{threadsUnread}</span>}
+              </span>
+              <span class="chalk-zucker-tab-label">threads</span>
+            </button>
+            <button
+              type="button"
+              class={`chalk-zucker-tab ${remindersFired > 0 ? "chalk-zucker-tab--pending" : ""}`}
+              onClick={fromMore(onOpenReminders)}
+              title={remindersFired > 0 ? "reminders, some are due" : "reminders"}
+              aria-label={
+                remindersFired > 0
+                  ? `reminders, ${remindersActive}, some are due`
+                  : remindersActive > 0
+                    ? `reminders, ${remindersActive}`
+                    : "reminders"
+              }
+              data-testid="zucker-reminders"
+            >
+              <span class="chalk-zucker-tab-ico">
+                <ReminderIcon size={18} />
+                {remindersActive > 0 && <span class="chalk-zucker-tab-count">{remindersActive}</span>}
+              </span>
+              <span class="chalk-zucker-tab-label">remind</span>
+            </button>
+            <button
+              type="button"
+              class={`chalk-zucker-tab ${moreOpen ? "chalk-zucker-tab--active" : ""}`}
+              onClick={() => setMoreOpen(!moreOpen)}
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              aria-label="more"
+              data-testid="zucker-more"
+            >
+              <span class="chalk-zucker-tab-ico"><MoreIcon /></span>
+              <span class="chalk-zucker-tab-label">more</span>
+            </button>
+          </nav>
+        </div>,
+        dockTarget,
       )}
     </div>
   );

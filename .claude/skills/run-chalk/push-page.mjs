@@ -31,6 +31,13 @@ import { createHmac } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 
+// 147-2: on the phone, add a friend and new channel sit in the "more" sheet
+// of the bottom bar. On the desktop the sheet does not exist, so the helper does nothing.
+const openMore = async (page) => {
+  const more = page.locator("[data-testid='zucker-more']:visible");
+  if (await more.count()) await more.click();
+};
+
 const OUT = "/tmp/chalk-probe";
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -181,7 +188,7 @@ await page.locator("[data-testid='sidebar-add-friend']:visible").click();
 await page.locator("[data-testid='friends-directory-row']", { hasText: USER + "b" }).locator("[data-testid='friends-directory-add']").click();
 await page.waitForTimeout(600);
 await page.locator("[data-testid='friends-panel-close']").click();
-await pageB.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
+await openMore(pageB); await pageB.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
 await pageB.locator("[data-testid='friends-tab-pending']").click();
 await pageB.locator("[data-testid='friends-action-accept']").first().click({ timeout: 8000 });
 await pageB.waitForTimeout(600);

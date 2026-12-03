@@ -29,6 +29,13 @@ import { chromium, devices } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 
+// 147-2: on the phone, add a friend and new channel sit in the "more" sheet
+// of the bottom bar. On the desktop the sheet does not exist, so the helper does nothing.
+const openMore = async (page) => {
+  const more = page.locator("[data-testid='zucker-more']:visible");
+  if (await more.count()) await more.click();
+};
+
 const BASE = 'http://localhost:8443';
 const OUT = '/tmp/chalk-threadrefresh/';
 rmSync(OUT, { recursive: true, force: true });
@@ -212,7 +219,7 @@ async function scenario(browser, mobile) {
 
   // Friend them, then A creates the channel (needs >=1 friend as member).
   await openDrawer(pageA);
-  await pageA.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
+  await openMore(pageA); await pageA.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
   await pageA.waitForSelector("[data-testid='friends-panel']", { timeout: 5000 });
   await pageA.locator("[data-testid='friends-directory-row']", { hasText: userB })
     .locator("[data-testid='friends-directory-add']").click();
@@ -220,7 +227,7 @@ async function scenario(browser, mobile) {
   await pageA.locator("[data-testid='friends-panel-close']").click();
 
   await openDrawer(pageB);
-  await pageB.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
+  await openMore(pageB); await pageB.locator(":is([data-testid='sidebar-add-friend'], [data-testid='zucker-add-friend']):visible").click();
   await pageB.waitForSelector("[data-testid='friends-panel']", { timeout: 5000 });
   await pageB.locator("[data-testid='friends-tab-pending']").click();
   await pageB.locator("[data-testid='friends-action-accept']").first().click({ timeout: 8000 });
@@ -228,7 +235,7 @@ async function scenario(browser, mobile) {
   await pageB.locator("[data-testid='friends-panel-close']").click();
 
   await openDrawer(pageA);
-  await pageA.locator(":is([data-testid='sidebar-new'], [data-testid='zucker-new-channel']):visible").click();
+  await openMore(pageA); await pageA.locator(":is([data-testid='sidebar-new'], [data-testid='zucker-new-channel']):visible").click();
   await pageA.waitForSelector("[data-testid='create-modal']", { timeout: 5000 });
   await pageA.locator("[data-testid='create-modal-name']").fill(`thr-${tag}-${RUN}`);
   await pageA.locator("[data-testid='friend-picker-item']").first().click();

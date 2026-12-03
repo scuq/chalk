@@ -247,7 +247,7 @@ async function toPhone(page, height, name) {
   await page.waitForTimeout(600);
   if (!name) return;
   const row = page.locator("[data-testid='zucker-row']:visible", { hasText: name });
-  if (!(await row.count())) { await page.locator("[data-testid='zucker-voice']").click().catch(() => {}); await page.waitForTimeout(300); }
+  if (!(await row.count())) { await page.locator("[data-testid='zucker-tab-voice']").click().catch(() => {}); await page.waitForTimeout(300); }
   await row.first().click();
   await page.waitForTimeout(600);
 }

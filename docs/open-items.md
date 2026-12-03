@@ -22,6 +22,20 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
+## Phase 147 — phonenav: built, device checks open
+
+A bottom bar on the phone list screen, no list head, and a conversation without
+the global header. Record in
+[phases/PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md).
+
+- Slices 147-1 to 147-3 are built. The checks ran in Chromium (iPhone 14
+  emulation) only.
+- Open on a real phone: the safe area on a phone with a home indicator, a phone
+  with a notch (the chat bar below the status bar), a real network drop (the
+  connection dot), landscape, a phone narrower than 360 px, and the four themes.
+- Open on a real phone: a real call. The call bar must sit above the tab bar,
+  and the voice tab must show the live dot.
+
 ## Phase 145 — sideways: built, the iPhone checks passed, other device checks open
 
 A phone on its side keeps the phone layout and its place. The headers hide while

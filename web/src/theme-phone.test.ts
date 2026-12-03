@@ -1,4 +1,4 @@
-// 135-4, 137-5, 137-7, and 146-2: the phone shell, the headers, and the list and chat
+// 135-4, 137-5, 137-7, 146-2, and 147-1: the phone shell, the headers, and the list and chat
 // slide. These assertions read theme.css, index.html, and the components as
 // text, because the test suite has no layout engine.
 
@@ -130,4 +130,26 @@ test("the phone channel bar has 2px of padding around its 44px buttons, and its 
   // The negative top is the pane's top padding. With top 0 the stuck bar
   // sat that far below the pane edge, and the feed showed through the gap.
   assert.match(phoneRule(".chalk-main"), /padding:\s*var\(--chalk-s2\) 0;/);
+});
+
+// 147-1: the conversation view loses the global header and keeps the safe area.
+test("in a conversation the phone hides the global header and keeps the top safe area", () => {
+  const chat = ".chalk-app--zucker:not(.chalk-app--zucker-list)";
+  assert.match(phoneRule(`${chat} .chalk-header`), /display:\s*none;/);
+  assert.match(phoneRule(chat), /padding-top:\s*env\(safe-area-inset-top\);/);
+  // The list screen keeps the header: it holds the presence picker and the user menu.
+  assert.doesNotMatch(css, /\.chalk-app--zucker-list \.chalk-header\s*\{[^}]*display:\s*none/);
+  const app = readFileSync(join(root, "src", "components", "App.tsx"), "utf8");
+  assert.match(app, /zuckerActive && state\.wsState !== "open" && \(/);
+  assert.match(app, /aria-label=\{CONNECTION_LABELS\[state\.wsState\]\}/);
+});
+
+// 147-1: the back and search buttons lose their frame, and the feed pads 4px more.
+test("the phone chat bar buttons have no box, and the feed sits 12px from the screen edge", () => {
+  assert.match(phoneRule(".chalk-zucker-back"), /border:\s*1px solid transparent;/);
+  assert.match(phoneRule(".chalk-zucker-back"), /min-height:\s*44px;/);
+  const last = lastPhoneBlock();
+  assert.match(last, /\.chalk-channel-search \{[^}]*min-width:\s*44px;[^}]*border-color:\s*transparent;/);
+  // The shell pads 8px (s2) at each side, so the feed adds 4px.
+  assert.match(css, /\n  \.chalk-messages \{\s*padding: 0 4px;\s*\}/);
 });

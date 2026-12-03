@@ -70,7 +70,8 @@ interface Props {
   onSwitchServer?: () => void;
 }
 
-const labels: Record<ConnectionState, string> = {
+// 147-1: exported so the phone chat bar shows the same text as this bar.
+export const CONNECTION_LABELS: Record<ConnectionState, string> = {
   connecting: "connecting...",
   open: "online",
   closed: "offline",
@@ -236,7 +237,7 @@ export function StatusBar({ avatars, attachmentController, state, detail, user, 
       ) : (
         <>
           <span class={`chalk-status-dot chalk-status-dot--${state}`} aria-hidden="true" />
-          <span class="chalk-status-label">{labels[state]}</span>
+          <span class="chalk-status-label">{CONNECTION_LABELS[state]}</span>
         </>
       )}
       {/* 46-3: when the server told us it was going down, say so instead of

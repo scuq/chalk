@@ -114,6 +114,9 @@ authenticated page object; testids for the main surfaces are in the
 `--friend` branch (phone: `zucker-add-friend`, `zucker-new-channel`,
 `zucker-row`, `zucker-back`; desktop: `sidebar-new`; `composer-input`,
 `message-menu` via touch long-press…), more in `test/e2e/*.spec.ts`.
+On the phone, `zucker-add-friend` and `zucker-new-channel` sit in the "more"
+sheet of the bottom bar. Scripts call `openMore` first (the helper in
+`driver.mjs`).
 
 ## Custom probes
 

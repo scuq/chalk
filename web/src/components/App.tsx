@@ -227,7 +227,7 @@ import {
 } from "../linkpreview/linkpreview";
 import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
-import { StatusBar } from "./StatusBar";
+import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
 import { ChannelGlyph, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
@@ -974,6 +974,8 @@ export function App() {
   );
   // 135-5: the room whose call view covers the phone screen, or null.
   const [callView, setCallView] = useState<string | null>(null);
+  // 147-2: the footer slot that the phone list renders its bottom bar into. See the footer.
+  const [phoneDock, setPhoneDock] = useState<HTMLDivElement | null>(null);
   // 140-5a: the app draws the call view, also in the desktop layout of an iPad. 140-9a: false until the app answers, and false if it gives web calls.
   const nativeCallView = useNativeCalls();
   // 135-8: the list row whose sheet is open, or null.
@@ -7011,6 +7013,7 @@ export function App() {
         {zuckerActive && (
           <div class="chalk-phone-list" hidden={zuckerScreen !== "list"}>
             <ZuckerList
+              dockTarget={zuckerScreen === "list" ? phoneDock : null}
               /* 129-11: the scene as a row above the list. It uses the same
                  gates as the header mount: the device switch and the server
                  switch. If a gate is off, nothing mounts. On a date in no
@@ -7128,6 +7131,18 @@ export function App() {
                   >
                     ‹
                   </button>
+                )}
+                {/* 147-1: the global header is hidden in a conversation on the
+                    phone, so the chat bar shows the connection state there.
+                    The dot shows only while the WebSocket is not open. */}
+                {zuckerActive && state.wsState !== "open" && (
+                  <span
+                    class={`chalk-status-dot chalk-status-dot--${state.wsState} chalk-channel-header-conn`}
+                    role="img"
+                    aria-label={CONNECTION_LABELS[state.wsState]}
+                    title={CONNECTION_LABELS[state.wsState]}
+                    data-testid="channel-header-conn"
+                  />
                 )}
                 {/* 30-5: channel-kind glyph -- text vs voice, matching the
                     sidebar. DMs keep their textual tag instead. */}
@@ -7461,6 +7476,9 @@ export function App() {
           !isMobile && composerHeight > 0 ? `--chalk-composer-h:${composerHeight}px` : undefined
         }
       >
+        {zuckerActive && zuckerScreen === "list" && (
+          <div class="chalk-footer-dock" ref={setPhoneDock} />
+        )}
         {!isMobile && (
           <ComposerResizer
             height={composerHeight}

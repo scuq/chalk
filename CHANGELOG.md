@@ -12,6 +12,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Changed
+- On the phone, the conversation list has a bar at the bottom with chats, voice, park, threads, remind, and more. Threads and reminders show counts. Filter, add a friend, and new channel moved into more. The row of icons at the top of the list is gone.
+- On the phone, voice rooms have their own voice tab in the bottom bar. While someone is in a room, the tab shows a blinking red dot and the number of people. Voice rooms no longer sit in the chats list, and a filter still finds them. The tab shows only if you have a voice room.
+- On the phone, an open conversation uses the whole screen height. The top bar with the chalk name and your user menu is hidden there. A small dot in the conversation bar shows when the connection is down. The back and search buttons lose their frames, and the text sits a little further from the edge.
+
 ### Fixed
 - On the phone, message text no longer shows above the channel bar while you scroll a channel.
 
