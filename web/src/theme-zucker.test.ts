@@ -79,7 +79,7 @@ test("a conversation row is 64px high, 16px in from the edge, and shades while p
 });
 
 test("the head, the pinned rows, and the filter share the rows' 16px left edge", () => {
-  assert.match(block(".chalk-zucker-head"), /padding:\s*var\(--chalk-s2\) var\(--chalk-s4\);/);
+  assert.match(block(".chalk-zucker-head"), /padding:\s*0 var\(--chalk-s4\);/);
   assert.match(block(".chalk-zucker-pinned"), /padding:\s*0 var\(--chalk-s4\);/);
   assert.match(block(".chalk-zucker-filter"), /padding:\s*var\(--chalk-s2\) var\(--chalk-s4\) 0 var\(--chalk-s4\);/);
 });

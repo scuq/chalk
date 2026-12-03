@@ -1,4 +1,4 @@
-// 135-4, 137-5, and 137-7: the phone shell, the headers, and the list and chat
+// 135-4, 137-5, 137-7, and 146-2: the phone shell, the headers, and the list and chat
 // slide. These assertions read theme.css, index.html, and the components as
 // text, because the test suite has no layout engine.
 
@@ -114,4 +114,17 @@ test("every phone block has the query of mobile.ts, also for a phone on its side
   assert.deepEqual(phone.filter((q) => q !== MOBILE_QUERY), ["(max-width: 767px), (hover: none)"]);
   // The window height changes with the keyboard, so the query must not read it.
   assert.doesNotMatch(MOBILE_QUERY, /\(max-height/);
+});
+
+// 146-2: the chat bar has 2px of padding above and below its buttons. It pins at
+// top 0, so the stuck bar keeps its top padding and leaves no sliver of feed
+// above it.
+test("the phone channel bar has 2px of padding above and below its 44px buttons, and pins at top 0", () => {
+  const header = phoneRule(".chalk-channel-header");
+  assert.match(header, /padding-top:\s*2px;/);
+  assert.match(header, /padding-bottom:\s*2px;/);
+  assert.match(header, /top:\s*0;/);
+  const wrap = phoneRule(".chalk-channel-headwrap");
+  assert.match(wrap, /top:\s*0;/);
+  assert.match(wrap, /margin-bottom:\s*var\(--chalk-s1\);/);
 });

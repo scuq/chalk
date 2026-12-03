@@ -10543,27 +10543,29 @@ body.chalk-resizing-y .chalk-composer-resizer {
        feed. min-width: 0 on the name span makes the shrink possible. */
     flex-wrap: nowrap;
     gap: var(--chalk-s1);
-    padding-bottom: var(--chalk-s2);
-    margin-bottom: var(--chalk-s2);
-    /* Pinning itself comes from the base rule; only the offsets change
-       because .chalk-main's padding is s2 here, not s4. margin-top
-       stays 0: on a phone the extra resting space above the bar is the
-       shipped look, and the swallowed pane padding keeps the stuck bar
-       flush anyway. */
-    top: calc(-1 * var(--chalk-s2));
-    padding-top: var(--chalk-s2);
+    padding-bottom: 2px;
+    margin-bottom: var(--chalk-s1);
+    /* 146-2: Pinning itself comes from the base rule. The bar has 2px
+       of padding above and below the 44px buttons, so it is 49px high
+       with its border. top is 0, so the stuck bar keeps its top padding
+       as part of the bar. A negative top would slide the stuck bar under
+       the pane edge. margin-top stays 0: the resting
+       gap above the bar is the padding-top of .chalk-main. */
+    top: 0;
+    padding-top: 2px;
     margin-top: 0;
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
   }
 
-  /* 111-3: the block's pinning offsets follow the header's, for the same
-     reason -- .chalk-main's padding is s2 here, not s4. The band is
+  /* 111-3: the block's pinning offsets follow the header's. 146-2: both
+     have top 0 and an s1 bottom margin, because the stuck bar must not
+     slide under the pane edge. The band is
      shorter: 88px of picture is a fair trade on a monitor and a third of
      a phone's feed. */
   .chalk-channel-headwrap {
-    top: calc(-1 * var(--chalk-s2));
+    top: 0;
     margin-top: 0;
-    margin-bottom: var(--chalk-s2);
+    margin-bottom: var(--chalk-s1);
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
   }
 
@@ -10985,12 +10987,13 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
   /* 137-3: the head, the pinned rows, the filter, the friend rows, and the
      conversation rows all pad 16px (--chalk-s4) at the sides, so their text
-     and badges share one left edge. */
+     and badges share one left edge. 146-2: the head has no vertical
+     padding, so it is 44px high plus its border. */
   .chalk-zucker-head {
     display: flex;
     align-items: center;
     gap: var(--chalk-s2);
-    padding: var(--chalk-s2) var(--chalk-s4);
+    padding: 0 var(--chalk-s4);
     border-bottom: 1px solid var(--chalk-border);
   }
 

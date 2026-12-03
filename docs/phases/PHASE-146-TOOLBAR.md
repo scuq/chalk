@@ -1,6 +1,8 @@
 # Phase 146 — the sidebar toolbar
 
-**Status:** slice 146-1 built. Slice 146-2 is planned, not started. The manual checklist of 146-1 is open.
+This phase is about vertical space in the navigation bars, on the desktop and on the phone.
+
+**Status:** slices 146-1 and 146-2 built. Slice 146-3 is planned, not started. The manual checklists of 146-1 and 146-2 are open.
 **Tags:** `#roster`, `#parking`, `#reminders` → `tools/where.sh -g roster`
 
 ## The problem
@@ -39,7 +41,46 @@ The phone has no sidebar. The head of `ZuckerList` has the same entries.
 ## Slices
 
 1. 146-1: the toolbar. Built.
-2. 146-2: hover previews. Planned. After 350 ms of hover, the threads button and the reminders button open an interactive popover. The mouse can move into the popover. A click on the button still opens the full panel. The channel does not change until the user clicks a row. The data is already in state: `threadInboxActive`, `threadInboxAgedUnread`, and `panelRows(reminders)`. The parking button has no preview. `HoverCard` is not reusable, because it sets `pointer-events: none`.
+2. 146-2: the phone bars. Built.
+3. 146-3: hover previews. Planned. After 350 ms of hover, the threads button and the reminders button open an interactive popover. The mouse can move into the popover. A click on the button still opens the full panel. The channel does not change until the user clicks a row. The data is already in state: `threadInboxActive`, `threadInboxAgedUnread`, and `panelRows(reminders)`. The parking button has no preview. `HoverCard` is not reusable, because it sets `pointer-events: none`.
+
+## Slice 146-2: the phone bars
+
+### The problem
+
+The head of the conversations list and the bar at the top of a chat were each 61 px high.
+Each had a 44 px row of buttons, 8 px of padding above and below, and a 1 px border.
+A user asked for less height.
+
+### The decision
+
+The user kept the 44 px touch targets (WCAG 2.5.5, the phase 137 rule) and reduced the vertical padding.
+The conversations list head is now 45 px high. It has no vertical padding.
+The chat bar is now 49 px high: 2 px above and 2 px below the buttons, and a 1 px border.
+The first try gave the chat bar no padding. The buttons then touched its bottom edge, so the user asked for 2 px of air.
+Both heights were measured under iPhone 14 emulation.
+In `theme.css`, the phone block changed these rules:
+
+- `.chalk-zucker-head`: `padding: 0 var(--chalk-s4)`.
+- `.chalk-channel-header`: `padding-top: 2px`, `padding-bottom: 2px`, `margin-bottom: var(--chalk-s1)`, and `top: 0`.
+- `.chalk-channel-headwrap`: `top: 0` and `margin-bottom: var(--chalk-s1)`.
+
+The value of `top` was negative before, to swallow the padding of the stuck bar.
+A negative `top` would slide the stuck bar under the pane edge. With `top: 0`, the stuck bar keeps its 2 px top padding as part of the bar.
+The resting gap above the chat bar is the padding-top of `.chalk-main`. It did not change.
+
+### Rejected variant
+
+36 px buttons and 37 px bars. They are below the 44 px touch-target rule.
+
+### Manual checklist for 146-2
+
+Open. On a real phone, check these states:
+
+- The conversations bar and the chat bar at their new height.
+- The stuck chat bar while you scroll a long channel. It must be flush, with no sliver of feed above it.
+- A channel with a banner image (111).
+- The parking header.
 
 ## Manual checklist
 
