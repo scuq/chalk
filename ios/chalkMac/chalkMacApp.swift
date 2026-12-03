@@ -25,6 +25,10 @@ struct chalkMacApp: App {
         }
         .defaultSize(width: 1200, height: 800)
         .commands {
+            // 138-10b: The update entries, as in the chalk menu of the Electron app.
+            CommandGroup(after: .appInfo) {
+                UpdateMenuItems(updates: MacUpdateController.shared)
+            }
             CommandGroup(after: .appSettings) {
                 Button("Switch Server…") { model.chooseServer() }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
@@ -53,13 +57,14 @@ struct chalkMacApp: App {
             // macOS keeps the Help menu with only its search field. The owner accepts this.
             CommandGroup(replacing: .help) {}
         }
-        // 138-3: The menu bar item stays while the window is hidden. Check for Updates comes with 138-10.
+        // 138-3: The menu bar item stays while the window is hidden.
         MenuBarExtra {
             Button("Open chalk") { MainWindow.shared.show() }
             Button("Switch Server…") {
                 MainWindow.shared.show()
                 model.chooseServer()
             }
+            UpdateMenuItems(updates: MacUpdateController.shared)
             Divider()
             Button("Quit chalk") { NSApp.terminate(nil) }
         } label: {

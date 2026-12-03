@@ -95,9 +95,13 @@ struct MainWindowReader: NSViewRepresentable {
 /// 138-3: The window stays when it is hidden. A click on the Dock icon shows it again, and a close never quits the app.
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 138-5: The tests replace Notification Center, so the test host does not start it.
+        // 138-5: The tests replace Notification Center, so the test host starts neither it nor the update checks.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        MainActor.assumeIsolated { MacNotifier.shared.start() }
+        MainActor.assumeIsolated {
+            MacNotifier.shared.start()
+            // 138-10b: Only an installed chalk.app with a Developer ID signature checks for updates.
+            MacUpdateController.shared.start()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

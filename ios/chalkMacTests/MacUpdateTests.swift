@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import AppKit
 @testable import chalkMac
 
 /// 138-10a: Answers the requests of a test with fixed bodies, and records the URLs it was asked for.
@@ -284,5 +285,46 @@ struct SigningCheckTests {
     // The test host has an ad-hoc signature, so `MacUpdater.forRunningApp` refuses it with `noTeam`.
     @Test func anAdHocTestHostHasNoTeam() {
         #expect(SigningCheck.teamID() == nil)
+    }
+}
+
+struct UpdateDecisionTests {
+    private let release = ReleaseInfo(version: "0.15.0", page: URL(string: "https://github.com/scuq/chalk/releases/tag/v0.15.0")!)
+
+    @Test func aNewReleaseIsPreparedAndAnnouncedOnce() {
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: release, skipped: nil, notified: nil,
+                                      canSelfUpdate: true, manual: false) == .prepare(announce: true))
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: release, skipped: nil, notified: "0.15.0",
+                                      canSelfUpdate: true, manual: false) == .prepare(announce: false))
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: release, skipped: nil, notified: "0.15.0",
+                                      canSelfUpdate: true, manual: true) == .prepare(announce: true))
+    }
+
+    @Test func aFolderWithoutWriteAccessGetsTheDownload() {
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: release, skipped: nil, notified: nil,
+                                      canSelfUpdate: false, manual: false) == .offerDownload(announce: true))
+    }
+
+    @Test func nothingNewMeansNothingUnlessAsked() {
+        #expect(UpdateDecision.decide(current: "0.15.0", latest: release, skipped: nil, notified: nil,
+                                      canSelfUpdate: true, manual: false) == UpdateDecision.none)
+        #expect(UpdateDecision.decide(current: "0.15.0", latest: release, skipped: nil, notified: nil,
+                                      canSelfUpdate: true, manual: true) == .upToDate)
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: nil, skipped: nil, notified: nil,
+                                      canSelfUpdate: true, manual: true) == .upToDate)
+        #expect(UpdateDecision.decide(current: "0.14.1", latest: release, skipped: "0.15.0", notified: nil,
+                                      canSelfUpdate: true, manual: true) == .upToDate)
+    }
+}
+
+@MainActor
+struct UpdateMenuTests {
+    @Test func theChalkMenuHasTheUpdateEntry() {
+        let app = NSApp.mainMenu?.items.first?.submenu?.items.map(\.title) ?? []
+        #expect(app.contains("Check for Updates…"), "chalk menu: \(app)")
+    }
+
+    @Test func theTestHostDoesNotCheck() {
+        #expect(!MacUpdateController.shared.enabled)
     }
 }
