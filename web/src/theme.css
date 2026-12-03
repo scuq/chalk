@@ -11631,78 +11631,97 @@ body.chalk-resizing-y .chalk-composer-resizer {
 }
 
 /* ============================================================
-   42-8: the cross-channel thread inbox
+   146-1: the sidebar toolbar
    ============================================================ */
 
-/* 49-6: the entry point moved from the status bar into the sidebar, between
-   friends and channels, so every unread dot lives in the same column. The
-   section is separated by a top margin (133-3), not by a divider line. The
-   dot inherits margin-left:auto and sits on the right edge like the friend
-   and channel rows' dots. */
-.chalk-sidebar-section--threads {
+/* One bar at the top of the sidebar. It holds the parking lot, the threads
+   entry, and the reminders entry. It is 36px high and does not shrink. The
+   parking button takes the free width, and its label ends in an ellipsis. The
+   other two buttons keep the width of their icon and count. */
+.chalk-sidebar-tools {
   flex-shrink: 0;
-  margin-top: var(--chalk-s4);
-}
-
-.chalk-sidebar-threads {
   display: flex;
+  gap: var(--chalk-s1);
+  height: 36px;
+  margin: 0 var(--chalk-s2) var(--chalk-s3);
+}
+
+.chalk-sidebar-tool {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
-  gap: var(--chalk-s2);
-  width: calc(100% - 2 * var(--chalk-s1));
-  margin: 0 var(--chalk-s1);
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+  padding: 0 10px;
   background: transparent;
-  border: none;
-  color: var(--chalk-fg);
-  font: inherit;
-  text-align: left;
-  padding: var(--chalk-s1) var(--chalk-s2);
-  cursor: pointer;
-  border-radius: var(--chalk-radius-md);
-  transition: background-color var(--chalk-dur-fast), color var(--chalk-dur-fast), box-shadow var(--chalk-dur-fast);
-}
-
-.chalk-sidebar-threads:hover,
-.chalk-sidebar-threads:focus-visible {
-  background: var(--chalk-bg-hover);
-}
-
-.chalk-sidebar-threads-glyph {
   color: var(--chalk-fg-dim);
+  border: 1px solid var(--chalk-border);
+  border-radius: var(--chalk-radius-md);
+  font: inherit;
   font-size: var(--chalk-size-small);
-}
-
-/* 87-4: the Reminders row of the sidebar. The rules copy the threads entry
-   above. The panel has no sidebar rule of its own: it reuses the chrome classes
-   of the thread inbox. */
-.chalk-sidebar-section--reminders {
-  flex-shrink: 0;
-  margin-top: var(--chalk-s4);
-}
-
-.chalk-sidebar-reminders {
-  display: flex;
-  align-items: center;
-  gap: var(--chalk-s2);
-  width: calc(100% - 2 * var(--chalk-s1));
-  margin: 0 var(--chalk-s1);
-  background: transparent;
-  border: none;
-  color: var(--chalk-fg);
-  font: inherit;
-  text-align: left;
-  padding: var(--chalk-s1) var(--chalk-s2);
   cursor: pointer;
-  border-radius: var(--chalk-radius-md);
-  transition: background-color var(--chalk-dur-fast), color var(--chalk-dur-fast), box-shadow var(--chalk-dur-fast);
+  transition: background-color var(--chalk-dur-fast), color var(--chalk-dur-fast), border-color var(--chalk-dur-fast);
 }
 
-.chalk-sidebar-reminders:hover,
-.chalk-sidebar-reminders:focus-visible {
+.chalk-sidebar-tool--park {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  color: var(--chalk-fg);
+}
+
+.chalk-sidebar-tool-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chalk-sidebar-tool .chalk-icon {
+  flex: 0 0 auto;
+}
+
+/* hover */
+.chalk-sidebar-tool:hover {
   background: var(--chalk-bg-hover);
+  color: var(--chalk-fg-bright);
 }
 
-.chalk-sidebar-reminders-glyph {
-  color: var(--chalk-fg-dim);
+.chalk-sidebar-tool:focus-visible {
+  outline: 1px solid var(--chalk-accent);
+  outline-offset: 1px;
+}
+
+/* active: the parking lot is parked */
+.chalk-sidebar-tool--active {
+  background: var(--chalk-bg-selected);
+  color: var(--chalk-fg-bright);
+  border-color: var(--chalk-border-strong);
+}
+
+.chalk-sidebar-tool--active .chalk-icon {
+  color: var(--chalk-accent);
+}
+
+/* pending: the entry needs you now. The count turns to the accent color, and
+   a line shows at the bottom edge. */
+.chalk-sidebar-tool--pending {
+  color: var(--chalk-fg);
+}
+
+.chalk-sidebar-tool--pending .chalk-sidebar-tool-count {
+  color: var(--chalk-accent);
+}
+
+.chalk-sidebar-tool--pending::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--chalk-accent);
 }
 
 /* 87-4: the rows of the Reminders panel. A row is a jump button that holds the
@@ -12305,52 +12324,6 @@ body.chalk-resizing-y .chalk-composer-resizer {
 /* ============================================================
    53-1: the parking lot
    ============================================================ */
-
-/* The sidebar row. It has the same top margin as the thread inbox below it
-   (133-3, no divider line), so friends / parking / threads read as one
-   column of entry points rather than the roster growing an odd tail. */
-.chalk-sidebar-section--parking {
-  flex-shrink: 0;
-  margin-top: var(--chalk-s4);
-}
-
-.chalk-sidebar-parking {
-  display: flex;
-  align-items: center;
-  gap: var(--chalk-s2);
-  width: calc(100% - 2 * var(--chalk-s1));
-  margin: 0 var(--chalk-s1);
-  background: transparent;
-  border: none;
-  color: var(--chalk-fg);
-  font: inherit;
-  text-align: left;
-  padding: var(--chalk-s1) var(--chalk-s2);
-  cursor: pointer;
-  border-radius: var(--chalk-radius-md);
-  transition: background-color var(--chalk-dur-fast), color var(--chalk-dur-fast), box-shadow var(--chalk-dur-fast);
-}
-
-.chalk-sidebar-parking:hover,
-.chalk-sidebar-parking:focus-visible {
-  background: var(--chalk-bg-hover);
-}
-
-.chalk-sidebar-parking--active {
-  background: var(--chalk-bg-selected);
-  color: var(--chalk-fg-bright);
-  box-shadow: inset 0 0 0 1px var(--chalk-border-strong);
-}
-
-.chalk-sidebar-parking-glyph {
-  display: inline-flex;
-  color: var(--chalk-fg-dim);
-  line-height: 0;
-}
-
-.chalk-sidebar-parking--active .chalk-sidebar-parking-glyph {
-  color: var(--chalk-accent);
-}
 
 /* The pane itself. Unlike a channel it must not scroll -- there is nothing
    to scroll to, and a stray scrollbar would be the one hint that something

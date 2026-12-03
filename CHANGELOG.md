@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- The parking lot, the threads entry, and the reminders entry now sit in one bar at the top of the sidebar. The bar shows counts, so the lists below it get more room. A line at the bottom of a button shows that it needs you now.
+
 ## v0.14.3 — 3 December 2026 — The native Mac app arrives
 
 ### Fixed

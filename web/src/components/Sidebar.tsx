@@ -78,7 +78,7 @@ import type { DisplayNameMap } from "../auth/display-names";
 // 33-2: the unread marker. Extracted to UnreadDot.tsx in 62-6 so the
 // Zuckermode conversation list renders the identical filled envelope.
 import { UnreadDot } from "./UnreadDot";
-import { ChannelGlyph, ParkingIcon, ReminderIcon } from "./icons";
+import { ChannelGlyph, ParkingIcon, ReminderIcon, ThreadsIcon } from "./icons";
 
 interface Props {
   channels: ChannelSummary[];
@@ -1143,6 +1143,87 @@ export function Sidebar({
   return (
     <div class="chalk-sidebar-inner" data-testid="sidebar">
 
+      {/* ---- toolbar (146-1) ----
+           The parking lot, the threads entry, and the reminders entry sit in
+           one bar. The bar is the first child of the sidebar, above the
+           friends, and does not scroll: the lists below it scroll, so the bar
+           stays in view. The parking button shows its user-set name and takes
+           the free width. 53-4: it still only parks -- a double-click on it
+           must not undo itself -- but the key it names does both ways. A
+           count and an accent line at the bottom edge replace the unread dot.
+           Threads is pending when a thread needs you. Reminders is pending
+           only when a reminder is due, so the line means "needs you now", and
+           its count is the number of active reminders. The phone has no
+           sidebar. Its entries are in the head of ZuckerList. */}
+      {(onOpenReminders || onOpenThreads || (parkingName && onPark)) && (
+        <div
+          class="chalk-sidebar-tools"
+          role="toolbar"
+          aria-label="parking lot, threads and reminders"
+          data-testid="sidebar-tools"
+        >
+          {parkingName && onPark && (
+            <button
+              type="button"
+              class={`chalk-sidebar-tool chalk-sidebar-tool--park ${parked ? "chalk-sidebar-tool--active" : ""}`}
+              data-testid="sidebar-parking"
+              data-active={parked ? "true" : "false"}
+              onClick={onPark}
+              title={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
+              aria-label={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
+              aria-pressed={parked}
+            >
+              <ParkingIcon />
+              <span class="chalk-sidebar-tool-label">{parkingName}</span>
+            </button>
+          )}
+          {onOpenThreads && (
+            <button
+              type="button"
+              class={`chalk-sidebar-tool ${threadsUnread > 0 ? "chalk-sidebar-tool--pending" : ""}`}
+              data-testid="sidebar-threads"
+              onClick={onOpenThreads}
+              title={
+                threadsUnread > 0
+                  ? `${threadsUnread} thread${threadsUnread === 1 ? "" : "s"} need you`
+                  : "active threads"
+              }
+              aria-label={
+                threadsUnread > 0 ? "active threads, some need you" : "active threads"
+              }
+            >
+              <ThreadsIcon />
+              {threadsUnread > 0 && (
+                <span class="chalk-sidebar-tool-count" data-testid="sidebar-threads-count">
+                  {threadsUnread}
+                </span>
+              )}
+            </button>
+          )}
+          {onOpenReminders && (
+            <button
+              type="button"
+              class={`chalk-sidebar-tool ${remindersFired > 0 ? "chalk-sidebar-tool--pending" : ""}`}
+              data-testid="sidebar-reminders"
+              onClick={onOpenReminders}
+              title={
+                remindersFired > 0
+                  ? `${remindersFired} reminder${remindersFired === 1 ? "" : "s"} due`
+                  : "your reminders"
+              }
+              aria-label={remindersFired > 0 ? "reminders, some are due" : "reminders"}
+            >
+              <ReminderIcon size={14} />
+              {remindersActive > 0 && (
+                <span class="chalk-sidebar-tool-count" data-testid="sidebar-reminders-count">
+                  {remindersActive}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ---- friends section ---- */}
       <div class="chalk-sidebar-section chalk-sidebar-section--friends">
         <div class="chalk-sidebar-header">
@@ -1326,84 +1407,6 @@ export function Sidebar({
           })}
         </ul>
       </div>
-
-      {/* ---- reminders (87-4) ----
-           The row always shows on the desktop, also when the count is 0, so the
-           user can find the panel. Its classes are a copy of the threads
-           entry. The phone has no sidebar. Its entry is the head button of
-           ZuckerList. */}
-      {onOpenReminders && (
-        <div class="chalk-sidebar-section chalk-sidebar-section--reminders">
-          <button
-            type="button"
-            class="chalk-sidebar-reminders"
-            data-testid="sidebar-reminders"
-            onClick={onOpenReminders}
-            title={
-              remindersFired > 0
-                ? `${remindersFired} reminder${remindersFired === 1 ? "" : "s"} due`
-                : "your reminders"
-            }
-            aria-label={remindersFired > 0 ? "reminders, some are due" : "reminders"}
-          >
-            <span class="chalk-sidebar-reminders-glyph" aria-hidden="true">
-              <ReminderIcon size={14} />
-            </span>
-            <span class="chalk-sidebar-title">reminders</span>
-            {remindersActive > 0 && <span class="chalk-sidebar-count">({remindersActive})</span>}
-            {remindersFired > 0 && <UnreadDot mention={false} />}
-          </button>
-        </div>
-      )}
-
-      {/* ---- parking lot (53-1) ----
-           53-4: the row itself still only parks -- a double-click on it must
-           not undo itself -- but the key it names does both ways now. */}
-      {parkingName && onPark && (
-        <div class="chalk-sidebar-section chalk-sidebar-section--parking">
-          <button
-            type="button"
-            class={`chalk-sidebar-parking ${parked ? "chalk-sidebar-parking--active" : ""}`}
-            data-testid="sidebar-parking"
-            data-active={parked ? "true" : "false"}
-            onClick={onPark}
-            title={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
-            aria-label={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
-            aria-pressed={parked}
-          >
-            <span class="chalk-sidebar-parking-glyph">
-              <ParkingIcon />
-            </span>
-            <span class="chalk-sidebar-item-name">{parkingName}</span>
-          </button>
-        </div>
-      )}
-
-      {/* ---- threads entry (49-6) ---- */}
-      {onOpenThreads && (
-        <div class="chalk-sidebar-section chalk-sidebar-section--threads">
-          <button
-            type="button"
-            class="chalk-sidebar-threads"
-            data-testid="sidebar-threads"
-            onClick={onOpenThreads}
-            title={
-              threadsUnread > 0
-                ? `${threadsUnread} thread${threadsUnread === 1 ? "" : "s"} need you`
-                : "active threads"
-            }
-            aria-label={
-              threadsUnread > 0 ? "active threads, some need you" : "active threads"
-            }
-          >
-            <span class="chalk-sidebar-threads-glyph" aria-hidden="true">
-              ↳
-            </span>
-            <span class="chalk-sidebar-title">threads</span>
-            {threadsUnread > 0 && <UnreadDot mention={false} />}
-          </button>
-        </div>
-      )}
 
       {/* ---- voice section (100-1) ----
            Voice rooms sit in their own section directly above the channel

@@ -13,6 +13,10 @@
 //
 // 134-2: the last test holds the chaos-row declarations. The group tag
 // shrinks before the channel name, and the name rule grows into free space.
+//
+// 146-1: the toolbar test holds the toolbar declarations. The bar keeps its
+// height, the parking button takes the free width, and the rules of the three
+// removed rows do not return.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -235,4 +239,27 @@ test("in chaos mode the group tag shortens before the channel name does", () => 
     css.indexOf(name) > css.indexOf(".chalk-sidebar-item-row .chalk-sidebar-item-name"),
     "the chaos name rule must follow the row name rule",
   );
+});
+
+// 146-1: jsdom has no layout, so the test checks the declarations.
+test("the sidebar toolbar keeps its height and gives the free width to the parking lot", () => {
+  const bar = block(".chalk-sidebar-tools");
+  assert.match(bar, /flex-shrink:\s*0/);
+  assert.match(bar, /height:\s*36px/);
+
+  const [toolGrow, toolShrink] = flexOf(block(".chalk-sidebar-tool"), ".chalk-sidebar-tool");
+  assert.equal(toolGrow, "0");
+  assert.equal(toolShrink, "0");
+
+  const park = ".chalk-sidebar-tool--park";
+  const [grow, shrink] = flexOf(block(park), park);
+  assert.equal(grow, "1");
+  assert.equal(shrink, "1");
+  assert.ok(css.indexOf(park) > css.indexOf(".chalk-sidebar-tool {"));
+  assert.match(block(".chalk-sidebar-tool-label"), /text-overflow:\s*ellipsis/);
+
+  for (const old of [".chalk-sidebar-threads", ".chalk-sidebar-reminders", ".chalk-sidebar-parking"]) {
+    assert.ok(!css.includes(old), `${old} is a rule of the removed rows`);
+  }
+  assert.doesNotMatch(css, /\.chalk-sidebar-tool[^{]*\{[^}]*box-shadow/);
 });

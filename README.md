@@ -52,7 +52,7 @@ Everything here is built and released. Features that are off by default say so.
   this evening, tomorrow morning, tomorrow evening, this weekend and next Monday,
   or a date and time you pick. A clock mark shows on the message while the
   reminder waits. A reminders list has show message, snooze and done. At the due
-  time the reminders entry gets a dot, the tab count includes it, and chalk
+  time the reminders button gets an accent line, the tab count includes it, and chalk
   plays the notification sound and shows a desktop notification that jumps to
   the message. With web push on, a reminder also reaches a closed chalk, and
   that notification shows no message text. Reminders sync across your devices,
