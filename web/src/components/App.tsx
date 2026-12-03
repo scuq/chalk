@@ -974,7 +974,8 @@ export function App() {
   );
   // 135-5: the room whose call view covers the phone screen, or null.
   const [callView, setCallView] = useState<string | null>(null);
-  // 147-2: the footer slot that the phone list renders its bottom bar into. See the footer.
+  // 147-2: the footer slot that the phone list renders its bottom bar into. The slot
+  // exists on the whole phone layout, but only the list screen fills it. See the footer.
   const [phoneDock, setPhoneDock] = useState<HTMLDivElement | null>(null);
   // 140-5a: the app draws the call view, also in the desktop layout of an iPad. 140-9a: false until the app answers, and false if it gives web calls.
   const nativeCallView = useNativeCalls();
@@ -7476,9 +7477,11 @@ export function App() {
           !isMobile && composerHeight > 0 ? `--chalk-composer-h:${composerHeight}px` : undefined
         }
       >
-        {zuckerActive && zuckerScreen === "list" && (
-          <div class="chalk-footer-dock" ref={setPhoneDock} />
-        )}
+        {/* 147-2: the slot renders on every phone screen, not only on the list. The
+            list restores its scroll offset in the same commit as the bar. If the
+            slot came back later, the list was 48px taller at that moment, and the
+            offset was clamped. In a chat the slot is empty. */}
+        {zuckerActive && <div class="chalk-footer-dock" ref={setPhoneDock} />}
         {!isMobile && (
           <ComposerResizer
             height={composerHeight}

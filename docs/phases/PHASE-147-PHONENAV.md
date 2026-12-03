@@ -133,7 +133,7 @@ It also changes the scripts in `.claude/skills/run-chalk/` and its `SKILL.md`.
 
 - The "conversations" head is gone: the title and the six icon buttons.
 - The list renders the bottom bar (`.chalk-zucker-dock`) through `createPortal` from `preact/compat`. This is part of the existing preact package. It is not a new dependency.
-- `App.tsx` keeps the dock element in the state `phoneDock`. The footer renders it as its first child on the phone list screen. `ZuckerList` gets it in the new prop `dockTarget`.
+- `App.tsx` keeps the dock element in the state `phoneDock`. The footer renders it as its first child on the phone layout. `ZuckerList` gets it in the new prop `dockTarget`.
 - The bar has the tabs chats, park, threads, remind, and more. Chats is active. A tap on chats closes the sheet and scrolls the list to the top.
 - The park tab does not show when `parkingName` is null.
 - The threads tab shows the count when it is above 0. The remind tab always shows. It shows the count of active reminders.
@@ -161,6 +161,14 @@ Measured under iPhone 14 emulation, 16 checks pass:
 - Threads opens the thread inbox, remind opens the reminders panel, and park parks.
 - Below 360 px the labels hide.
 - The driver flow on the phone (register, add a friend, create a channel) passes through the sheet.
+
+The long-chat phone test found a bug.
+After a chat, the list restored its scroll offset before the slot and the bar were back.
+The list was 48 px taller at that moment, so the browser clamped the offset.
+The list came back 48 px higher (the offset went from 435 to 387).
+The change: `App.tsx` renders the slot on the whole phone layout, so the bar renders in the same commit as the list.
+`ZuckerList` still gets `dockTarget` only on the list screen, so the slot is empty in a chat.
+The rule `.chalk-footer-dock:empty` hides the empty slot, so it adds no gap to the footer.
 
 Open for 147-2, on a real phone:
 

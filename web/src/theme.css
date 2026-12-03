@@ -11012,8 +11012,12 @@ body.chalk-resizing-y .chalk-composer-resizer {
     background: var(--chalk-bg-hover);
   }
 
-  /* 147-2: on the list screen the footer holds only the dock, so it has no
-     padding, gap, or border. The bar then ends at the bottom of the screen. */
+  /* 147-2: the dock slot is empty in a chat. Hide it, so it adds no flex gap
+     to the footer. */
+  .chalk-footer-dock:empty {
+    display: none;
+  }
+
   .chalk-app--zucker-list .chalk-footer {
     padding: 0;
     gap: 0;

@@ -53,6 +53,10 @@
 //   - Voice rooms leave the chats view, the voice view lists them, and the
 //     voice shelf shows in chats only for a filter hit.
 //
+// One test (147-2) checks the footer slot of the bottom bar:
+//   - The slot renders on the whole phone layout, and only the list screen
+//     fills it. An empty slot is hidden.
+//
 // 135-5 removed the call bar margin test with the bar it checked. The
 // phone call bar has its own assertions in theme-phone-call.test.ts.
 
@@ -283,4 +287,13 @@ test("voice rooms leave the chats view, the voice view lists them, and a filter 
   // In the chats view the voice shelf shows only for a filter hit.
   assert.match(list, /\{!inVoice && filtering && shownVoice\.length > 0 && \(\s*<>\s*<button[\s\S]*?data-testid="zucker-voice"/);
   assert.match(list, /\{!inVoice && hiddenRows\.length > 0 && \(/);
+});
+
+// 147-2: the slot must render in the same commit as the list. Then the list
+// restores its scroll offset with the bar in place.
+test("the footer slot for the bottom bar stays mounted on the phone, so the list restores its place with the bar in it", () => {
+  const app = readFileSync(join(resolve(process.cwd(), "src"), "components", "App.tsx"), "utf8");
+  assert.match(app, /\{zuckerActive && <div class="chalk-footer-dock" ref=\{setPhoneDock\} \/>\}/);
+  assert.match(app, /dockTarget=\{zuckerScreen === "list" \? phoneDock : null\}/);
+  assert.match(block(".chalk-footer-dock:empty"), /display:\s*none;/);
 });
