@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Item 14 and print in the running app stay open. Slices 138-4 to 138-6 and 138-8 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is not started. Item 14 and print in the running app stay open. Slices 138-4b, 138-5, 138-6, and 138-8 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -111,12 +111,12 @@ Rejected:
 
 ### Bridge to the page
 
-The page does not change in milestone A.
+The page does not change in milestone A, except for slice 138-4b (the passkey line).
 The app defines the browser APIs that the page already uses, or it uses a name that the page already knows.
 
 | Bridge | Direction | Contract | Slice |
 | --- | --- | --- | --- |
-| Shell mark and idle | both | `window.chalkDesktop = {shell: "chalk-macos/<version>", platform: "darwin", idle: {get, subscribe}}`, the shape in `desktop/src/preload.ts`. `web/src/presence/desktop-idle.ts` detects it. | 138-4 |
+| Shell mark and idle | both | `window.chalkDesktop = {shell: "chalk-macos/<version>", platform: "darwin", idle: {get, subscribe}}`, the shape in `desktop/src/preload.ts`. `web/src/presence/desktop-idle.ts` detects it. The handler is `chalkIdle`, and the bridge is `IdleBridge`. | 138-4a |
 | Server screen | page to app, reply | handler `chalkShell`, `{op: "switchServer"}`, as in [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). The handler is `ShellBridge`. | 138-2a |
 | Banners | page to app | A `window.Notification` shim. | 138-5 |
 | Badge | page to app | A `navigator.setAppBadge` shim. | 138-6 |
@@ -138,11 +138,11 @@ The permission value must be available synchronously, so the app injects it into
 In milestone A, `web/src/notify/push.ts` still sees no `PushManager`, so the push settings stay unavailable.
 The shims replace the handlers `chalkNotify` and `chalkBadge` of the first design.
 
-A document-start user script also defines `window.chalkDesktop` and forwards `idle.get` and `idle.subscribe` to a `chalkIdle` handler.
+A document-start user script defines `window.chalkDesktop` and forwards `idle.get` to the `chalkIdle` handler. Slice 138-4a built it (`MacShellMark`). The app pushes the state to `subscribe` callers through a hidden `window.__chalkIdlePush`.
 
 ### Native parts
 
-- Idle and lock: `CGEventSource.secondsSinceLastEventType` for idle time, the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and the `NSWorkspace` sleep, wake, and session notifications. The values match `desktop/src/idle.ts`: a 15 s poll and a `locked` flag that the app derives on each read.
+- Idle and lock: `CGEventSource.secondsSinceLastEventType` for idle time, the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and the `NSWorkspace` wake, screens wake, and session notifications. Slice 138-4a built it (`MacIdle`). The values match `desktop/src/idle.ts`: a 15 s push, and a `locked` flag that comes from `CGSessionCopyCurrentDictionary` (`CGSSessionScreenIsLocked`) at each read. If the session gives no lock state, the last lock notification decides.
 - Menu bar item: Open, Switch server, Check for updates, and Quit. Slice 138-3 built it as a SwiftUI `MenuBarExtra` with Open chalk, Switch Server…, and Quit chalk. Check for Updates comes with 138-10. A close of the window hides it, as `closeToTray` does in the Electron app.
 - Server picker: `ServerScreen.swift` with `#if os(iOS)` guards on the three iOS-only modifiers. The list is `ios/Shared/ServerList.swift`, and it gives the macOS app the remembered server list that `desktop/src/config.ts` has. Slice 138-2a added the `chalkShell` handler. Slice 141-3 keeps only mute on macOS.
 - Web view host: an `NSViewRepresentable` with the navigation rules of `ChalkWebView.swift`. Camera, microphone, and screen capture go only to the home server origin. `MacWebView` has no own permission rule for screen capture, so checklist item 5 records its behavior.
@@ -209,13 +209,14 @@ Milestone A: Electron is gone from macOS.
 | 3 | 138-2b | Window position memory, zoom, the edit menu, spell check, the app icon, and native print (moved from 138-7, because the recovery phrase page needs it). | built, checked in the running app except print |
 | 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Print of the phrase moved to 138-2b. | done, record only, with no code. Download, upload, and external link work. Passkeys are an accepted limit. Item 14 and print in the running app stay open |
 | 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | built, checked in the running app on 3 December 2026 |
-| 6 | 138-4 | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. It also hides or explains the passkey section of the page in the native apps (see "Slice 138-7"). | not started |
-| 7 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
-| 8 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
-| 9 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | not started |
-| 10 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
-| 11 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
-| 12 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
+| 6 | 138-4a | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change. | built, checked in the running app on 3 December 2026, except a second device that sees the owner as away |
+| 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | not started |
+| 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
+| 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
+| 10 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | not started |
+| 11 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
+| 12 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
+| 13 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
 
 Milestone B: after the removal.
 
@@ -282,7 +283,7 @@ The driver run of 1 December 2026 measured most of items 6 to 16. Items 14 and 1
 - The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. Slice 138-2b added the icon.
 - Slice 138-1 had no macOS test target. Slice 138-2a added `chalkMacTests`.
   For 138-1 the Mac check was to build the `chalkMac` scheme, and to run `xcodebuild test` for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
-- 138-1 does not define `window.chalkDesktop`. That arrives in 138-4.
+- 138-1 does not define `window.chalkDesktop`. That arrived in 138-4a.
 - The web view uses only public WebKit API.
   If screen share fails in the measurement, a private WebKit preference is one possible path. That decision belongs to slice 138-7.
 - In slice 138-1 the deployment target was macOS 14.0. The native floor is macOS 26, and slice 138-2a set it.
@@ -553,8 +554,8 @@ Each self-hosted server has its own domain, so no build-time list can name them.
 
 The misleading message stays for now.
 The page reads no shell mark before it offers passkeys.
-A page change that hides or explains the passkey section in the native apps belongs to slice 138-4, which adds the Mac shell mark.
-The iOS app has the same gap. Nobody tried it there.
+A page change that hides or explains the passkey section in the native apps belongs to slice 138-4b.
+The iOS app has the same gap. Nobody tried it there, and slice 138-4b includes it.
 
 ## Slice 138-3
 
@@ -603,6 +604,52 @@ The owner checked these in the running app on 3 December 2026, and all were good
 - In a call with the bot (its fake microphone played a spoken count), the audio kept playing after the window closed. The call was still running when the window came back.
 
 Hidden-page runs of more than 10 minutes stay open (see "Driver run of 1 December 2026").
+
+## Slice 138-4a
+
+Status: built. The owner checked it in the running app on 3 December 2026.
+The build was the Debug build from Xcode on macOS 26, with the ngrok server.
+
+Decision of the owner (3 December 2026). Slice 138-4 is split:
+
+- 138-4a: idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change.
+- 138-4b: the page explains the passkey limit in both native Apple apps, Mac and iOS. It is not started (see the slice table).
+
+What the slice does. The page needed no change, because `web/src/presence/desktop-idle.ts` detects `chalkDesktop` by its shape.
+The away logic and the Settings away section switch on in the Mac app.
+
+- `ios/chalkMac/MacIdle.swift` is new.
+- `MacShellMark.script(version:)` returns a document-start script. It defines a frozen, non-configurable `window.chalkDesktop = {shell: "chalk-macos/<version>", platform: "darwin", idle: {get, subscribe}}`, the shape of `desktop/src/preload.ts`. The script keeps only letters, digits, and dots of the version, as the iOS shell mark does.
+- `idle.get` asks the `chalkIdle` handler. `idle.subscribe` returns a function that unsubscribes. A hidden, non-enumerable `window.__chalkIdlePush` gives native pushes to the subscribers.
+- `IdleBridge` is the `chalkIdle` handler. It answers `get` only for the main frame of the server origin, as `ShellBridge` does.
+- `MacIdle` reads the idle time with `CGEventSource.secondsSinceLastEventType`. It reads the lock state from `CGSessionCopyCurrentDictionary` (`CGSSessionScreenIsLocked`) at each read, so a missed notification cannot leave a stale lock. Phase 104-5 fixed the same problem in the Electron app. If the session gives no lock state, the last lock notification decides.
+- `IdleState.reading(idleSeconds:sessionLocked:eventLocked:)` is the pure rule. A negative or non-finite idle time gives 0 ms.
+- `MacIdle` pushes to the attached pages every 15 s. It also pushes at once on the `com.apple.screenIsLocked` and `com.apple.screenIsUnlocked` distributed notifications, and on the wake, screens wake, and session active and resign notifications of `NSWorkspace`. These are the values of `desktop/src/idle.ts`.
+- `MacWebView.swift` registers `IdleBridge` and the mark script, and attaches the main web view to `MacIdle`.
+
+Tests, suite `MacIdleTests` in `ios/chalkMacTests/MacShellTests.swift` (7):
+
+- The mark has the Mac shell and platform, and it is frozen.
+- The version cannot end the string.
+- `get` answers the server page.
+- `get` answers null on another origin.
+- Pushes reach subscribers until they unsubscribe.
+- The reading rule.
+- The system read gives a plausible state.
+
+Measured on the Mac: the macOS suite passes 66 tests in 11 suites.
+
+The owner checked these in the running app on 3 December 2026, and all were good:
+
+- The Settings away section shows.
+- `chalkDesktop.shell` is "chalk-macos/0.12.5".
+- `get` answers `{idleMs, locked: false}`.
+- Pushes arrive every 15 s.
+- A lock with **Control-Command-Q** pushed `locked: true` at once, and the next timer push kept it.
+- The unlock pushed `locked: false` at once, with `idleMs` equal to the time since the last input.
+- `idleMs` dropped after new input.
+
+Not checked: a second device that sees the owner as away.
 
 ## Paperwork
 

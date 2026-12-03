@@ -198,3 +198,84 @@ struct MacMainWindowTests {
         #expect(MacAppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApp) == false)
     }
 }
+
+@MainActor
+struct MacIdleTests {
+    private let server = "https://chat.example.org"
+
+    /// Loads an empty page with the shell mark of version and an idle bridge that answers state.
+    private func page(origin: String, version: String = "1.2.3", state: IdleState) async throws -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(
+            IdleBridge(serverOrigin: server, read: { state }), contentWorld: .page, name: MacShellMark.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacShellMark.script(version: version), injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        let view = WKWebView(frame: .init(x: 0, y: 0, width: 200, height: 100), configuration: config)
+        view.loadHTMLString("<p>page</p>", baseURL: URL(string: origin + "/"))
+        for _ in 0..<50 where view.isLoading || view.url == nil { try await Task.sleep(for: .milliseconds(100)) }
+        return view
+    }
+
+    private func js(_ view: WKWebView, _ body: String) async throws -> Any? {
+        try await view.callAsyncJavaScript(body, contentWorld: .page)
+    }
+
+    @Test func markHasTheShellOfTheMac() async throws {
+        let view = try await page(origin: server, state: .init(idleMs: 0, locked: false))
+        #expect(try await js(view, "return chalkDesktop.shell") as? String == "chalk-macos/1.2.3")
+        #expect(try await js(view, "return chalkDesktop.platform") as? String == "darwin")
+        #expect(try await js(view, "return Object.isFrozen(chalkDesktop) && Object.isFrozen(chalkDesktop.idle)") as? Bool == true)
+        #expect(try await js(view, "chalkDesktop = null; return chalkDesktop !== null") as? Bool == true)
+    }
+
+    @Test func versionCannotEndTheString() {
+        let script = MacShellMark.script(version: "1.2\"; alert(1); \"")
+        #expect(script.contains("\"chalk-macos/1.2alert1\""))
+    }
+
+    @Test func getAnswersTheServerPage() async throws {
+        let view = try await page(origin: server, state: .init(idleMs: 720_000, locked: true))
+        let answer = try await js(view, "return await chalkDesktop.idle.get()") as? [String: Any]
+        #expect(answer?["idleMs"] as? Int == 720_000)
+        #expect(answer?["locked"] as? Bool == true)
+    }
+
+    @Test func getAnswersNullOnAnotherOrigin() async throws {
+        let view = try await page(origin: "https://other.example.org", state: .init(idleMs: 5, locked: false))
+        let answer = try await js(view, "const s = await chalkDesktop.idle.get(); return s === null")
+        #expect(answer as? Bool == true)
+    }
+
+    @Test func pushReachesSubscribersUntilTheyStop() async throws {
+        let view = try await page(origin: server, state: .init(idleMs: 0, locked: false))
+        _ = try await js(view, """
+            window.got = []; window.stop = chalkDesktop.idle.subscribe((s) => window.got.push(s)); return 1
+            """)
+        MacIdle.push(.init(idleMs: 1000, locked: false), to: view)
+        MacIdle.push(.init(idleMs: 2000, locked: true), to: view)
+        try await Task.sleep(for: .milliseconds(300))
+        // The key order of a pushed object can change between runs, so the test compares the values.
+        #expect(try await js(view, "return JSON.stringify(window.got.map((s) => [s.idleMs, s.locked]))") as? String
+                == "[[1000,false],[2000,true]]")
+        _ = try await js(view, "window.stop(); return 1")
+        MacIdle.push(.init(idleMs: 3000, locked: false), to: view)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await js(view, "return window.got.length") as? Int == 2)
+    }
+
+    @Test func readingRule() {
+        #expect(IdleState.reading(idleSeconds: 1.2345, sessionLocked: false, eventLocked: true)
+                == .init(idleMs: 1235, locked: false))
+        #expect(IdleState.reading(idleSeconds: 3, sessionLocked: nil, eventLocked: true)
+                == .init(idleMs: 3000, locked: true))
+        #expect(IdleState.reading(idleSeconds: -1, sessionLocked: true, eventLocked: false)
+                == .init(idleMs: 0, locked: true))
+        #expect(IdleState.reading(idleSeconds: .nan, sessionLocked: nil, eventLocked: false)
+                == .init(idleMs: 0, locked: false))
+    }
+
+    @Test func systemReadGivesAPlausibleState() {
+        let state = MacIdle.shared.read()
+        #expect(state.idleMs >= 0)
+    }
+}

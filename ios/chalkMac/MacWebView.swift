@@ -38,9 +38,16 @@ struct MacWebView: NSViewRepresentable {
         // 138-2b: A child window gets this configuration too, so the print window of the recovery phrase prints natively.
         config.userContentController.addUserScript(WKUserScript(
             source: ShellBridge.printScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        // 138-4a: The shell mark and the idle bridge. The page detects `chalkDesktop` and reads the idle state from it.
+        config.userContentController.addScriptMessageHandler(
+            IdleBridge(serverOrigin: context.coordinator.serverOrigin, read: { MacIdle.shared.read() }),
+            contentWorld: .page, name: MacShellMark.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacShellMark.bundleScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         page?.attach(view)
+        MacIdle.shared.attach(view)
         view.load(URLRequest(url: server))
         return view
     }
