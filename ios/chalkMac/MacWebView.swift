@@ -51,6 +51,12 @@ struct MacWebView: NSViewRepresentable {
         config.userContentController.addUserScript(WKUserScript(
             source: MacNotifyScript.script(permission: MacNotifier.shared.permission),
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        // 138-6: The count of the page goes to the Dock icon and to the menu bar item.
+        config.userContentController.addScriptMessageHandler(
+            BadgeBridge(serverOrigin: context.coordinator.serverOrigin, onCount: { MacBadge.shared.set($0) }),
+            contentWorld: .page, name: MacBadge.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacBadge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         let view = WKWebView(frame: .zero, configuration: config)
         context.coordinator.configure(view)
         page?.attach(view)

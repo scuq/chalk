@@ -54,7 +54,7 @@ struct chalkMacApp: App {
             CommandGroup(replacing: .help) {}
         }
         // 138-3: The menu bar item stays while the window is hidden. Check for Updates comes with 138-10.
-        MenuBarExtra("chalk", image: "MenuIcon") {
+        MenuBarExtra {
             Button("Open chalk") { MainWindow.shared.show() }
             Button("Switch Server…") {
                 MainWindow.shared.show()
@@ -62,6 +62,21 @@ struct chalkMacApp: App {
             }
             Divider()
             Button("Quit chalk") { NSApp.terminate(nil) }
+        } label: {
+            MenuBarLabel(badge: MacBadge.shared)
+        }
+    }
+}
+
+/// 138-6: The label of the menu bar item. It shows the chalk icon, and the count of the page next to it if the count is not 0.
+struct MenuBarLabel: View {
+    let badge: MacBadge
+
+    var body: some View {
+        if let count = MacBadge.label(badge.count) {
+            Text("\(Image("MenuIcon")) \(count)")
+        } else {
+            Image("MenuIcon")
         }
     }
 }

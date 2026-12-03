@@ -451,3 +451,59 @@ struct MacNotifyTests {
         #expect(MacNotifier.pagePermission(.provisional) == "granted")
     }
 }
+
+@MainActor
+struct MacBadgeTests {
+    private let server = "https://chat.example.org"
+
+    private func page(origin: String? = nil, counts: @escaping @MainActor (Int) -> Void) async throws -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(
+            BadgeBridge(serverOrigin: server, onCount: counts), contentWorld: .page, name: MacBadge.handlerName)
+        config.userContentController.addUserScript(WKUserScript(
+            source: MacBadge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        let view = WKWebView(frame: .init(x: 0, y: 0, width: 200, height: 100), configuration: config)
+        view.loadHTMLString("<p>page</p>", baseURL: URL(string: (origin ?? server) + "/"))
+        for _ in 0..<50 where view.isLoading || view.url == nil { try await Task.sleep(for: .milliseconds(100)) }
+        return view
+    }
+
+    @Test func thePageSetsAndClearsTheCount() async throws {
+        var counts: [Int] = []
+        let view = try await page { counts.append($0) }
+        _ = try await view.callAsyncJavaScript("""
+            await navigator.setAppBadge(3); await navigator.setAppBadge(); await navigator.setAppBadge(0);
+            await navigator.setAppBadge("x"); await navigator.setAppBadge(2.7); await navigator.clearAppBadge(); return 1
+            """, contentWorld: .page)
+        #expect(counts == [3, -1, 0, 0, 2, 0])
+    }
+
+    @Test func thePageCannotReplaceTheFunctions() async throws {
+        let view = try await page { _ in }
+        let kept = try await view.callAsyncJavaScript(
+            "const f = navigator.setAppBadge; navigator.setAppBadge = null; return navigator.setAppBadge === f",
+            contentWorld: .page)
+        #expect(kept as? Bool == true)
+    }
+
+    @Test func anotherOriginSetsNoCount() async throws {
+        var counts: [Int] = []
+        let view = try await page(origin: "https://other.example.org") { counts.append($0) }
+        _ = try await view.callAsyncJavaScript(
+            "try { await navigator.setAppBadge(5); } catch (e) {} return 1", contentWorld: .page)
+        #expect(counts.isEmpty)
+    }
+
+    @Test func labels() {
+        #expect(MacBadge.label(0) == nil)
+        #expect(MacBadge.label(4) == "4")
+        #expect(MacBadge.label(-1) == "•")
+    }
+
+    @Test func theDockShowsTheCount() {
+        MacBadge.shared.set(7)
+        #expect(NSApp.dockTile.badgeLabel == "7")
+        MacBadge.shared.set(0)
+        #expect(NSApp.dockTile.badgeLabel == nil)
+    }
+}

@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slices 138-6 and 138-8 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slices 138-8 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -119,7 +119,7 @@ The app defines the browser APIs that the page already uses, or it uses a name t
 | Shell mark and idle | both | `window.chalkDesktop = {shell: "chalk-macos/<version>", platform: "darwin", idle: {get, subscribe}}`, the shape in `desktop/src/preload.ts`. `web/src/presence/desktop-idle.ts` detects it. The handler is `chalkIdle`, and the bridge is `IdleBridge`. | 138-4a |
 | Server screen | page to app, reply | handler `chalkShell`, `{op: "switchServer"}`, as in [PHASE-141-SERVERS.md](PHASE-141-SERVERS.md). The handler is `ShellBridge`. | 138-2a |
 | Banners | page to app | A `window.Notification` shim. | 138-5 |
-| Badge | page to app | A `navigator.setAppBadge` shim. | 138-6 |
+| Badge | page to app, reply | A `navigator.setAppBadge` and `navigator.clearAppBadge` shim. The handler is `chalkBadge`, `{op: "badge", count}`, and the bridge is `BadgeBridge`. | 138-6 |
 | Push | page to app, reply | handler `chalkPush`, the phase 136 contract in `web/src/notify/ios-push.ts`. | 138-8 |
 
 Rules for the bridge:
@@ -131,12 +131,12 @@ Rules for the bridge:
 The shims are a design. Nobody measured them.
 The `window.Notification` shim always replaces `window.Notification` in the main frame, because `Notification` exists in the web view and is unusable there (see "Driver run of 1 December 2026").
 Its `requestPermission` always settles, from the Notification Center permission.
-The `setAppBadge` shim installs only where the page lacks the API.
+The badge shim defines `navigator.setAppBadge` and `navigator.clearAppBadge`, because the web view has neither. The page calls them only if they exist.
 The page uses only `permission`, `requestPermission`, the constructor, `onclick`, and `close` of `Notification`.
 Of the options of the constructor, the page uses only `title`, `body`, `tag`, and `silent`.
 The permission value must be available synchronously, so the app injects it into the script at document start.
 In milestone A, `web/src/notify/push.ts` still sees no `PushManager`, so the push settings stay unavailable.
-The shims replace the handlers `chalkNotify` and `chalkBadge` of the first design.
+The handlers `chalkNotify` and `chalkBadge` stay, and each shim sends its messages to one of them.
 
 A document-start user script defines `window.chalkDesktop` and forwards `idle.get` to the `chalkIdle` handler. Slice 138-4a built it (`MacShellMark`). The app pushes the state to `subscribe` callers through a hidden `window.__chalkIdlePush`.
 
@@ -212,7 +212,7 @@ Milestone A: Electron is gone from macOS.
 | 6 | 138-4a | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change. | built, checked in the running app on 3 December 2026, except a second device that sees the owner as away |
 | 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | built, checked in the running app on 3 December 2026 for Settings only (see "Slice 138-4b") |
 | 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | built, checked in the running app on 3 December 2026. Open: the banner shows a generic icon (see "Slice 138-5") |
-| 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
+| 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread count. | built, checked in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6") |
 | 10 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | not started |
 | 11 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
 | 12 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
@@ -332,7 +332,7 @@ Record the macOS version with the results.
 | 13 | Hide the window for more than 10 minutes, and receive a message. Record the state of the page when the window returns. | Without a call, the page stopped when hidden (see "Driver run of 1 December 2026"). `inactiveSchedulingPolicy` `.none` fixes it for 10 min. Longer runs are open. |
 | 14 | Put the Mac to sleep, wake it, and check that the page reconnects. | Open. |
 | 15 | Call `window.print` in the page. Record the result. | No dialog. The owner answered "no" (owner, 1 December 2026). |
-| 16 | Call `navigator.setAppBadge` in the page. Record the result. | `navigator.setAppBadge` is undefined (owner, 1 December 2026). The shim of 138-6 is necessary. |
+| 16 | Call `navigator.setAppBadge` in the page. Record the result. | `navigator.setAppBadge` is undefined (owner, 1 December 2026). The shim of 138-6 is necessary, and it defines the function (see "Slice 138-6"). |
 | 17 | Swap the app with the Electron updater while `/Applications` is not writable. Record where the app installs. This check belongs to the rehearsal of slice 138-11a. | |
 
 Item 4 had a debugger attached in the owner run. The driver run repeated it without one. It decides if slice 138-3 needs a native measure against web view throttling. It also decides if the native calls in reserve are necessary.
@@ -740,11 +740,58 @@ Open:
 - A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9.
 - The notification settings of the Mac app show "this browser cannot receive push." The text is true, but it names a browser. Slice 138-8 words it for the app.
 
+## Slice 138-6
+
+Status: built. The owner checked it in the running app on 3 December 2026.
+The build was the Debug build from Xcode on macOS 26, with the ngrok dev server and a helper bot user that mentions the owner.
+The page needed no change.
+
+Why. The page counts the items that need the user, and it calls `navigator.setAppBadge` and `navigator.clearAppBadge` if they exist.
+The web view of macOS has neither (checklist item 16), so the app must supply them.
+The Electron tray has no unread mark, so the menu bar count is new on the Mac.
+
+What the page sends. The badge effect in `web/src/components/App.tsx` computes the count with `web/src/notify/badge.ts`.
+The count has these parts:
+
+- Unread direct messages
+- Channels with a mention
+- Unread threads where the user takes part
+- Open friend requests
+- Fired reminders
+
+Plain channel messages without a mention do not count.
+The effect sends 0 while the privacy screen is on.
+
+Design, all in Swift in `ios/chalkMac/MacBadge.swift`:
+
+- `MacBadge` is the shared count of the page. The value -1 means a badge without a number, as the Badging API says for `setAppBadge()` with no argument. `label(_:)` gives nil for 0, "•" for -1, and the number otherwise. `set(_:)` sets the count and `NSApp.dockTile.badgeLabel`.
+- `MacBadge.script` is a script that runs at document start in the main frame, in the page world. It adds `navigator.setAppBadge` and `navigator.clearAppBadge`, and the page cannot write or configure them. Each one sends `{op: "badge", count}` to the `chalkBadge` handler. A value that is not a number, or not above 0, gives 0. A fraction rounds down. The maximum is 999999.
+- `BadgeBridge` is the `chalkBadge` reply handler. It answers only the main frame of the server origin. It refuses every other sender and every other request.
+- `MacWebView` registers the handler and the script.
+- `MenuBarLabel` in `chalkMacApp.swift` is the label of the menu bar item. It shows the chalk icon alone, or the icon with the count next to it.
+
+Tests: the suite `MacBadgeTests` in `ios/chalkMacTests/MacShellTests.swift` has 5 tests. The tests cover:
+
+- The page sets and clears the count: 3, no argument gives -1, 0, "x" gives 0, 2.7 gives 2, and a clear gives 0.
+- The page cannot replace the functions.
+- Another origin sets no count.
+- The labels.
+- The Dock shows the count.
+
+On the Mac the macOS suite passed 82 tests in 13 suites.
+
+The owner checked this on 3 December 2026: after a mention in another channel, the Dock badge and the menu bar count showed 1. Both cleared when the owner opened that channel.
+
+Not checked:
+
+- The privacy screen clears both marks. The code shows that the page sends 0.
+- A badge without a number.
+
 ## Paperwork
 
 - `docs/phases/PHASE-138-MACOS.md`: this file. It stays current as slices land.
 - `docs/phase-log.md`: an index row for 138, marked in progress.
-- `docs/tags.md`: the `#macos` line. Slice 138-5 appended 138 to `#notify`. Append 138 to `#presence`, `#push`, and `#selfupdate` as those slices land.
+- `docs/tags.md`: the `#macos` line. Slice 138-5 appended 138 to `#notify`, and slice 138-6 added `MacBadge.swift` to its paths. Append 138 to `#presence`, `#push`, and `#selfupdate` as those slices land.
 - `docs/threat-model.md`: a section for the macOS shell beside the iOS section. It also records the loss of the server pin and the verification records in the swap. Slice 138-10 changes the update channel section.
 - `docs/open-items.md`: a 138 entry, and changes to the phase 104 entry in 138-11a.
 - `docs/phases/PHASE-144-VERSIONING.md`: a macOS row, and the change that 138-9 makes to `tools/desktop-changed.sh`.
