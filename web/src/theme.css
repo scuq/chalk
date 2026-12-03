@@ -11671,7 +11671,6 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 .chalk-sidebar-tool--park {
   flex: 1 1 auto;
-  justify-content: flex-start;
   color: var(--chalk-fg);
 }
 

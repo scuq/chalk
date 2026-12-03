@@ -1147,8 +1147,11 @@ export function Sidebar({
            The parking lot, the threads entry, and the reminders entry sit in
            one bar. The bar is the first child of the sidebar, above the
            friends, and does not scroll: the lists below it scroll, so the bar
-           stays in view. The parking button shows its user-set name and takes
-           the free width. 53-4: it still only parks -- a double-click on it
+           stays in view. The parking button shows the fixed word "Park" and
+           takes the free width. 146-1: the first build showed the user-set
+           name, and it was cut off at the default sidebar width. The name
+           stays in the tooltip and in the accessible name, which starts with
+           the visible word (WCAG 2.5.3). 53-4: it still only parks -- a double-click on it
            must not undo itself -- but the key it names does both ways. A
            count and an accent line at the bottom edge replace the unread dot.
            Threads is pending when a thread needs you. Reminders is pending
@@ -1170,11 +1173,11 @@ export function Sidebar({
               data-active={parked ? "true" : "false"}
               onClick={onPark}
               title={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
-              aria-label={`${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
+              aria-label={`Park: ${parkingName} — hide the conversation (${PARKING_HOTKEY_LABEL}, again to come back)`}
               aria-pressed={parked}
             >
               <ParkingIcon />
-              <span class="chalk-sidebar-tool-label">{parkingName}</span>
+              <span class="chalk-sidebar-tool-label">Park</span>
             </button>
           )}
           {onOpenThreads && (

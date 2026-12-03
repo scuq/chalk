@@ -22,9 +22,11 @@ The bar is 36 px high and uses theme variables only. It has no shadow.
 
 The buttons, in order:
 
-1. The parking lot. It shows an icon and the name the user set. It takes the free width, and the name ends in an ellipsis when it is too long. It has `aria-pressed` while parked. The button only parks. The key F9 parks and unparks (53-4).
+1. The parking lot. It shows an icon and the fixed word "Park". It takes the free width. The name the user set is in the tooltip, in the `aria-label`, and in the parked pane header. The `aria-label` starts with the visible word, as WCAG 2.5.3 (label in name) requires. It has `aria-pressed` while parked. The button only parks. The key F9 parks and unparks (53-4).
 2. Threads. It shows `ThreadsIcon` and the count of threads that need you.
 3. Reminders. It shows `ReminderIcon` and the count of active reminders.
+
+The first build showed the parking lot name as the label. At the default sidebar width of 220 px, even "Parking Lot" was cut to "Parki…", and a user can set a longer name. The user chose the fixed label "Park".
 
 The testids, the titles, and the aria labels of the old rows stay.
 The unread dot is gone.
@@ -35,7 +37,7 @@ The phone has no sidebar. The head of `ZuckerList` has the same entries.
 
 ## Rejected variants
 
-- An icon-only bar with tooltips. The parking lot loses its name, and it is the entry that the user needs fastest.
+- An icon-only bar with tooltips. The parking lot loses its word, and it is the entry that the user needs fastest.
 - The icons in the header, beside the status. The header is far from the lists, and it clips a popover.
 
 ## Slices
@@ -91,7 +93,7 @@ For each theme, check these states:
 - Unread threads.
 - A due reminder.
 - A parked conversation.
-- A long parking lot name.
+- A long parking lot name. The tooltip shows the full name, and the button still reads "Park".
 - The smallest sidebar width.
 
 Also run `parking-privacy.mjs`. All 15 checks must pass.

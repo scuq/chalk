@@ -257,6 +257,8 @@ test("the sidebar toolbar keeps its height and gives the free width to the parki
   assert.equal(shrink, "1");
   assert.ok(css.indexOf(park) > css.indexOf(".chalk-sidebar-tool {"));
   assert.match(block(".chalk-sidebar-tool-label"), /text-overflow:\s*ellipsis/);
+  assert.doesNotMatch(block(park), /justify-content/, "the park button keeps the centred content of every tool");
+  assert.match(block(".chalk-sidebar-tool"), /justify-content:\s*center/);
 
   for (const old of [".chalk-sidebar-threads", ".chalk-sidebar-reminders", ".chalk-sidebar-parking"]) {
     assert.ok(!css.includes(old), `${old} is a rule of the removed rows`);
