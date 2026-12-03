@@ -46,8 +46,8 @@ Both shells already report their version in `chalkDesktop.shell` and `chalkIOS.s
 
 For the native macOS app of phase 138, the version and release parts are planned, and no code exists for them.
 It ships with the desktop build, and its version is the tag.
-Slice 138-9 extends `tools/desktop-changed.sh` to compare `ios/chalkMac/` and `ios/Shared/` also.
-Slice 138-9 does not compare the project file, because each iOS upload changes it.
+Slice 138-9a extended `tools/desktop-changed.sh` to compare `ios/chalkMac/` and `ios/Shared/` also.
+It does not compare the project file, because each iOS upload changes it.
 `client-min.json` gets a planned `chalk-macos` row.
 
 ## Mechanism of 144-1

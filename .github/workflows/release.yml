@@ -352,6 +352,58 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # 138-9a: the native macOS app (ios/chalkMac), one universal build.
+  # It runs on the same gate as the Electron jobs. Until 138-11a its archives
+  # stay a workflow artifact: the name native-macos keeps them out of the
+  # desktop-* download of the release job, because the archive names are the
+  # names of the Electron macOS archives. The release does not wait for it.
+  # No Developer ID signature yet (138-9b): the build has an ad-hoc seal.
+  native-macos:
+    needs: changes
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.desktop != 'false' }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then
+            echo "::error::this runner image has no Xcode 27"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build (universal, version from the tag)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild build -project chalk.xcodeproj -scheme chalkMac -configuration Release \
+            -destination "generic/platform=macOS" -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION=1 \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+
+      - name: Package
+        shell: bash
+        run: ../tools/macos-native-package.sh "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/dd/Build/Products/Release/chalkMac.app" ../dist-native
+
+      - name: Keep the archives as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-macos
+          path: dist-native/*
+          retention-days: 7
+          if-no-files-found: error
+
   # ---- One Release carrying all of it -------------------------------------
   release:
     needs: [image, binaries, desktop]

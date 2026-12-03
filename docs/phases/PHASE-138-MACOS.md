@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slices 138-8 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slices 138-8, 138-9b, 138-10, 138-11a, and 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -163,10 +163,10 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 - The release job signs with a Developer ID certificate, notarizes with `notarytool`, and staples the ticket.
 - The job builds one universal app and zips it two times, as `chalk-desktop-<version>-macos-arm64.zip` and `chalk-desktop-<version>-macos-x64.zip`. Each archive holds `chalk.app`. The names match the `chalk-desktop-*` glob, so `SHA256SUMS.desktop` and its Ed25519 signature cover them with no change to the signing steps.
 - The Electron updater on the Mac reads these names. It needs `chalk.app/Contents/MacOS/chalk` in the zip (`desktop/src/selfupdate/updater.ts`). Slice 138-2a set `EXECUTABLE_NAME` to `chalk` (before it, the executable was `chalkMac`), because a rename of the executable after signing breaks the signature. The built product is `chalkMac.app`, and the job renames the bundle at packaging.
-- The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.12.5 in the project only marks local builds, and `tools/ios-version.sh` stays as it is.
+- The job takes the version from the tag, on the `xcodebuild` command line. The owner does not set it by hand. `MARKETING_VERSION` 0.12.5 in the project only marks local builds, and `tools/ios-version.sh` stays as it is. The job sets `CURRENT_PROJECT_VERSION` to 1, because a new version starts at build 1 (the rule of [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md) for iOS, and no rule existed for the Mac).
 - The app takes the tag as its version, as the desktop build does (see [PHASE-144-VERSIONING.md](PHASE-144-VERSIONING.md)).
-- `tools/desktop-changed.sh` must also compare `ios/chalkMac/` and `ios/Shared/`, and slice 138-9 changes it. It does not compare the project file, because each iOS upload changes that file. A settings-only change uses `force_desktop`. A Mac-only change then also gives Windows and Linux an update, and the owner accepts that cost.
-- Until 138-11a, the native job keeps its archives as a workflow artifact and adds nothing to the release. The archive names equal the Electron names, so an earlier upload starts the swap too soon.
+- `tools/desktop-changed.sh` must also compare `ios/chalkMac/` and `ios/Shared/`, and slice 138-9a changed it. It does not compare the project file, because each iOS upload changes that file. A settings-only change uses `force_desktop`. A Mac-only change then also gives Windows and Linux an update, and the owner accepts that cost.
+- Until 138-11a, the native job keeps its archives as the workflow artifact `native-macos` and adds nothing to the release. The archive names equal the Electron names, so an earlier upload starts the swap too soon. The artifact name is not `desktop-*` on purpose (see "Slice 138-9a").
 - The latest mark also needs success of the native job (from 138-11a). If the job fails, the mark is missing and no app updates.
 - The updater is a Swift port of phase 105. It reads the same release, the same signed table, and the same pinned key as `desktop/src/selfupdate/key.ts`. It keeps the disk layout of phase 105: `chalk.app.next`, `.chalk-next`, and `chalk.app.old`.
 - Before the swap, the updater also checks that the new bundle has a valid code signature from the same team. `PHASE-105-SELFUPDATE.md` names this requirement for a notarized app.
@@ -175,9 +175,9 @@ That engine has the engine rules, the call grid, and WebRTC 157.0.0 with a unive
 
 Developer ID certificate:
 
-- The certificate comes from the paid account of the iOS app. It is not created yet.
-- The Developer ID Application certificate is new, because the Apple Development and distribution certificates of iOS cannot sign this app. The Account Holder creates it one time (check on the Apple site before 138-9).
-- The owner exports the certificate as a `.p12` file and stores it as a release secret. The key must have a backup, because Apple limits the number of these certificates (check on the Apple site before 138-9).
+- The certificate comes from the paid account of the iOS app. It is not created yet. On 3 December 2026 the keychain of the Mac build host held only an Apple Development identity.
+- The Developer ID Application certificate is new, because the Apple Development and distribution certificates of iOS cannot sign this app. The Account Holder creates it one time (check on the Apple site before 138-9b).
+- The owner exports the certificate as a `.p12` file and stores it as a release secret. The key must have a backup, because Apple limits the number of these certificates (check on the Apple site before 138-9b).
 - `notarytool` uses an App Store Connect API key of the same team. The owner stores it as a release secret. No Apple secret exists in the workflows now.
 - The team and the identifier `at.73c.chalk` stay the same, so the same App ID can serve slice 138-8.
 
@@ -198,7 +198,7 @@ Rejected:
 ## Slices
 
 The paid Apple Developer account is active, and phase 136-5b uploaded the first TestFlight build with it (see PHASE-136-IOS.md).
-No account blocks any slice, but the Developer ID certificate must exist before slice 138-9.
+No account blocks any slice, but the Developer ID certificate and an App Store Connect API key must exist before slice 138-9b.
 
 Milestone A: Electron is gone from macOS.
 
@@ -213,10 +213,11 @@ Milestone A: Electron is gone from macOS.
 | 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | built, checked in the running app on 3 December 2026 for Settings only (see "Slice 138-4b") |
 | 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | built, checked in the running app on 3 December 2026. Open: the banner shows a generic icon (see "Slice 138-5") |
 | 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread count. | built, checked in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6") |
-| 10 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | not started |
-| 11 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
-| 12 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
-| 13 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
+| 10 | 138-9a | The macOS build job in `release.yml`, the packaging script `tools/macos-native-package.sh`, and the change to `tools/desktop-changed.sh`. The archives have an ad-hoc signature. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | built, checked on the Mac build host on 3 December 2026. Not checked: a run on GitHub (see "Slice 138-9a") |
+| 11 | 138-9b | Developer ID signature, notarization with `notarytool`, stapling, and the release secrets. Open decision: the Mac app and the iOS app share the bundle identifier `at.73c.chalk`, and the banner icon can depend on it (see "Slice 138-5"). A separate identifier moves the app storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing. | not started. Waits for the Developer ID Application certificate and an App Store Connect API key |
+| 12 | 138-10 | Self-update and rollback in Swift, and the key equality test. A test that an update shows no keychain access dialog. | not started |
+| 13 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. | not started |
+| 14 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
 
 Milestone B: after the removal.
 
@@ -279,7 +280,7 @@ The driver run of 1 December 2026 measured most of items 6 to 16. Items 14 and 1
 ### Differences from the design
 
 - `PushContent.swift`, `PushCrypto.swift`, and `PushKeys.swift` are in `ios/PushShared/`, not in `ios/chalk/`. Phase 136-4d moved them. `PushOpenRouter` and `PushBridge` stay in `ios/chalk/PushRegistrar.swift`. The macOS app first uses them in slice 138-8.
-- The product name is `chalkMac`, so the bundle is `chalkMac.app`, not `chalk.app`. The project file names a target product by its path in the Products group, and `chalk.app` is already the iOS product. Two products with one path would collide. The display name is `chalk`, but the app menu has the name `chalkMac`. Slice 138-9 gives the archive `chalk.app`.
+- The product name is `chalkMac`, so the bundle is `chalkMac.app`, not `chalk.app`. The project file names a target product by its path in the Products group, and `chalk.app` is already the iOS product. Two products with one path would collide. The display name is `chalk`, but the app menu has the name `chalkMac`. Slice 138-9a gives the archive `chalk.app`.
 - The target has no asset catalog and no app icon yet. The app has the generic icon in the measurement build. Slice 138-2b added the icon.
 - Slice 138-1 had no macOS test target. Slice 138-2a added `chalkMacTests`.
   For 138-1 the Mac check was to build the `chalkMac` scheme, and to run `xcodebuild test` for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
@@ -737,7 +738,7 @@ Findings from the check:
 Open:
 
 - The banner shows a generic white icon, although the app bundle has the right icon (the Dock shows it). Launch Services had more than 20 registrations under `at.73c.chalk`: old Mac test builds, the iOS archive, and iOS simulator apps. The Mac app shares this identifier with the iOS app. During the check the owner unregistered the old Mac test builds with `lsregister -u` and kept every file. The likely cause is that Notification Center resolves the identifier to another copy, or that its own icon cache is old. Unknown: this is not proven.
-- A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9.
+- A separate bundle identifier for the Mac app moves its storage, so the user signs in again and the page loses its stored identity. The owner decides this with the signing in slice 138-9b.
 - The notification settings of the Mac app show "this browser cannot receive push." The text is true, but it names a browser. Slice 138-8 words it for the app.
 
 ## Slice 138-6
@@ -787,6 +788,46 @@ Not checked:
 - The privacy screen clears both marks. The code shows that the page sends 0.
 - A badge without a number.
 
+## Slice 138-9a
+
+Status: built. Checked on the Mac build host on 3 December 2026. No run on GitHub exists yet.
+
+Decision. The owner split slice 138-9 on 3 December 2026.
+Slice 138-9a is the build and the packaging in CI, with no Apple signature.
+Slice 138-9b is the Developer ID signature, notarization with `notarytool`, stapling, and the release secrets.
+Slice 138-9b waits for two things from the owner.
+The Developer ID Application certificate does not exist.
+On 3 December 2026 the keychain of the Mac build host held only an Apple Development identity.
+The owner must also create an App Store Connect API key.
+
+Design:
+
+- `tools/macos-native-package.sh <version> <chalkMac.app> <out-dir>` copies the app to `chalk.app` with `ditto`. It stops with exit code 1 unless `Contents/MacOS/chalk` is executable, the executable has an arm64 slice and an x86_64 slice (`lipo`), `CFBundleShortVersionString` equals the version, and `codesign --verify --deep --strict` passes. Exit code 2 is a usage error.
+- The script zips the bundle two times with `ditto -c -k --keepParent`, as `chalk-desktop-<version>-macos-arm64.zip` and `chalk-desktop-<version>-macos-x64.zip`. The app is universal, so both archives hold the same `chalk.app`. The Electron updater unpacks with `ditto` and needs `chalk.app/Contents/MacOS/chalk`.
+- The job `native-macos` in `.github/workflows/release.yml` has `needs: changes` and the same gate as the Electron `desktop` job. It runs on `macos-latest`. It selects Xcode 27 and fails if the runner image has none.
+- The job runs `xcodebuild build` for the scheme `chalkMac`, Release, `generic/platform=macOS`, with `ARCHS` "arm64 x86_64" and `ONLY_ACTIVE_ARCH=NO`. `MARKETING_VERSION` is the tag without the `v`. `CURRENT_PROJECT_VERSION` is 1. The signing flags give an ad-hoc signature.
+- The job runs the package script and uploads the artifact `native-macos` with a retention of 7 days.
+- The `release` job does not wait for `native-macos`.
+- `tools/desktop-changed.sh` also compares `ios/chalkMac/` and `ios/Shared/`. The design accepts one consequence: a change in `ios/Shared/` that only the iOS app needs also rebuilds the Electron apps. A change of the project settings alone needs `force_desktop`.
+- The change set has no CHANGELOG bullet, because the job publishes nothing.
+
+The artifact name. The `release` job downloads every `desktop-*` artifact into the release and into `SHA256SUMS.desktop`.
+The native archives carry the Electron names, so an artifact with a `desktop-*` name would start the swap too soon.
+The name `native-macos` keeps them out until slice 138-11a.
+
+The check. On 3 December 2026 the developer ran the command line of the job on the Mac build host.
+The host had Xcode on macOS 26, and the version was 0.15.0:
+
+- `xcodebuild` reported BUILD SUCCEEDED.
+- The two zips are 825 KB each.
+- After `ditto -x -k`, as the updater unpacks, the zip holds `chalk.app`. The executable has x86_64 and arm64. The signature is ad-hoc with the hardened runtime flag.
+- The script with the version 0.15.1 stopped with exit code 1 and the message "the bundle has version 0.15.0, not 0.15.1".
+
+Not checked:
+
+- A run of the job on GitHub. It runs only on a `v*` tag, or on a dispatch at a tag.
+- Xcode 27 on the runner image.
+
 ## Paperwork
 
 - `docs/phases/PHASE-138-MACOS.md`: this file. It stays current as slices land.
@@ -794,7 +835,7 @@ Not checked:
 - `docs/tags.md`: the `#macos` line. Slice 138-5 appended 138 to `#notify`, and slice 138-6 added `MacBadge.swift` to its paths. Append 138 to `#presence`, `#push`, and `#selfupdate` as those slices land.
 - `docs/threat-model.md`: a section for the macOS shell beside the iOS section. It also records the loss of the server pin and the verification records in the swap. Slice 138-10 changes the update channel section.
 - `docs/open-items.md`: a 138 entry, and changes to the phase 104 entry in 138-11a.
-- `docs/phases/PHASE-144-VERSIONING.md`: a macOS row, and the change that 138-9 makes to `tools/desktop-changed.sh`.
+- `docs/phases/PHASE-144-VERSIONING.md`: a macOS row, and the change that 138-9a made to `tools/desktop-changed.sh`.
 - `CHANGELOG.md`: the first bullet lands in 138-11a, when a user can download the app.
 - `README.md` and `docs/browser-support.md`: the desktop app sections, in 138-11a.
 - `PHASE-104-DESKTOP.md` and `PHASE-105-SELFUPDATE.md`: corrected in 138-11a and 138-11b, so that no plan contradicts the code.
@@ -807,5 +848,5 @@ For each slice:
 2. Page-side changes get tests in the existing files: `web/src/presence/desktop-idle.test.ts`, `web/src/notify/ios-push.test.ts`, `web/src/notify/push.test.ts`, and a test for each shim.
 3. On the Mac, run `xcodebuild test` for the `chalkMac` scheme (from 138-2a) and for the `chalk` scheme. The second run proves that the file move did not break the iOS app.
 4. The owner runs the manual checklist of the slice in the built app, and this file records the result.
-5. For 138-9, a workflow run must produce the notarized archives. For 138-10, one real update must run on the Mac against a local feed.
+5. For 138-9a, a workflow run at a tag must produce the two archives. For 138-9b, a workflow run must produce the notarized archives. For 138-10, one real update must run on the Mac against a local feed.
 6. For 138-11a, the rehearsal of the swap runs on the Mac before the tag (see "Slice 138-11 in detail").
