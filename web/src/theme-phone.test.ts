@@ -116,15 +116,18 @@ test("every phone block has the query of mobile.ts, also for a phone on its side
   assert.doesNotMatch(MOBILE_QUERY, /\(max-height/);
 });
 
-// 146-2: the chat bar has 2px of padding above and below its buttons. It pins at
-// top 0, so the stuck bar keeps its top padding and leaves no sliver of feed
-// above it.
-test("the phone channel bar has 2px of padding above and below its 44px buttons, and pins at top 0", () => {
+// 146-2: the chat bar has 2px of padding above and below its buttons. Its
+// negative top equals the phone padding of .chalk-main, so the stuck bar is
+// flush with the pane edge and no feed shows above it.
+test("the phone channel bar has 2px of padding around its 44px buttons, and its stuck offset cancels the pane padding", () => {
   const header = phoneRule(".chalk-channel-header");
   assert.match(header, /padding-top:\s*2px;/);
   assert.match(header, /padding-bottom:\s*2px;/);
-  assert.match(header, /top:\s*0;/);
+  assert.match(header, /top:\s*calc\(-1 \* var\(--chalk-s2\)\);/);
   const wrap = phoneRule(".chalk-channel-headwrap");
-  assert.match(wrap, /top:\s*0;/);
+  assert.match(wrap, /top:\s*calc\(-1 \* var\(--chalk-s2\)\);/);
   assert.match(wrap, /margin-bottom:\s*var\(--chalk-s1\);/);
+  // The negative top is the pane's top padding. With top 0 the stuck bar
+  // sat that far below the pane edge, and the feed showed through the gap.
+  assert.match(phoneRule(".chalk-main"), /padding:\s*var\(--chalk-s2\) 0;/);
 });

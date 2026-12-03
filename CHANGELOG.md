@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Fixed
+- On the phone, message text no longer shows above the channel bar while you scroll a channel.
+
 ## v0.14.4 — 3 December 2026 — More room in the sidebar and the phone bars
 
 ### Changed

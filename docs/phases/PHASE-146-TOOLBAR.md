@@ -64,11 +64,16 @@ Both heights were measured under iPhone 14 emulation.
 In `theme.css`, the phone block changed these rules:
 
 - `.chalk-zucker-head`: `padding: 0 var(--chalk-s4)`.
-- `.chalk-channel-header`: `padding-top: 2px`, `padding-bottom: 2px`, `margin-bottom: var(--chalk-s1)`, and `top: 0`.
-- `.chalk-channel-headwrap`: `top: 0` and `margin-bottom: var(--chalk-s1)`.
+- `.chalk-channel-header`: `padding-top: 2px`, `padding-bottom: 2px`, `margin-bottom: var(--chalk-s1)`, and `top: calc(-1 * var(--chalk-s2))`.
+- `.chalk-channel-headwrap`: `top: calc(-1 * var(--chalk-s2))` and `margin-bottom: var(--chalk-s1)`.
 
-The value of `top` was negative before, to swallow the padding of the stuck bar.
-A negative `top` would slide the stuck bar under the pane edge. With `top: 0`, the stuck bar keeps its 2 px top padding as part of the bar.
+The negative `top` stays. It does not cancel the padding of the bar.
+It cancels the top padding of `.chalk-main`, which is `var(--chalk-s2)` (8 px) on the phone.
+The sticky offset starts inside the padding of the scroll pane.
+With this `top`, the stuck bar is flush with the pane edge.
+The first release (v0.14.4) set `top: 0`. The stuck bar then sat 8 px below the pane edge.
+A user saw message text in that strip above the stuck chat bar on a phone.
+The fix restored the negative `top`. The bar keeps its 2 px padding and its 49 px height.
 The resting gap above the chat bar is the padding-top of `.chalk-main`. It did not change.
 
 ### Rejected variant
@@ -80,7 +85,7 @@ The resting gap above the chat bar is the padding-top of `.chalk-main`. It did n
 Open. On a real phone, check these states:
 
 - The conversations bar and the chat bar at their new height.
-- The stuck chat bar while you scroll a long channel. It must be flush, with no sliver of feed above it.
+- The stuck chat bar while you scroll a long channel. It must be flush, with no text above it. Check this on a real phone: the v0.14.4 defect showed there.
 - A channel with a banner image (111).
 - The parking header.
 

@@ -10547,23 +10547,24 @@ body.chalk-resizing-y .chalk-composer-resizer {
     margin-bottom: var(--chalk-s1);
     /* 146-2: Pinning itself comes from the base rule. The bar has 2px
        of padding above and below the 44px buttons, so it is 49px high
-       with its border. top is 0, so the stuck bar keeps its top padding
-       as part of the bar. A negative top would slide the stuck bar under
+       with its border. The negative top equals the padding-top of
+       .chalk-main (s2 on the phone), because the sticky offset is
+       measured inside the pane padding. The stuck bar is then flush with
        the pane edge. margin-top stays 0: the resting
        gap above the bar is the padding-top of .chalk-main. */
-    top: 0;
+    top: calc(-1 * var(--chalk-s2));
     padding-top: 2px;
     margin-top: 0;
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
   }
 
   /* 111-3: the block's pinning offsets follow the header's. 146-2: both
-     have top 0 and an s1 bottom margin, because the stuck bar must not
-     slide under the pane edge. The band is
+     have the negative top that cancels the pane padding, and an s1 bottom
+     margin, so the stuck bar is flush with the pane edge. The band is
      shorter: 88px of picture is a fair trade on a monitor and a third of
      a phone's feed. */
   .chalk-channel-headwrap {
-    top: 0;
+    top: calc(-1 * var(--chalk-s2));
     margin-top: 0;
     margin-bottom: var(--chalk-s1);
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
