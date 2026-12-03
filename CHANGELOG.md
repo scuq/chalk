@@ -12,6 +12,9 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Changed
+- iOS app: passkey buttons now give way to a note that passkeys work only in a browser. Before, the app showed "passkey creation was cancelled."
+
 ### Fixed
 - iOS app: the app checks that an address is a chalk server before it saves it. A wrong address no longer leaves you stuck, also after you restart the app.
 

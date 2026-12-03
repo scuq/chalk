@@ -1,10 +1,11 @@
 // 136-3: the page reads the mark of the iOS app.
 //
 // The app adds `window.chalkIOS` at document start, before any page script runs.
-// The desktop app does the same with `window.chalkDesktop`.
+// The Electron app and the macOS app do the same with `window.chalkDesktop`.
 // The page reads the mark by its shape and trusts nothing else in it.
 // The page uses the mark to hide the notes that are true only in a browser,
-// and to receive the phone-call event.
+// to receive the phone-call event, and to replace the passkey actions with a
+// note in the native apps (the iOS app and the macOS app).
 
 /** The name of the window event that the app dispatches when a phone call connects. */
 export const IOS_PHONE_CALL_EVENT = "chalk-ios-phone-call";
@@ -23,6 +24,27 @@ export function iosShellPresent(w: unknown = typeof window === "undefined" ? und
   const mark = (w as { chalkIOS?: IOSShellMark } | undefined)?.chalkIOS;
   return typeof mark?.shell === "string" && mark.shell.startsWith("chalk-ios/");
 }
+
+/**
+ * nativeAppPresent reports whether w carries the mark of a native chalk app.
+ * The native apps are the iOS app and the macOS app. The mark of the macOS app
+ * is a `chalkDesktop.shell` string that starts with "chalk-macos/". The
+ * Electron app and browsers are not native apps, so the result is false.
+ */
+export function nativeAppPresent(w: unknown = typeof window === "undefined" ? undefined : window): boolean {
+  if (iosShellPresent(w)) return true;
+  const mark = (w as { chalkDesktop?: { shell?: unknown } } | undefined)?.chalkDesktop;
+  return typeof mark?.shell === "string" && mark.shell.startsWith("chalk-macos/");
+}
+
+/**
+ * 138-4b: WebKit in the native apps refuses passkeys for the domain of a
+ * self-hosted server. The page shows this note in place of each passkey action.
+ */
+export const NATIVE_PASSKEY_NOTE = "passkeys don't work in the chalk app. open chalk in a browser to add or use one.";
+
+/** 138-4b: An invite registers with a passkey first, so a native app shows this note in place of the register button. */
+export const NATIVE_INVITE_NOTE = "accepting an invite needs a passkey, which doesn't work in the chalk app. open the invite link in a browser.";
 
 /**
  * installIOSPhoneCallListener calls onPhoneCall each time the app dispatches

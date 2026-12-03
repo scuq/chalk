@@ -21,6 +21,7 @@ import { addPasskeyBegin, addPasskeyFinish, ApiError } from "./api";
 import type { StepUpProof } from "./stepup";
 import { StepUpPrompt } from "../components/StepUpPrompt";
 import { performRegistration, WebAuthnError } from "../webauthn";
+import { nativeAppPresent, NATIVE_PASSKEY_NOTE } from "../ios-shell";
 
 interface Props {
   // The account's username, for the prelogin the step-up proof needs.
@@ -104,6 +105,9 @@ export function AddPasskeyAfterRecoveryScreen({ username, onDone }: Props) {
         {error && (
           <div class="chalk-auth-error" data-testid="recovery-passkey-error">{error}</div>
         )}
+        {nativeAppPresent() ? (
+          <p class="chalk-field-hint" data-testid="recovery-passkey-app-note">{NATIVE_PASSKEY_NOTE}</p>
+        ) : (<>
         <div class="chalk-field">
           <label class="chalk-field-label" for="recovery-passkey-name">
             name (optional)
@@ -139,6 +143,7 @@ export function AddPasskeyAfterRecoveryScreen({ username, onDone }: Props) {
             testid="recovery-passkey-stepup"
           />
         )}
+        </>)}
         <button
           class="chalk-button chalk-button--secondary"
           onClick={onDone}
@@ -147,9 +152,11 @@ export function AddPasskeyAfterRecoveryScreen({ username, onDone }: Props) {
         >
           skip for now
         </button>
-        <p class="chalk-field-hint">
-          you can add a passkey later from your profile.
-        </p>
+        {!nativeAppPresent() && (
+          <p class="chalk-field-hint">
+            you can add a passkey later from your profile.
+          </p>
+        )}
       </div>
     </div>
   );

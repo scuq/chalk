@@ -27,6 +27,7 @@ import { deriveAuth, fromB64, toB64 } from "../crypto/authkdf";
 import { setKEK } from "./kek-holder";
 import { submitWhen } from "./form";
 import { ServerLine } from "./ServerLine";
+import { nativeAppPresent, NATIVE_PASSKEY_NOTE } from "../ios-shell";
 
 interface Props {
   onLoggedIn: (result: LoginResult) => void;
@@ -205,9 +206,13 @@ export function PasswordLoginScreen({ onLoggedIn, onGoRegister, onGoRecovery, sh
             >
               {busy ? "checking..." : "Continue"}
             </button>
-            <button class="chalk-auth-link" type="button" onClick={() => { setBanner(""); setMode("passkey"); }}>
-              use a passkey instead
-            </button>
+            {nativeAppPresent() ? (
+              <p class="chalk-field-hint" data-testid="login-passkey-app-note">{NATIVE_PASSKEY_NOTE}</p>
+            ) : (
+              <button class="chalk-auth-link" type="button" onClick={() => { setBanner(""); setMode("passkey"); }}>
+                use a passkey instead
+              </button>
+            )}
           </form>
         )}
 

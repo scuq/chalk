@@ -223,6 +223,7 @@ One measurement is open: if a passkey sign-in works in the web view.
 The owner did not try it.
 The API is present, but that does not show that a sign-in works.
 The free Personal Team has no Associated Domains capability, so a failure would not isolate `WKWebView`.
+Since slice 138-4b, the page shows a note in the iOS app in place of the passkey actions. The measurement stays open.
 
 ### Result of 136-2
 

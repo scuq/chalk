@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is not started. Item 14 and print in the running app stay open. Slices 138-4b, 138-5, 138-6, and 138-8 to 138-11b are not started.
+**Status: in progress.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slices 138-5, 138-6, and 138-8 to 138-11b are not started.
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -210,7 +210,7 @@ Milestone A: Electron is gone from macOS.
 | 4 | 138-7 | Gaps from 138-1. Each failed item gets a native path or a recorded limit that the owner accepts. Print of the phrase moved to 138-2b. | done, record only, with no code. Download, upload, and external link work. Passkeys are an accepted limit. Item 14 and print in the running app stay open |
 | 5 | 138-3 | Menu bar item and hide on close. A call continues while the window is hidden. | built, checked in the running app on 3 December 2026 |
 | 6 | 138-4a | Idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change. | built, checked in the running app on 3 December 2026, except a second device that sees the owner as away |
-| 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | not started |
+| 7 | 138-4b | The page explains the passkey limit in both native Apple apps, Mac and iOS. The passkey sections stay visible, but one line replaces their buttons. The line says passkeys do not work in the chalk app and that the user must use a browser. It covers Settings, the "use a passkey instead" login, the passkey offer after recovery, passkey registration, and invite registration (see "Slice 138-7"). The owner did not measure iOS and chose to include it, because the WebKit rule is the same. | built, checked in the running app on 3 December 2026 for Settings only (see "Slice 138-4b") |
 | 8 | 138-5 | Notification Center banners while the app runs, through the `Notification` shim. A click opens the channel. The shim always replaces `window.Notification` in the main frame, and `requestPermission` always settles. | not started |
 | 9 | 138-6 | Dock badge through the `setAppBadge` shim, and the menu bar unread mark. | not started |
 | 10 | 138-9 | Developer ID signature, notarization, the `release.yml` job, the change to `tools/desktop-changed.sh`, and the macOS build job. The compile check of the Mac target in `ci.yml` is in 138-2a. The job publishes nothing before 138-11a. | not started |
@@ -613,7 +613,7 @@ The build was the Debug build from Xcode on macOS 26, with the ngrok server.
 Decision of the owner (3 December 2026). Slice 138-4 is split:
 
 - 138-4a: idle and lock detection through `window.chalkDesktop`, with the shell mark `chalk-macos/<version>`. Swift only, with no page change.
-- 138-4b: the page explains the passkey limit in both native Apple apps, Mac and iOS. It is not started (see the slice table).
+- 138-4b: the page explains the passkey limit in both native Apple apps, Mac and iOS. It is built (see "Slice 138-4b").
 
 What the slice does. The page needed no change, because `web/src/presence/desktop-idle.ts` detects `chalkDesktop` by its shape.
 The away logic and the Settings away section switch on in the Mac app.
@@ -650,6 +650,36 @@ The owner checked these in the running app on 3 December 2026, and all were good
 - `idleMs` dropped after new input.
 
 Not checked: a second device that sees the owner as away.
+
+## Slice 138-4b
+
+Status: built. The owner checked the Settings passkey section in the running app on 3 December 2026.
+The build was the Debug build from Xcode on macOS 26, with the ngrok server rebuilt with the new bundle.
+
+Why. WebKit in an app refuses WebAuthn for a domain that is not an associated domain compiled into the app.
+Each self-hosted server has its own domain.
+The page showed "passkey creation was cancelled.", because `classifyWebAuthnError` maps `NotAllowedError` to `user_cancelled`.
+Slice 138-7 measured this on the Mac. Nobody measured it on iOS.
+The owner chose to include the iOS app, because the WebKit rule is the same.
+
+What changed, in `web/src` only:
+
+- `nativeAppPresent(w)` in `ios-shell.ts` is true for the iOS mark (`chalkIOS.shell`, "chalk-ios/...") and for the macOS mark (`chalkDesktop.shell`, "chalk-macos/..."). It is false for the Electron app ("chalk-desktop/...") and for browsers.
+- `NATIVE_PASSKEY_NOTE` and `NATIVE_INVITE_NOTE` are the two notes.
+- In a native app, the page replaces each passkey action with a note:
+  - `ProfilePanel.tsx`: in Settings, under passkeys, the name field and "add a passkey to this device". The list of passkeys stays, so the user can still remove one.
+  - `PasswordLoginScreen.tsx`: "use a passkey instead".
+  - `AddPasskeyAfterRecoveryScreen.tsx`: the name field and the add button. "skip for now" stays. The hint "you can add a passkey later from your profile" is hidden.
+  - `RegisterFromInviteScreen.tsx`: "accept invite & register". An invite still registers with a passkey first (see the deferred cleanup in `docs/open-items.md`), so the user must open the invite link in a browser.
+
+Tests: `ios-shell.test.ts` has one new test for `nativeAppPresent`. The web suite passed 2207 tests. No DOM test covers the screens.
+
+The owner checked these on 3 December 2026 in the Mac app:
+
+- Settings, passkeys: the note shows, and there is no add button.
+- A browser still shows "add a passkey to this device".
+
+Not checked: the note on the login screen, the passkey offer after recovery, the invite screen, and the iOS app.
 
 ## Paperwork
 

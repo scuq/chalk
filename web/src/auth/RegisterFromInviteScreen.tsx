@@ -42,6 +42,7 @@ import type {
 import { peekInvite, registerBegin, registerFinish, ApiError } from "./api";
 import { fetchAndPinServerIdentity } from "../crypto/server-pin"; // 83-6
 import { performRegistration, WebAuthnError } from "../webauthn";
+import { nativeAppPresent, NATIVE_INVITE_NOTE } from "../ios-shell";
 
 interface Props {
   inviteContext: InviteContext;
@@ -333,14 +334,18 @@ export function RegisterFromInviteScreen({
             </span>
           </div>
 
-          <button
-            type="submit"
-            class="chalk-button chalk-button--primary"
-            disabled={form.busy}
-            data-testid="rfi-submit"
-          >
-            {form.busy ? "registering..." : "accept invite & register"}
-          </button>
+          {nativeAppPresent() ? (
+            <p class="chalk-field-hint" data-testid="rfi-app-note">{NATIVE_INVITE_NOTE}</p>
+          ) : (
+            <button
+              type="submit"
+              class="chalk-button chalk-button--primary"
+              disabled={form.busy}
+              data-testid="rfi-submit"
+            >
+              {form.busy ? "registering..." : "accept invite & register"}
+            </button>
+          )}
 
           {config && (
             <div class="chalk-auth-meta">

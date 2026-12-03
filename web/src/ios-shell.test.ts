@@ -4,6 +4,7 @@ import {
   IOS_PHONE_CALL_EVENT,
   installIOSPhoneCallListener,
   iosShellPresent,
+  nativeAppPresent,
   nativeShellBridge,
   requestServerSwitch,
 } from "./ios-shell";
@@ -69,4 +70,15 @@ test("requestServerSwitch sends one switchServer request and reads the reply", a
     false,
   );
   assert.equal(await requestServerSwitch(null), false);
+});
+
+test("138-4b: a native app is the iOS app or the macOS app, not Electron", () => {
+  assert.equal(nativeAppPresent({ chalkIOS: { shell: "chalk-ios/0.14.1" } }), true);
+  assert.equal(nativeAppPresent({ chalkDesktop: { shell: "chalk-macos/0.12.5" } }), true);
+  assert.equal(nativeAppPresent({ chalkDesktop: { shell: "chalk-desktop/0.14.1" } }), false);
+  assert.equal(nativeAppPresent({ chalkDesktop: { shell: 1 } }), false);
+  assert.equal(nativeAppPresent({ chalkDesktop: {} }), false);
+  assert.equal(nativeAppPresent({ chalkIOS: { shell: "chalk-macos/1" } }), false);
+  assert.equal(nativeAppPresent({}), false);
+  assert.equal(nativeAppPresent(undefined), false);
 });

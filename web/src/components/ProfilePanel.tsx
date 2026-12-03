@@ -75,6 +75,7 @@ import {
   type SystemIdlePermission,
 } from "../presence/system-idle";
 import { desktopIdlePresent } from "../presence/desktop-idle";
+import { nativeAppPresent, NATIVE_PASSKEY_NOTE } from "../ios-shell";
 import { SecurityPanel } from "./SecurityPanel";
 import { ServerIdentityCard } from "./ServerIdentityCard"; // 83-9 // 31-8
 import { StepUpPrompt } from "./StepUpPrompt"; // 81-2
@@ -2269,6 +2270,9 @@ export function ProfilePanel({
               {addError && (
                 <div class="chalk-auth-error" data-testid="add-passkey-error">{addError}</div>
               )}
+              {nativeAppPresent() ? (
+                <p class="chalk-field-hint" data-testid="add-passkey-app-note">{NATIVE_PASSKEY_NOTE}</p>
+              ) : (<>
               <div class="chalk-profile-field">
                 <label class="chalk-profile-label" for="new-passkey-name">name (optional)</label>
                 <input
@@ -2304,6 +2308,7 @@ export function ProfilePanel({
                   {addState === "running" ? "follow your browser's prompt…" : "add a passkey to this device"}
                 </button>
               )}
+              </>)}
             </section>
           )}
 
