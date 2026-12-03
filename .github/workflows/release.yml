@@ -345,7 +345,8 @@ jobs:
   native-macos:
     needs: changes
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.desktop != 'false' }}
-    runs-on: macos-latest
+    # The project file needs Xcode 27. GitHub has it only on the image of this label (macOS 27, Apple Silicon).
+    runs-on: xcode-27
     env:
       SIGNED: ${{ secrets.MACOS_DEVID_P12_B64 != '' }}
     defaults:
@@ -359,10 +360,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          # No match must not stop the script here. The error message below must list the installed Xcode versions.
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
           if [ -z "$xcode" ]; then
             echo "::error::this runner image has no Xcode 27"
-            ls -d /Applications/Xcode*.app
+            ls -d /Applications/Xcode*.app || true
             exit 1
           fi
           sudo xcode-select -s "$xcode/Contents/Developer"

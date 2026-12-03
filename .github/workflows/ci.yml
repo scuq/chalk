@@ -137,7 +137,8 @@ jobs:
   # Its step builds the macOS app and runs chalkMacTests, with an ad-hoc signature.
   # Both steps sign ad hoc, because the test keychainRoundTrip in PushTests needs a signature.
   ios:
-    runs-on: macos-latest
+    # The project file needs Xcode 27. GitHub has it only on the image of this label (macOS 27, Apple Silicon).
+    runs-on: xcode-27
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4

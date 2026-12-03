@@ -1085,6 +1085,28 @@ The rehearsal ran on the Mac of the owner, before the tag.
 - The server import on a Mac whose native settings are empty. Tests cover it.
 - macOS below 26. The owner accepted this.
 
+### First release
+
+The release v0.14.2 (tag pushed 3 December 2026) published the server image, the `chalkctl` binaries, and the Electron apps for Windows and Linux.
+It did not publish the native Mac app.
+The job `native-macos` failed at its first step, for two causes:
+
+- The runner label `macos-latest` is macOS 26 without Xcode 27, and the project file needs Xcode 27.
+- Under `set -euo pipefail`, the failed `ls` in the Xcode step ended the script inside the variable assignment. The step exited with no error message and no list of installed Xcode versions.
+
+The release job needs both desktop jobs for the latest mark, so v0.14.2 got no latest mark.
+Installed desktop apps were not offered it.
+Mac users stayed on the Electron app, and nothing broke.
+
+The fix is in `release.yml` and `ci.yml`:
+
+- The job `native-macos` and the job `ios` run on the label `xcode-27`. GitHub has Xcode 27 only on the image of this label (macOS 27, Apple Silicon).
+- The Xcode step has `|| true` on the assignment and on the listing, so the error message and the list show.
+
+The workflow runs from the tag, so a re-run of v0.14.2 would read the old workflow.
+A moved tag would sign the published server image again.
+The switch to the native Mac app therefore comes with v0.14.3.
+
 ## Paperwork
 
 - `docs/phases/PHASE-138-MACOS.md`: this file. It stays current as slices land.
