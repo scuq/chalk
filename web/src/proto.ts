@@ -1231,6 +1231,60 @@ export interface VoicePurgedPayload {
   channel_id: string;
 }
 
+// 149-3: the frames of a ring in a DM call. The caller sends `call_ring` and
+// gets `call_ring_ack` with the ring id and its expiry. `call_ring_cancel`
+// (the caller gives up) and `call_decline` (the callee refuses) each get an
+// ack. The server pushes `call_incoming` to the devices of the callee and
+// `call_ring_end` to the other side. The server keeps no ring state, so the
+// client enforces the expiry.
+export const TypeCallRing = "call_ring";
+export const TypeCallRingAck = "call_ring_ack";
+export const TypeCallRingCancel = "call_ring_cancel";
+export const TypeCallRingCancelAck = "call_ring_cancel_ack";
+export const TypeCallDecline = "call_decline";
+export const TypeCallDeclineAck = "call_decline_ack";
+export const TypeCallIncoming = "call_incoming";
+export const TypeCallRingEnd = "call_ring_end";
+
+// 149-3: why a ring ended. The server sends "answered" when the callee joins
+// the call, "declined" when the callee refuses, and "cancelled" when the
+// caller gives up. The caller receives "cancelled" only from another device
+// of the caller.
+export type CallEndReason = "answered" | "declined" | "cancelled";
+
+export interface CallRingPayload {
+  channel_id: string;
+}
+
+// 149-3: expires_at is a time in milliseconds since the Unix epoch.
+export interface CallRingAckPayload {
+  channel_id: string;
+  ring_id: string;
+  expires_at: number;
+}
+
+// 149-3: the payload of both `call_ring_cancel` and `call_decline`. ring_id
+// is optional: the server relays it and does not check it.
+export interface CallRingRefPayload {
+  channel_id: string;
+  ring_id?: string;
+}
+
+// 149-3: pushed to every device of the callee. 149-4 draws the card.
+export interface CallIncomingPayload {
+  channel_id: string;
+  ring_id: string;
+  from_user_id: string;
+  expires_at: number;
+}
+
+// 149-3: pushed to the other side when a ring ends. ring_id is missing when the reason is "answered".
+export interface CallRingEndPayload {
+  channel_id: string;
+  ring_id?: string;
+  reason: CallEndReason;
+}
+
 // 46-1: an unsolicited announcement about the server itself. `kind`
 // discriminates so later notices need no new frame type; unknown kinds are
 // ignored, the same tolerance App.tsx's `default: break` gives unknown types.

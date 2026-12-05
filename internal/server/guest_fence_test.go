@@ -124,7 +124,8 @@ func TestGuestFrameAllowlist(t *testing.T) {
 		"ephemeral_invite_mint", "ephemeral_invite_revoke",
 		"ephemeral_end",                                    // 148-1
 		"push_state", "push_subscribe", "push_unsubscribe", // 65-4
-		"reminder_wakes_set", // 87-7
+		"reminder_wakes_set",                            // 87-7
+		"call_ring", "call_ring_cancel", "call_decline", // 149-2
 	} {
 		if _, exists := frames[mustDeny]; !exists {
 			t.Errorf("expected frame constant %q to exist (test drifted from proto)", mustDeny)

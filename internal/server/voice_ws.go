@@ -190,6 +190,10 @@ func (h *WSHandler) handleVoiceJoin(
 		return
 	}
 
+	if len(roster) == 2 {
+		h.announceCallAnswered(ctx, conn, channelID, userID)
+	}
+
 	// Roster in the ack EXCLUDES the joiner: the joiner offers to exactly the
 	// EXISTING peers (glare-free handshake, design §4).
 	existing := make([]store.VoiceParticipant, 0, len(roster))

@@ -242,6 +242,17 @@ export function AddFriendIcon({ size = 18, fine = true }: { size?: number; fine?
   );
 }
 
+// 149-3: CallIcon is a telephone handset, drawn by hand, 14px. It is the call
+// button in the header of a DM. The button carries an aria-label that names
+// its action.
+export function CallIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M6 3h3l1.5 4.5-2 1.5a11 11 0 0 0 6.5 6.5l1.5-2L21 15v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2Z" />
+    </Icon>
+  );
+}
+
 // 148-4: EndRoomIcon is a power symbol, a vertical stroke through the top of
 // an open circle. It is the end room button in the header of a temporary
 // room, 14px. The button carries the aria-label "end room now".

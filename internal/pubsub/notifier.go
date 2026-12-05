@@ -70,6 +70,9 @@ type Event struct {
 	// NOT a routing pointer and references no row at all -- it carries its
 	// whole meaning, is published per-channel WITHOUT a transaction via
 	// PublishEphemeral, and is delivered to every member EXCEPT UserID).
+	// "call" (149-2: a ring frame for one user. UserID is the recipient, the
+	// finished frame rides the ChannelEventPayload slot, and SenderConnID is
+	// the one connection that does not get it. Published on chalk_global).
 	Kind string `json:"k"`
 
 	// Message fields (Kind="message"). MessageID and TS together

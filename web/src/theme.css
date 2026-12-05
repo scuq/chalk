@@ -14035,12 +14035,14 @@ html[data-flair-rest][data-flair-banner]
 }
 
 /* 148-4: The header add-member button, the invite guests button (130-4, the
-   creator of a temporary room), and the end room button are icon buttons with
+   creator of a temporary room), the end room button, and the DM call button
+   (149-3) are icon buttons with
    no border. They have the accent colour, like the mode badge. The hover and focus colour is the
    foreground colour. */
 .chalk-channel-add,
 .chalk-channel-guests,
-.chalk-channel-end {
+.chalk-channel-end,
+.chalk-channel-call {
   display: inline-flex;
   align-items: center;
   align-self: center;
@@ -14066,11 +14068,40 @@ html[data-flair-rest][data-flair-banner]
   color: var(--chalk-error);
 }
 
+/* 149-3: The DM call button is disabled while its ring rings. */
+.chalk-channel-call:hover,
+.chalk-channel-call:focus-visible {
+  color: var(--chalk-fg);
+}
+
+.chalk-channel-call:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 149-3: The status strip above the chat of a DM, for the ring that the user
+   started. It has the accent colour while the ring rings. The --ended
+   modifier gives it the muted colour. */
+.chalk-dmcall-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chalk-s2);
+  padding: var(--chalk-s1) var(--chalk-s3);
+  border-bottom: 1px solid var(--chalk-accent);
+  color: var(--chalk-accent);
+}
+
+.chalk-dmcall-strip--ended {
+  border-bottom-color: var(--chalk-border);
+  color: var(--chalk-fg-muted);
+}
+
 /* 135-4: tap targets on the phone. The header presence button, the user
    menu, the channel search button, the mode badge, the encryption indicator,
-   the add-member button, and .chalk-button are at least 44px high. The
-   search button, the badge, the indicator, and the add-member button are
-   also at least 44px wide (WCAG 2.5.5). This block is
+   the add-member button, the DM call button, and .chalk-button are at least 44px high. The
+   search button, the badge, the indicator, the add-member button, and the
+   DM call button are also at least 44px wide (WCAG 2.5.5). This block is
    last in the file, so no earlier rule of the same weight resets a size. */
 @media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
   /* 145-1: on a phone on its side, the camera housing is at the left or the
@@ -14104,7 +14135,8 @@ html[data-flair-rest][data-flair-banner]
   .chalk-enc-indicator,
   .chalk-channel-add,
   .chalk-channel-guests,
-  .chalk-channel-end {
+  .chalk-channel-end,
+  .chalk-channel-call {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;

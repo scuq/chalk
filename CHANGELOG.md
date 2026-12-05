@@ -16,6 +16,7 @@ The engineering-level history (which slice shipped what) lives in
 - In a temporary room, the invite guests button in the header is now a link icon. The owner of the room sees it beside the add member icon.
 
 ### Added
+- In a direct message with a friend, a call button in the header starts a call. The conversation shows that the call rings, and you can cancel it. Your friend gets no incoming call card yet. They can join from the call button in the direct message.
 - The owner of a temporary room can also end it from an end icon in the header, beside the add member and invite guests icons. The icon is red. It asks for the same confirmation as the end room now button in the members panel.
 - The owner of a temporary room can end it before its timer runs out. Open the members panel and select end room now. The room and its content are deleted for everyone, guests are disconnected, and their links stop working.
 - Channels that are not direct messages and not democratic have an add member button in the header. The button is an icon, a person with a plus. It opens the list of friends to add. If you have no friends left to add, the list has a button that goes to adding a friend.

@@ -1,8 +1,8 @@
 # Phase 149 — a call between two friends
 
-This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slice 149-1 is built. The client slices are not started.
+This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slices 149-1 to 149-3 are built. Slice 149-4 is not started.
 
-**Status:** building: 149-1 built. Slice 149-0 is this plan. Slices 149-2 to 149-4 are not started.
+**Status:** building: 149-1 to 149-3 built. Slice 149-0 is this plan. Slice 149-4 is not started.
 **Tags:** `#voice`, `#friends` → `tools/where.sh -g voice`
 
 ## The problem
@@ -84,8 +84,23 @@ Each slice is independently verifiable.
 
 1. 149-0 (planned): this plan.
 2. 149-1 (built, server): a DM can hold a call. The store voice join accepts `is_dm` and clamps a DM to two participants. `PurgeVoiceScratchIfEmpty` is unchanged on purpose: it checks `voice` only, so an emptied DM call never purges the chat of the DM. `TestJoinVoiceInDM` checks five cases. A DM join works. A third user gets `ErrVoiceRoomFull`. A plain text channel gets `ErrNotVoiceChannel`. A create with `IsDM` and `voice` stays refused. An emptied DM call does not purge the DM.
-3. 149-2 (planned, server): the ring frames and pushes, the membership and `is_dm` checks, the `answered` end on the voice join of the callee, and the guest fence. The WebSocket integration tests go in `test/integration`. They create their own users and need only `CHALK_TEST_PGURL`.
-4. 149-3 (planned, client): the call button in the DM header and the call view of the DM. The view shows the states of the caller: calling, no answer, declined, and cancel.
+3. 149-2 (built, server): the ring frames and pushes, the membership and `is_dm` checks, the `answered` end, and the guest fence. The code is in `internal/proto/call.go` and `internal/server/call_ws.go`.
+   - `call_ring` needs voice enabled, a member of the channel, and a DM. The two members must also still be accepted friends, because a DM can outlive a friendship. The errors are `voice_disabled`, `not_a_member`, `not_dm`, and `not_friends`.
+   - The server pushes `call_incoming` to every connection of the other member and sends `call_ring_ack` with the ring id and the expiry. The ring lasts 45 s. The client enforces that time.
+   - `call_ring_cancel` and `call_decline` send `call_ring_end` to the other member and to the other connections of the sender. The sending connection gets only the ack.
+   - The `answered` end fires on the voice join that brings the room to two participants. The caller waits in the call while it rings, so the first join must not end the ring. The server sends `call_ring_end` with reason `answered` to both members, except the joining connection.
+   - The server relays the ring id and does not check it. It keeps no ring table, and only the other member of the DM can receive the frame.
+   - The push uses the event kind `call` on the global topic, so it reaches connections on other chalkd instances.
+   - The guest fence test names the three frames.
+   - Tests are in `test/integration/call_ring_test.go`: `TestCallRingDeclineCancelAnswer`, `TestCallRingRefusals`, and `TestCallRingVoiceDisabled`. They create their own users and need only `CHALK_TEST_PGURL`. A mutation check showed that a test fails if the answered hook or the friend check is removed.
+4. 149-3 (built, client, caller side): the call button in the DM header, and the status strip of the ring above the chat of the DM. The code is in `web/src/voice/dm-call.ts`, `web/src/proto.ts`, `web/src/components/App.tsx`, `web/src/components/icons.tsx`, and `web/src/theme.css`.
+   - `web/src/voice/dm-call.ts` holds the ring state of the caller as pure functions. The states are `ringing` (with the ring id and the expiry), `answered`, and `ended` (with the reason `no_answer`, `declined`, or `failed`). `onRingEnd` maps `answered` to `answered`, `declined` to an ended ring, and `cancelled` to no ring. A `cancelled` push comes from another device of the caller. An end for another DM or another ring id changes nothing. `onRingTimeout` ends the ring at the expiry and not before. Only an ended ring makes the caller leave the call.
+   - The call button is a new `CallIcon`, a handset, in the DM header. Its label is "call", "join the call" (the friend is already in the call), or "open the call" (the user is in the call). The button is disabled while the ring rings. On the phone, if the user is in the call, the button opens the call view.
+   - `startDMCall` joins the call first, so the caller waits in it. Then it sends `call_ring`. If the friend is already in the call, it only joins, and the server reports the ring as answered. If the join or the ring request fails, the ring state becomes `failed`.
+   - Three effects in `App.tsx` handle the ring. At the expiry, the state becomes `no_answer` and the client sends `call_ring_cancel`. An ended ring makes the caller leave the call, and the notice clears after 4 s. If the caller leaves the call while it rings, the client sends `call_ring_cancel`.
+   - The status strip shows "calling @bob…", "@bob answered", "@bob did not answer", "@bob declined the call", or "could not call @bob". It has a cancel button while the ring rings. The desktop call panel also shows for a DM while the user is in its call.
+   - `web/src/voice/dm-call.test.ts` has six tests: the ring ack, the three ends, an end for another DM or ring, the timeout, `shouldLeaveCall`, and the status lines.
+   - Known limits: a page reload during a DM call does not rejoin the call, because the rejoin hint covers voice rooms only. The friend sees no incoming-call card and hears no ring until slice 149-4. Until then the friend joins from the call button in the DM header, which reads "join the call".
 5. 149-4 (planned, client): the incoming-call card on desktop and on the phone, and the `ring` category with its cue mapping. The card handles accept, decline, and timeout. A second device dismisses its ring.
 
 ## Later, not in the first version
@@ -96,7 +111,20 @@ Each slice is independently verifiable.
 
 ## Manual checklist
 
-Open until the client slices land. Use two browsers with two users who are friends. Alice calls Bob.
+Open until slice 149-4 lands. Use two browsers with two users who are friends. Alice calls Bob.
+
+The caller's side (slice 149-3). Bob has no incoming-call card yet, so Bob joins from the DM header.
+
+- Alice selects the call button. The strip shows "calling @bob…" and Alice is in the call.
+- Bob joins from the call button, which reads "join the call". Alice's strip shows "@bob answered" and then clears.
+- Alice selects cancel while the ring rings. The strip clears and Alice leaves the call.
+- Alice leaves the call from the call panel while the ring rings. The client sends `call_ring_cancel`.
+- Nobody answers for 45 s. The strip shows "@bob did not answer", Alice leaves the call, and the strip clears after 4 s.
+- Bob is already in the call. Alice's button reads "join the call", and Alice joins with no ring.
+- Alice has two devices. A cancel on one device clears the ring on the other.
+- On the phone, the call button opens the call view when Alice is in the call.
+
+The callee's side and the ring (slice 149-4).
 
 - Bob rings, and accept joins. Both hear each other.
 - Bob declines. Alice sees "declined".

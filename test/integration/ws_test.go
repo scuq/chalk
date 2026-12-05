@@ -33,16 +33,21 @@ func startTestServer(t *testing.T) (string, func()) {
 // startTestServerWith does the same as startTestServer, but the server uses
 // wsCfg as its WebSocket configuration. Use it when a test needs a setting
 // that DefaultWSConfig does not turn on, for example ephemeral rooms.
-func startTestServerWith(t *testing.T, wsCfg server.WSConfig) (string, func()) {
+// Each opts function can change the server.Options before the server starts.
+func startTestServerWith(t *testing.T, wsCfg server.WSConfig, opts ...func(*server.Options)) (string, func()) {
 	t.Helper()
 	st := openStore(t) // from helper_test.go (phase 03)
 
-	srv, err := server.NewServer(server.Options{
+	o := server.Options{
 		Listen:   "127.0.0.1:0",
 		Store:    st,
 		Hub:      server.NewHub(),
 		WSConfig: wsCfg,
-	})
+	}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	srv, err := server.NewServer(o)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

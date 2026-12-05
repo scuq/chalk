@@ -584,6 +584,9 @@ func (s *Server) handlePubsubEvent(ev pubsub.Event) {
 	case "avatar":
 		// 112-1: a member's picture in this channel changed.
 		s.handleAvatarEvent(ev)
+	case "call":
+		// 149-2: a ring frame for one user; skip the connection the event names.
+		s.handleCallEvent(ev)
 	}
 }
 

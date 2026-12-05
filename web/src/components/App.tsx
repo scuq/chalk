@@ -216,7 +216,24 @@ import {
   type EphemeralInviteListAckPayload,
   type EphemeralInviteRevokePayload,
   type EphemeralEndPayload,
+  TypeCallRing,
+  TypeCallRingCancel,
+  TypeCallRingEnd,
+  type CallRingPayload,
+  type CallRingAckPayload,
+  type CallRingRefPayload,
+  type CallRingEndPayload,
 } from "../proto";
+import {
+  ENDED_NOTICE_MS,
+  onRingEnd,
+  onRingTimeout,
+  ringFailed,
+  ringStarted,
+  ringStatusLine,
+  shouldLeaveCall,
+  type OutgoingRing,
+} from "../voice/dm-call";
 import { mintGuestLink, buildJoinURL, hexToBytes as guestHexToBytes, bytesToBase64 as guestB64 } from "../crypto/guest-link";
 import { countdownTickMs } from "../chat/countdown";
 import { WSClient, getOrCreateDeviceId, clearDeviceId, randomUuid } from "../ws-client";
@@ -231,7 +248,7 @@ import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
 import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
-import { AddFriendIcon, ChannelGlyph, EndRoomIcon, GuestLinkIcon, SearchIcon } from "./icons";
+import { AddFriendIcon, CallIcon, ChannelGlyph, EndRoomIcon, GuestLinkIcon, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
 import { ZuckerList } from "./ZuckerList";
 import {
@@ -643,6 +660,9 @@ export function App() {
   const [endRoom, setEndRoom] = useState<{ channelID: string; name: string } | null>(null);
   const [endRoomBusy, setEndRoomBusy] = useState(false);
   const [endRoomError, setEndRoomError] = useState<string | null>(null);
+  // 149-3: The ring that this user started in a DM, or null. The status strip
+  // above the chat of that DM shows it. See voice/dm-call.ts.
+  const [outgoingRing, setOutgoingRing] = useState<OutgoingRing | null>(null);
   // 130-3: The quick create of the sidebar for a temporary room. The ref is
   // true from the submit until the create ack. The ack then opens the guest
   // links.
@@ -1011,6 +1031,57 @@ export function App() {
       setCallView(railChannelID);
     }
     prevCallRoom.current = railChannelID;
+  }, [railChannelID]);
+
+  // 149-3: Effect 1 of 3 for the ring of the caller. At the expiry of the
+  // ring, the state becomes "no answer", and `call_ring_cancel` tells the
+  // devices of the friend to stop ringing. The server keeps no ring timer.
+  useEffect(() => {
+    if (outgoingRing?.phase !== "ringing") return;
+    const ring = outgoingRing;
+    const t = window.setTimeout(() => {
+      setOutgoingRing((prev) => onRingTimeout(prev, Date.now()));
+      void clientRef.current
+        ?.request<CallRingRefPayload>(TypeCallRingCancel, {
+          channel_id: ring.channelID,
+          ring_id: ring.ringID,
+        })
+        .catch(() => {});
+    }, Math.max(0, ring.expiresAt - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [outgoingRing]);
+
+  // 149-3: Effect 2 of 3. When the ring ended, the caller
+  // leaves the call if still in it, and the notice clears after
+  // ENDED_NOTICE_MS. When the friend answered, the phone opens the call view.
+  // Then the ring state clears.
+  useEffect(() => {
+    if (!outgoingRing) return;
+    if (shouldLeaveCall(outgoingRing)) {
+      if (railChannelID === outgoingRing.channelID) void voiceSession.leave();
+      const t = window.setTimeout(() => setOutgoingRing(null), ENDED_NOTICE_MS);
+      return () => window.clearTimeout(t);
+    }
+    if (outgoingRing.phase === "answered") {
+      if (zuckerActive) setCallView(outgoingRing.channelID);
+      setOutgoingRing(null);
+    }
+    return undefined;
+  }, [outgoingRing]);
+
+  // 149-3: Effect 3 of 3. If the caller leaves the call while it rings, the
+  // ring is cancelled: the state clears and `call_ring_cancel` goes out.
+  useEffect(() => {
+    if (outgoingRing?.phase !== "ringing") return;
+    if (railChannelID === outgoingRing.channelID) return;
+    const ring = outgoingRing;
+    setOutgoingRing(null);
+    void clientRef.current
+      ?.request<CallRingRefPayload>(TypeCallRingCancel, {
+        channel_id: ring.channelID,
+        ring_id: ring.ringID,
+      })
+      .catch(() => {});
   }, [railChannelID]);
   // 135-3: each phone layer is one history entry with the same URL. The
   // hook pushes entries when a layer opens and goes back when the app closes
@@ -4077,6 +4148,13 @@ export function App() {
         if (p?.kind === NoticeRestarting) dispatch({ kind: "server_restarting" });
         break;
       }
+      case TypeCallRingEnd: {
+        // 149-3: the friend answered or declined, or the caller cancelled on
+        // another device. onRingEnd ignores an end for another DM or ring.
+        const p = f.payload as CallRingEndPayload;
+        if (p?.channel_id) setOutgoingRing((prev) => onRingEnd(prev, p));
+        break;
+      }
       case TypeVoicePurged: {
         // 45-1: the last person left the room, so the server destroyed what
         // was typed in it. Nothing to emit on the bus -- this is state, not a
@@ -5866,6 +5944,66 @@ export function App() {
     activeChannel.expiresAt != null &&
     activeChannel.createdBy === (state.user?.id ?? "");
 
+  // 149-3: The label and the tooltip of the DM call button. "open the call"
+  // means this user is in the call of the active DM. "join the call" means
+  // the friend is already in it. Otherwise the label is "call".
+  const dmCallLabel = !activeChannel
+    ? "call"
+    : railChannelID === activeChannel.id
+      ? "open the call"
+      : (state.voiceRosters[activeChannel.id] ?? []).length > 0
+        ? "join the call"
+        : "call";
+
+  // 149-3: Starts a call to the friend of the active DM. The caller joins the
+  // call first and waits in it, and then sends `call_ring`. If the friend is
+  // already in the call, the caller only joins, and the server reports the
+  // ring as answered. If the join or the ring request fails, the ring state
+  // becomes "failed".
+  const startDMCall = async () => {
+    const ch = activeChannel;
+    const c = clientRef.current;
+    if (!ch || !ch.isDM || !state.user || !c || !c.isOpen()) return;
+    if (outgoingRing?.phase === "ringing") return;
+    const friendWaiting = (state.voiceRosters[ch.id] ?? []).length > 0;
+    try {
+      await voiceSession.join({
+        channelID: ch.id,
+        channelName: displayName(ch, state.user.id),
+        selfUserID: state.user.id,
+        selfDeviceID: state.user.device,
+        client: clientRef,
+        cc: ccRef,
+      });
+      if (friendWaiting) {
+        if (zuckerActive) setCallView(ch.id);
+        return;
+      }
+      const ack = await c.request<CallRingPayload, CallRingAckPayload>(TypeCallRing, {
+        channel_id: ch.id,
+      });
+      setOutgoingRing(ringStarted(ack));
+    } catch {
+      setOutgoingRing(ringFailed(ch.id));
+    }
+  };
+
+  // 149-3: Gives up a ringing call. It clears the ring state, sends
+  // `call_ring_cancel` so the devices of the friend stop ringing, and leaves
+  // the call. It does nothing if the ring is not ringing.
+  const cancelDMCall = () => {
+    const ring = outgoingRing;
+    if (ring?.phase !== "ringing") return;
+    setOutgoingRing(null);
+    void clientRef.current
+      ?.request<CallRingRefPayload>(TypeCallRingCancel, {
+        channel_id: ring.channelID,
+        ring_id: ring.ringID,
+      })
+      .catch(() => {});
+    if (railChannelID === ring.channelID) void voiceSession.leave();
+  };
+
   // 148-4: Opens the "End this room now?" confirmation for the active room.
   // The header end button and the members panel button both call it.
   const openEndRoom = () => {
@@ -7275,6 +7413,29 @@ export function App() {
                     <EndRoomIcon />
                   </button>
                 )}
+                {/* 149-3: the DM call button. When this user is in the call, it
+                    opens the call view on the phone. Otherwise it starts the call,
+                    or joins it if the friend is already in. It is disabled while
+                    the ring rings. */}
+                {activeChannel.isDM && state.voiceEnabled && (
+                  <button
+                    type="button"
+                    class="chalk-channel-call"
+                    onClick={() => {
+                      if (railChannelID === activeChannel.id) {
+                        if (zuckerActive) setCallView(activeChannel.id);
+                        return;
+                      }
+                      void startDMCall();
+                    }}
+                    disabled={outgoingRing?.phase === "ringing"}
+                    title={dmCallLabel}
+                    aria-label={dmCallLabel}
+                    data-testid="channel-call"
+                  >
+                    <CallIcon />
+                  </button>
+                )}
                 {/* 135-5: on the phone a voice room's page is its chat. This
                     button opens the call view. */}
                 {isMobile && activeChannel.channelType === "voice" && state.voiceEnabled && (
@@ -7324,7 +7485,32 @@ export function App() {
                 voice is disabled on this server (CHALK_VOICE_ENABLED)
               </div>
             )}
-            {activeChannel.channelType === "voice" && state.voiceEnabled && state.user && ccReady && !isMobile && (
+            {/* 149-3: the status strip of the ring that this user started in
+                this DM. The cancel button shows while the ring rings. */}
+            {outgoingRing && outgoingRing.channelID === activeChannel.id && (
+              <div
+                class={"chalk-dmcall-strip" + (outgoingRing.phase === "ended" ? " chalk-dmcall-strip--ended" : "")}
+                role="status"
+                data-testid="dm-call-status"
+              >
+                <span>{ringStatusLine(outgoingRing, displayName(activeChannel, state.user?.id ?? null))}</span>
+                {outgoingRing.phase === "ringing" && (
+                  <button
+                    type="button"
+                    class="chalk-button"
+                    onClick={cancelDMCall}
+                    data-testid="dm-call-cancel"
+                  >
+                    cancel
+                  </button>
+                )}
+              </div>
+            )}
+            {/* 149-3: the call panel also shows for a DM while this user is in
+                its call. */}
+            {(activeChannel.channelType === "voice" ||
+              (activeChannel.isDM && railChannelID === activeChannel.id)) &&
+              state.voiceEnabled && state.user && ccReady && !isMobile && (
               <VoiceCallPanel
                 key={activeChannel.id}
                 channel={activeChannel}

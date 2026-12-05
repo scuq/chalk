@@ -85,6 +85,10 @@ once and referenced below rather than hedged in every section.
   and trusts the first key of each person in the session. Unit tests cover both
   engines, and a browser test covers the web engine. The native engine in the
   iOS app was not run with a replaced identity.
+  Since 149-2, the ring frames of a DM call (`call_ring`, `call_ring_cancel`,
+  `call_decline`, and the two pushes) show chalkd who rings whom, in which DM,
+  and when. `voice_join` already shows the same facts. The frames carry no
+  content. chalkd keeps no ring state.
 - **Transport** is TLS 1.3; the SPA is served with a restrictive CSP
   (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`).
 - **Every message, edit and reaction is a signed sealed envelope**
