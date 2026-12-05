@@ -594,6 +594,9 @@ repeated what a user already knew once the scratchpad had text. The owner chose
   A person who types before anyone joins sees the caption after the first note.
 - The caption lost its dashed top rule and has a muted color. The tag is dim, not
   the warn color.
+- Phase 150 changed the hint. It no longer says "only what fits stays on
+  screen", because the scratchpad now scrolls. See
+  [PHASE-150-SCROLLPAD.md](PHASE-150-SCROLLPAD.md).
 
 The flags for muted, deafened, camera on, and screen share on a tile are now
 the shared `VoiceBadges` icons: `MicOffIcon`, `DeafIcon`, `CamIcon`, and

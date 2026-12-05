@@ -7282,8 +7282,9 @@ export function App() {
       )}
 
       {/* 45-3: a voice channel's pane does not scroll. The call sits at the
-          top and the scratchpad fills whatever is left above the composer,
-          clipped -- see .chalk-main--voice. */}
+          top and the scratchpad fills whatever is left above the composer.
+          150-1: the scratchpad feed scrolls inside that space. See
+          .chalk-main--voice. */}
       <main
         class={
           "chalk-main" +
@@ -7735,7 +7736,7 @@ export function App() {
               empty={!state.historyLoaded[activeChannel.id]
                 ? "loading history..."
                 : activeChannel.channelType === "voice"
-                  ? "notes for this call. only what fits stays on screen, and it is all deleted for everyone when the last person leaves."
+                  ? "notes for this call. it is all deleted for everyone when the last person leaves."
                   : activeChannel.isDM
                     ? `be the first to write to ${displayName(activeChannel, state.user?.id ?? null)}.`
                     : `be the first to write something in ${displayName(activeChannel, state.user?.id ?? null)}.`}

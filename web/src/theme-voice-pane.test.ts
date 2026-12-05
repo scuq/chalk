@@ -1,8 +1,9 @@
 // 45-8: how the voice pane divides its height, asserted against the stylesheet.
 //
-// The voice pane is the one column in chalk that does not scroll: a call panel
-// of a size the browser derives from video aspect ratios, a scratchpad that
-// takes the rest, and a composer that must stay on screen. Two declarations
+// The voice pane column does not scroll: a call panel of a size the browser
+// derives from video aspect ratios, a scratchpad that takes the rest, and a
+// composer that must stay on screen. 150-1: the scratchpad feed itself scrolls
+// inside that space. Two declarations
 // hold that together, and both fail silently and only on a real layout -- the
 // pane still renders, it just gives the call's height away or paints the
 // control bar across somebody's face. jsdom has no layout, so nothing in
@@ -53,6 +54,21 @@ test("the scratchpad feed bids for no height of its own", () => {
     "flex-basis must be 0: `auto` lets scratchpad text bid its own height " +
       "against the call panel, and the call loses the split",
   );
+});
+
+test("150-1: the scratchpad feed scrolls like any other chat", async () => {
+  const decls = block(".chalk-messages--ephemeral");
+  assert.match(decls, /overflow-y:\s*auto/, "the feed is its own scroller");
+  assert.doesNotMatch(decls, /justify-content:\s*flex-end/, "flex-end in a scroller puts the top out of reach");
+  assert.doesNotMatch(decls, /overflow:\s*hidden/, "a clipped feed is the old rotation");
+
+  const { readFileSync: read } = await import("node:fs");
+  const list = read(join(resolve(process.cwd(), "src"), "components", "MessageList.tsx"), "utf8");
+  assert.doesNotMatch(list, /EPHEMERAL_MAX_ROWS|allMessages\.slice\(-/, "no row cap on the scratchpad");
+  assert.match(list, /const paging = !!onLoadOlder;/, "the scratchpad pages back like any feed");
+  // The scroller search starts at the feed itself, because the voice pane's
+  // main column clips and only the feed scrolls.
+  assert.match(list, /for \(let p = el \?\? null; p; p = p\.parentElement\)/);
 });
 
 test("the scratchpad feed keeps a floor", () => {

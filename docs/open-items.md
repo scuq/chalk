@@ -9,6 +9,7 @@ Latest release: **v0.14.6** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 150 is built. The phone check is open.
 Phase 149 is built, with all five slices. The browser checks are open.
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
@@ -22,6 +23,16 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 150 — scrollpad: built, phone check open
+
+The chat in a voice room scrolls like every other chat. The server still
+deletes it for everyone when the last person leaves. Record in
+[phases/PHASE-150-SCROLLPAD.md](phases/PHASE-150-SCROLLPAD.md).
+
+- Slice 150-1 is built. The owner checked it on desktop in a browser demo.
+- Open on a real phone: the chat of a voice room. It must scroll, follow the
+  bottom, and page older lines. The list is in the phase record.
 
 ## Phase 149 — dmcall: built, browser checks open
 

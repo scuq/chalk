@@ -687,9 +687,9 @@ html {
   font-style: italic;
 }
 
-/* 45-3: the voice-channel scratchpad. The pane is a fixed frame rather than a
-   scroller -- there is no history here to scroll back through, so the call
-   holds the top and the text takes whatever is left above the composer. */
+/* 45-3: the voice-channel scratchpad. The pane clips and does not scroll
+   itself. The call holds the top and the feed takes whatever is left above
+   the composer. 150-1: the feed is its own scroller. */
 .chalk-main--voice {
   display: flex;
   flex-direction: column;
@@ -756,8 +756,9 @@ html {
   flex: none;
 }
 
-/* The diagnostics drawer is the one part that keeps its own scrollbar: it is
-   arbitrarily long, and clipping it would hide the tail of the event log. */
+/* The diagnostics drawer keeps its own scrollbar, as the scratchpad feed does
+   (150-1). It has no fixed length, and clipping it would hide the tail of the
+   event log. */
 .chalk-main--voice .chalk-voice-drawer {
   flex: 0 1 auto;
   min-height: 0;
@@ -778,21 +779,20 @@ html {
   text-overflow: ellipsis;
 }
 
-/* justify-content: flex-end + overflow: hidden is the rotation: the newest
-   line sits on the bottom edge, and each one that arrives pushes the oldest
-   past the top of the frame, where it is clipped and unreachable. */
+/* 150-1: overflow-y: auto makes the feed a scroller. Older lines stay
+   reachable. Do not add justify-content: flex-end, because in a scroller it
+   puts the top lines out of reach. */
 .chalk-messages--ephemeral {
   /* 45-8: basis 0, not auto. `auto` makes the feed bid for its own content
      height, and a call's scratchpad fills up: sixty rows of base size against
      the call panel's four hundred, both shrinkable, so the deficit was split
-     between them and the call lost a third of its height to text that is
-     clipped anyway. The call holds the top and the feed takes what is left --
+     between them and the call lost a third of its height to text. The call
+     holds the top and the feed takes what is left --
      that only works if the feed asks for nothing to start with. min-height
      below is its floor; past four in the room, 63-1 halves it. */
   flex: 1 1 0;
   min-height: 6em;
-  overflow: hidden;
-  justify-content: flex-end;
+  overflow-y: auto;
 }
 
 .chalk-messages--ephemeral.chalk-messages--empty {

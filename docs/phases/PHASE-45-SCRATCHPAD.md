@@ -6,6 +6,8 @@ changelog; the design notes are as-built, not a contemporaneous plan.
 **Status:** shipped, v0.3.46 (45-1…45-2), v0.4.3 (45-3…45-4), 45-6 later; 45-7 added 2026-08-29; 45-8 added 2026-09-05.
 **Tags:** `#voice`, `#unread`, `#threads` → `tools/where.sh -g voice`
 
+**Note:** phase 150 reversed the "only what fits" decision of 45-3. The scratchpad feed now scrolls and has no row cap. The deletion on an empty room is unchanged. See [PHASE-150-SCROLLPAD.md](PHASE-150-SCROLLPAD.md). The text below records phase 45 as built.
+
 ## Why
 
 **The scratchpad.** Text in a voice channel is for the call and nothing else —

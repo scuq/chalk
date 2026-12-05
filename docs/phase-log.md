@@ -138,6 +138,7 @@ as-built rather than a contemporaneous plan.
 | 147 | phonenav — a bottom bar on the phone list screen, no list head, and a conversation without the global header *(built, 147-1 to 147-3, device checks open)* | [PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md) |
 | 148 | endroom — the owner of a temporary room can end it before its timer runs out *(built, 148-1 to 148-4, browser checks open)* | [PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md) |
 | 149 | dmcall — a call between two friends, inside their DM, with an in-app ring — **BUILT, 149-1 to 149-5, manual checks open** | [PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md) |
+| 150 | scrollpad — the chat in a voice room scrolls like every other chat *(built, 150-1, desktop check done, phone check open)* | [PHASE-150-SCROLLPAD.md](phases/PHASE-150-SCROLLPAD.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

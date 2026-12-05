@@ -227,10 +227,13 @@ function isNearBottom(el: HTMLElement): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= PINNED_THRESHOLD_PX;
 }
 
-// Nearest scrollable ancestor, or null if nothing scrolls (tests, jsdom).
+// Nearest scroller, or null if nothing scrolls (tests, jsdom). The search
+// starts at the element itself. 150-1: in the voice pane the main column
+// clips, so the feed root is the scroller. In other feeds the root does not
+// scroll, so the result is the same as a search from its parent.
 function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
   if (typeof window === "undefined") return null;
-  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+  for (let p = el ?? null; p; p = p.parentElement) {
     const oy = window.getComputedStyle(p).overflowY;
     if (oy === "auto" || oy === "scroll") return p;
   }
@@ -328,7 +331,7 @@ function scrollToDivider(divider: HTMLElement, scroller: HTMLElement | null) {
 // lands on the true end, padding included.
 //
 // The sentinel is still the fallback for anything with no scrolling ancestor
-// (jsdom, and the ephemeral scratchpad's fixed frame).
+// (jsdom).
 function scrollToEnd(
   end: HTMLElement | null,
   scroller: HTMLElement | null,
@@ -571,10 +574,11 @@ interface Props {
   // download), bound to the channel crypto. When absent (or a message has no
   // attachments) nothing extra renders.
   attachmentController?: AttachmentController;
-  // 45-3: voice-channel scratchpad mode. The feed is not history here -- it
-  // lives for the duration of a call -- so it shows only what fits above the
-  // composer and lets the rest scroll off the top for good. No scrollback
-  // means the landing/anchor machinery has nothing to do either.
+  // 45-3: marks the voice-channel scratchpad. The feed lives for the duration
+  // of a call, so it reports no place (place restore refuses voice targets)
+  // and keeps the chalk-messages--ephemeral class for its sizing.
+  // 150-1: the feed scrolls, follows the bottom, pages older rows, and shows
+  // day marks like any other feed. It has no row cap.
   ephemeral?: boolean;
   // 49-1: "show message" -- the row to scroll to and flash-highlight, or
   // null/absent for none. While the row is not yet in `messages` (App may
@@ -591,7 +595,7 @@ interface Props {
   // is how this component knows a page arrived. 143-4b: while a touch or a
   // glide runs, a page that arrived waits. Until rest, the list reads
   // oldestSeq as the old value and historyComplete as false. All optional: callers
-  // without them (thread panel, scratchpad) get no paging affordance.
+  // without them (thread panel) get no paging affordance.
   onLoadOlder?: () => void;
   historyComplete?: boolean;
   oldestSeq?: number | null;
@@ -603,11 +607,6 @@ interface Props {
   onPlaceDone?: () => void;
   onPlace?: (spot: PlaceSpot) => void;
 }
-
-// 45-3: how many scratchpad rows are kept in the DOM. Well past what any
-// realistic pane shows -- the clipping is done by CSS, this only stops a long
-// call from growing an unbounded list of nodes nobody can scroll to.
-const EPHEMERAL_MAX_ROWS = 60;
 
 function fmtTime(d: Date): string {
   // Legacy hms format. Kept for the fallback path when display
@@ -641,16 +640,13 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   const [, setReleases] = useState(0);
   const shownOldest = shownRef.current.channel === (channelID ?? null) ? shownRef.current.oldest : null;
   const held =
-    !ephemeral &&
     holdsPage(shownOldest, loadedOldest ?? null, heldRef.current, phaseRef.current.busy(performance.now()));
   heldRef.current = held;
   const oldestSeq = held ? shownOldest : loadedOldest;
   const historyComplete = held ? false : loadedComplete;
-  const messages = ephemeral
-    ? allMessages.slice(-EPHEMERAL_MAX_ROWS)
-    : held
-      ? allMessages.filter((m) => m.seq >= shownOldest!)
-      : allMessages;
+  const messages = held
+    ? allMessages.filter((m) => m.seq >= shownOldest!)
+    : allMessages;
   const endRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dividerRef = useRef<HTMLDivElement | null>(null);
@@ -977,7 +973,6 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // (.chalk-main today). Found by computed style rather than by walking a
   // known number of parents, so a layout change doesn't silently break it.
   useEffect(() => {
-    if (ephemeral) return; // 45-3: nothing scrolls, nothing to follow
     const sc = scrollParentOf(rootRef.current);
     if (!sc) return;
     // A record from the channel we just left would be a row that is no longer
@@ -1085,7 +1080,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // Scrolling changes scrollTop, not layout, so this can't feed itself.
   useEffect(() => {
     const el = rootRef.current;
-    if (ephemeral || !el || typeof ResizeObserver === "undefined") return;
+    if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       // 143-4: WebKit takes back a write during a touch or a glide. A reader
       // who follows the feed gets the write at rest.
@@ -1150,7 +1145,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // positioning doesn't change any box's size.
   useEffect(() => {
     const el = rootRef.current;
-    if (ephemeral || !el || typeof window === "undefined") return;
+    if (!el || typeof window === "undefined") return;
     const apply = () => {
       el.style.setProperty(
         "--chalk-daymark-top",
@@ -1196,7 +1191,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // mounts the list. holdLanding and the scroll listener put the view back
   // until the reader touches the screen.
   useEffect(() => {
-    if (ephemeral || messages.length === 0) {
+    if (messages.length === 0) {
       // 79-9: an empty feed is a visit too. Clear the ref so the next
       // channel with rows gets a fresh landing. Before, the ref still named
       // the previous channel, and a return to it looked like a re-landing.
@@ -1291,7 +1286,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // is retried, not failed. The anchor is dropped for good: the user asked
   // to be HERE, and the next live message must not yank them to the bottom.
   useEffect(() => {
-    if (ephemeral || !flashMessageID) return;
+    if (!flashMessageID) return;
     const row = rootRef.current?.querySelector<HTMLElement>(
       `[data-message-id="${flashMessageID}"]`,
     );
@@ -1316,7 +1311,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // request starts before the reader reaches the top. A feed too short to
   // scroll at all also fires it, because the sentinel is visible there. That
   // is the auto-fill that heals a first page eaten by thread replies.
-  const paging = !ephemeral && !!onLoadOlder;
+  const paging = !!onLoadOlder;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [olderWaiting, setOlderWaiting] = useState(false);
   const [autoBlocked, setAutoBlocked] = useState(false);
@@ -1396,7 +1391,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // is exact. The height is not, if a row grew since the last render.
   const prependRowRef = useRef<KeepAnchor | null>(null);
   prependRowRef.current =
-    !ephemeral && shownOldest !== null && oldestSeq != null && oldestSeq < shownOldest
+    shownOldest !== null && oldestSeq != null && oldestSeq < shownOldest
       ? topRowAnchor(rootRef.current, scrollParentOf(rootRef.current))
       : null;
 
@@ -1584,12 +1579,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         // 113-1: where the calendar-day boundaries fall in what we are about
         // to render -- derived from the rows themselves every pass, so paging,
         // edits and deletions need no bookkeeping. Empty for a feed that is
-        // all from today, which is what keeps a live channel unchanged. Off
-        // entirely in the voice scratchpad: one call's worth of rows, no
-        // history to scroll back through.
+        // all from today, which is what keeps a live channel unchanged.
         // 113-3: and off for a reader who has turned them off.
         const dayMarks =
-          ephemeral || !display_.dayMarks
+          !display_.dayMarks
             ? new Map<number, string>()
             : dayMarkIndices(messages.map((msg) => msg.ts), now);
 

@@ -12,6 +12,9 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Changed
+- The chat in a voice room now scrolls like any other chat, so you can read back through the whole call. It is still deleted for everyone when the last person leaves.
+
 ### Added
 - In a call in a direct message on desktop, the conversation shows the call with the video. A button in the header switches between the call and the chat. While you read the chat, the call bar shows small video tiles and the picture of your friend.
 
