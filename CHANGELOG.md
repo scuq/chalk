@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.6 — 5 December 2026 — Calls between friends and ending a temporary room early
 
 ### Changed
 - In a temporary room, the invite guests button in the header is now a link icon. The owner of the room sees it beside the add member icon.
