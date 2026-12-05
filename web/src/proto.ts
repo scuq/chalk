@@ -285,6 +285,8 @@ export const TypeEphemeralInviteList = "ephemeral_invite_list";
 export const TypeEphemeralInviteListAck = "ephemeral_invite_list_ack";
 export const TypeEphemeralInviteRevoke = "ephemeral_invite_revoke";
 export const TypeEphemeralInviteRevokeAck = "ephemeral_invite_revoke_ack";
+export const TypeEphemeralEnd = "ephemeral_end";
+export const TypeEphemeralEndAck = "ephemeral_end_ack";
 export const TypeListChannels = "list_channels";
 export const TypeListChannelsAck = "list_channels_ack";
 export const TypeFetchHistory = "fetch_history";
@@ -415,6 +417,10 @@ export interface EphemeralInviteRevokePayload {
 export interface EphemeralInviteRevokeAckPayload {
   channel_id: string;
   lookup: string;
+}
+
+export interface EphemeralEndPayload {
+  channel_id: string;
 }
 
 export interface ListChannelsPayload {}

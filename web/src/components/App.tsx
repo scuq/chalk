@@ -209,11 +209,13 @@ import {
   TypeEphemeralInviteMint,
   TypeEphemeralInviteList,
   TypeEphemeralInviteRevoke,
+  TypeEphemeralEnd,
   type EphemeralInviteMintPayload,
   type EphemeralInviteMintAckPayload,
   type EphemeralInviteListPayload,
   type EphemeralInviteListAckPayload,
   type EphemeralInviteRevokePayload,
+  type EphemeralEndPayload,
 } from "../proto";
 import { mintGuestLink, buildJoinURL, hexToBytes as guestHexToBytes, bytesToBase64 as guestB64 } from "../crypto/guest-link";
 import { countdownTickMs } from "../chat/countdown";
@@ -631,6 +633,12 @@ export function App() {
   const [membersLoading, setMembersLoading] = useState(false);
   // 80-12: the guest-link modal (creator of an ephemeral room only).
   const [guestInvitesOpen, setGuestInvitesOpen] = useState(false);
+  // 148-2: The temporary room that the owner is about to end. Not null while
+  // the confirm dialog shows. The room leaves the UI through the "deleted"
+  // channel event, not here.
+  const [endRoom, setEndRoom] = useState<{ channelID: string; name: string } | null>(null);
+  const [endRoomBusy, setEndRoomBusy] = useState(false);
+  const [endRoomError, setEndRoomError] = useState<string | null>(null);
   // 130-3: The quick create of the sidebar for a temporary room. The ref is
   // true from the submit until the create ack. The ack then opens the guest
   // links.
@@ -5449,6 +5457,29 @@ export function App() {
     });
   };
 
+  // 148-2: Sends ephemeral_end for the room in endRoom. On success the dialog
+  // closes. On failure the dialog stays open and shows the error.
+  const confirmEndRoom = async () => {
+    const c = clientRef.current;
+    if (!endRoom) return;
+    if (!c || !c.isOpen()) {
+      setEndRoomError("not connected");
+      return;
+    }
+    setEndRoomBusy(true);
+    setEndRoomError(null);
+    try {
+      await c.request<EphemeralEndPayload>(TypeEphemeralEnd, {
+        channel_id: endRoom.channelID,
+      });
+      setEndRoom(null);
+    } catch (e) {
+      setEndRoomError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEndRoomBusy(false);
+    }
+  };
+
   // --- Render ----------------------------------------------------------
 
   // ---- Phase 9.6a: friend management callbacks ---------------------
@@ -7954,8 +7985,38 @@ export function App() {
           }}
           onClose={() => dispatch({ kind: "close_panel" })}
           onOpenGuestInvites={isTemporaryRoomOwner ? () => setGuestInvitesOpen(true) : undefined}
+          onEndRoom={
+            isTemporaryRoomOwner
+              ? () => {
+                  setEndRoomError(null);
+                  setEndRoom({
+                    channelID: activeChannel.id,
+                    name: displayName(activeChannel, state.user?.id ?? null),
+                  });
+                }
+              : undefined
+          }
         />
       )}
+      <ConfirmModal
+        open={endRoom !== null}
+        title="End this room now?"
+        body={
+          <>
+            <p>
+              "{endRoom?.name}" and everything in it is deleted for everyone now, before its
+              timer runs out. Guests are disconnected and their links stop working. This
+              cannot be undone.
+            </p>
+            {endRoomError && <div class="chalk-modal-error">{endRoomError}</div>}
+          </>
+        }
+        confirmLabel="End room"
+        danger
+        busy={endRoomBusy}
+        onConfirm={() => void confirmEndRoom()}
+        onCancel={() => setEndRoom(null)}
+      />
       {guestInvitesOpen && activeChannel && (
         <EphemeralInviteModal
           channelName={displayName(activeChannel, state.user?.id ?? null)}

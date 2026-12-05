@@ -97,6 +97,11 @@ interface Props {
   // 80-12: opens the guest-link modal. Present only for the creator of an
   // ephemeral voice room; absent hides the button entirely.
   onOpenGuestInvites?: () => void;
+  /**
+   * 148-2: Starts the end of the room. Present only for the owner of a
+   * temporary room. If it is absent, the "end room now" button does not show.
+   */
+  onEndRoom?: () => void;
 }
 
 function verifyBadgeText(s: MemberVerifyState): string {
@@ -168,6 +173,7 @@ export function MembersPanel({
   onRefresh,
   onClose,
   onOpenGuestInvites,
+  onEndRoom,
 }: Props) {
   // which member's verify view is open (null = the list)
   const [selected, setSelected] = useState<string | null>(null);
@@ -388,6 +394,18 @@ export function MembersPanel({
                     onClick={onOpenGuestInvites}
                   >
                     ⚷ guest links
+                  </button>
+                </div>
+              )}
+              {onEndRoom && (
+                <div class="chalk-members-add">
+                  <button
+                    type="button"
+                    class="chalk-members-add-toggle"
+                    data-testid="members-end-room"
+                    onClick={onEndRoom}
+                  >
+                    ✕ end room now
                   </button>
                 </div>
               )}

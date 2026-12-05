@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Added
+- The owner of a temporary room can end it before its timer runs out. Open the members panel and select end room now. The room and its content are deleted for everyone, guests are disconnected, and their links stop working.
+
 ## v0.14.5 — 4 December 2026 — A bottom bar for the phone
 
 ### Changed
