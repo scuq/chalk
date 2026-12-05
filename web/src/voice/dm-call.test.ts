@@ -5,6 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  onIncoming,
+  onIncomingEnd,
+  onIncomingTimeout,
   onRingEnd,
   onRingTimeout,
   ringFailed,
@@ -63,4 +66,29 @@ test("the status line names the friend for every state", () => {
   assert.equal(ringStatusLine({ phase: "ended", channelID: "dm1", reason: "no_answer" }, "@bob"), "@bob did not answer");
   assert.equal(ringStatusLine({ phase: "ended", channelID: "dm1", reason: "declined" }, "@bob"), "@bob declined the call");
   assert.equal(ringStatusLine(ringFailed("dm1"), "@bob"), "could not call @bob");
+});
+
+const incoming = { channel_id: "dm1", ring_id: "r1", from_user_id: "alice", expires_at: 45_000 };
+
+test("an incoming ring shows until it expires, and a stale one is ignored", () => {
+  const r = onIncoming(null, incoming, 1_000);
+  assert.deepEqual(r, { channelID: "dm1", ringID: "r1", fromUserID: "alice", expiresAt: 45_000 });
+  assert.equal(onIncoming(null, incoming, 45_000), null);
+  assert.equal(onIncomingTimeout(r, 44_999), r);
+  assert.equal(onIncomingTimeout(r, 45_000), null);
+});
+
+test("a newer ring replaces the shown one", () => {
+  const r = onIncoming(null, incoming, 1_000);
+  const next = onIncoming(r, { ...incoming, channel_id: "dm2", ring_id: "r2", from_user_id: "carol" }, 2_000);
+  assert.equal(next?.ringID, "r2");
+});
+
+test("any ring end for the shown DM closes the card, unless it names another ring", () => {
+  const r = onIncoming(null, incoming, 1_000);
+  assert.equal(onIncomingEnd(r, { channel_id: "dm1", reason: "answered" }), null);
+  assert.equal(onIncomingEnd(r, { channel_id: "dm1", ring_id: "r1", reason: "cancelled" }), null);
+  assert.equal(onIncomingEnd(r, { channel_id: "dm1", ring_id: "r1", reason: "declined" }), null);
+  assert.equal(onIncomingEnd(r, { channel_id: "dm1", ring_id: "old", reason: "cancelled" }), r);
+  assert.equal(onIncomingEnd(r, { channel_id: "dm2", reason: "answered" }), r);
 });

@@ -13508,6 +13508,63 @@ body.chalk-resizing-y .chalk-composer-resizer {
   }
 }
 
+/* 149-4: The incoming call card. It is a fixed card at the top centre, over
+   every view. The icon pulses, and the reduced-motion block below turns the
+   pulse off.
+   This block sits before the seasonal section on purpose. The flair section
+   and the seasonal section must each end with their own reduced-motion
+   block. theme-flair.test.ts and theme-season.test.ts enforce that. Those
+   tests find a section by the text of its banner comment, so this comment
+   must not repeat a banner text. */
+.chalk-incoming-call {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--chalk-s3));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  gap: var(--chalk-s3);
+  max-width: calc(100vw - 2 * var(--chalk-s3));
+  padding: var(--chalk-s2) var(--chalk-s3);
+  background: var(--chalk-bg-elev);
+  border: 1px solid var(--chalk-accent);
+  border-radius: var(--chalk-radius-md);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.chalk-incoming-call-icon {
+  display: inline-flex;
+  color: var(--chalk-accent);
+  animation: chalk-incoming-call-pulse 1.2s ease-in-out infinite;
+}
+
+.chalk-incoming-call-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chalk-incoming-call-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chalk-incoming-call-sub {
+  font-size: var(--chalk-size-small);
+  color: var(--chalk-fg-muted);
+}
+
+@keyframes chalk-incoming-call-pulse {
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chalk-incoming-call-icon { animation: none; }
+}
+
 /* ============================================================
    Phase 129: seasonal -- a scene for the season, on by default.
    SeasonScene.tsx draws a pixel scene on a canvas in the empty middle of

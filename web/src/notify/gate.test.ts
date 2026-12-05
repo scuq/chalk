@@ -17,6 +17,7 @@ import {
   type GateInput,
 } from "./gate.ts";
 import { MACHINE_CATEGORIES, SOUND_CATEGORIES, type SoundPrefs } from "./types.ts";
+import { RING_REPEAT_MS } from "../voice/dm-call.ts";
 
 // A pref set where everything is audible, so each test silences exactly
 // the one thing it is about. Deliberately not DEFAULT_SOUND_PREFS: these
@@ -285,4 +286,12 @@ test("banner rule 1 mirrors the sound gate", () => {
 
 test("do not disturb silences banners too", () => {
   assert.equal(decideBanner(bannerInput({ dnd: true })), "dnd");
+});
+
+test("the repeating ring is never collapsed by the call floor", () => {
+  const now = 1_000_000;
+  assert.equal(
+    decideSound(input({ now, category: "ring", lastByCategory: { ring: now - RING_REPEAT_MS } })),
+    "play",
+  );
 });

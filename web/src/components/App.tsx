@@ -219,6 +219,9 @@ import {
   TypeCallRing,
   TypeCallRingCancel,
   TypeCallRingEnd,
+  TypeCallIncoming,
+  TypeCallDecline,
+  type CallIncomingPayload,
   type CallRingPayload,
   type CallRingAckPayload,
   type CallRingRefPayload,
@@ -226,14 +229,20 @@ import {
 } from "../proto";
 import {
   ENDED_NOTICE_MS,
+  RING_REPEAT_MS,
+  onIncoming,
+  onIncomingEnd,
+  onIncomingTimeout,
   onRingEnd,
   onRingTimeout,
   ringFailed,
   ringStarted,
   ringStatusLine,
   shouldLeaveCall,
+  type IncomingRing,
   type OutgoingRing,
 } from "../voice/dm-call";
+import { IncomingCallCard } from "./IncomingCallCard";
 import { mintGuestLink, buildJoinURL, hexToBytes as guestHexToBytes, bytesToBase64 as guestB64 } from "../crypto/guest-link";
 import { countdownTickMs } from "../chat/countdown";
 import { WSClient, getOrCreateDeviceId, clearDeviceId, randomUuid } from "../ws-client";
@@ -663,6 +672,9 @@ export function App() {
   // 149-3: The ring that this user started in a DM, or null. The status strip
   // above the chat of that DM shows it. See voice/dm-call.ts.
   const [outgoingRing, setOutgoingRing] = useState<OutgoingRing | null>(null);
+  // 149-4: The ring that a friend started for this user, or null. The
+  // incoming call card shows it. See voice/dm-call.ts.
+  const [incomingRing, setIncomingRing] = useState<IncomingRing | null>(null);
   // 130-3: The quick create of the sidebar for a temporary room. The ref is
   // true from the submit until the create ack. The ack then opens the guest
   // links.
@@ -1083,6 +1095,33 @@ export function App() {
       })
       .catch(() => {});
   }, [railChannelID]);
+
+  // 149-4: While a ring shows, play the ring sound at once and every
+  // RING_REPEAT_MS. playCall stays silent if the master switch, the ring
+  // toggle, or do-not-disturb is off, and it needs an unlocked audio context.
+  // A page with no user gesture has locked audio, so the card shows with no
+  // sound. At the expiry the effect clears the card.
+  useEffect(() => {
+    if (!incomingRing) return;
+    const ring = incomingRing;
+    notifySounds().playCall("ring");
+    const repeat = window.setInterval(() => notifySounds().playCall("ring"), RING_REPEAT_MS);
+    const expire = window.setTimeout(
+      () => setIncomingRing((prev) => onIncomingTimeout(prev, Date.now())),
+      Math.max(0, ring.expiresAt - Date.now()),
+    );
+    return () => {
+      window.clearInterval(repeat);
+      window.clearTimeout(expire);
+    };
+  }, [incomingRing]);
+
+  // 149-4: Clear the card if this device is in the call of that DM. The
+  // server leaves the joining connection out of the "answered" push. Without
+  // this effect, the device that joined from its own call button keeps the card.
+  useEffect(() => {
+    if (incomingRing && railChannelID === incomingRing.channelID) setIncomingRing(null);
+  }, [incomingRing, railChannelID]);
   // 135-3: each phone layer is one history entry with the same URL. The
   // hook pushes entries when a layer opens and goes back when the app closes
   // one. After a browser back, it calls onPop, and onPop closes the top
@@ -4101,6 +4140,8 @@ export function App() {
           const me = userRef.current;
           if (
             me &&
+            // 149-4: A DM call rings. The ring replaces the call started notice.
+            !channelsRef.current[p.channel_id]?.isDM &&
             voiceCallStarted({
               joinerUserID: p.user_id,
               meID: me.id,
@@ -4152,7 +4193,18 @@ export function App() {
         // 149-3: the friend answered or declined, or the caller cancelled on
         // another device. onRingEnd ignores an end for another DM or ring.
         const p = f.payload as CallRingEndPayload;
-        if (p?.channel_id) setOutgoingRing((prev) => onRingEnd(prev, p));
+        // 149-4: The same push also dismisses the card here. A decline or an
+        // answer on another device of this user ends the incoming ring.
+        if (p?.channel_id) {
+          setOutgoingRing((prev) => onRingEnd(prev, p));
+          setIncomingRing((prev) => onIncomingEnd(prev, p));
+        }
+        break;
+      }
+      // 149-4: A friend calls this user. A newer ring replaces the one shown.
+      case TypeCallIncoming: {
+        const p = f.payload as CallIncomingPayload;
+        if (p?.channel_id && p.ring_id) setIncomingRing((prev) => onIncoming(prev, p, Date.now()));
         break;
       }
       case TypeVoicePurged: {
@@ -6002,6 +6054,42 @@ export function App() {
       })
       .catch(() => {});
     if (railChannelID === ring.channelID) void voiceSession.leave();
+  };
+
+  // 149-4: Accept the incoming ring. Open the DM, join the call unless this
+  // device is already in it, and open the call view on the phone.
+  const acceptIncoming = async () => {
+    const ring = incomingRing;
+    const ch = ring ? state.channels[ring.channelID] : undefined;
+    setIncomingRing(null);
+    if (!ring || !ch || !state.user) return;
+    dispatch({ kind: "set_active_channel", channelID: ch.id });
+    dispatch({ kind: "unread_mark_refresh", channelID: ch.id });
+    if (zuckerActive) setZuckerScreen("chat");
+    if (railChannelID !== ch.id) {
+      await voiceSession.join({
+        channelID: ch.id,
+        channelName: displayName(ch, state.user.id),
+        selfUserID: state.user.id,
+        selfDeviceID: state.user.device,
+        client: clientRef,
+        cc: ccRef,
+      });
+    }
+    if (zuckerActive) setCallView(ch.id);
+  };
+
+  // 149-4: Decline the incoming ring. Close the card and send call_decline.
+  const declineIncoming = () => {
+    const ring = incomingRing;
+    if (!ring) return;
+    setIncomingRing(null);
+    void clientRef.current
+      ?.request<CallRingRefPayload>(TypeCallDecline, {
+        channel_id: ring.channelID,
+        ring_id: ring.ringID,
+      })
+      .catch(() => {});
   };
 
   // 148-4: Opens the "End this room now?" confirmation for the active room.
@@ -7948,6 +8036,13 @@ export function App() {
         />
       )}
 
+      {incomingRing && state.channels[incomingRing.channelID] && (
+        <IncomingCallCard
+          callerName={displayName(state.channels[incomingRing.channelID], state.user?.id ?? null)}
+          onAccept={() => void acceptIncoming().catch(() => {})}
+          onDecline={declineIncoming}
+        />
+      )}
       {/* Phase 26 (governance prereq) / 35-4: delete confirmation. The copy
           and the number of confirms follow the staged message's action --
           retracting your own message is not the same act as an owner erasing

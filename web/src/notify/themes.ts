@@ -76,6 +76,9 @@ export const CUE_FOR: Record<SoundCategory, ThemeCue> = {
   governance: "10_new_message",
   reminder: "10_new_message",
   presence: "01_friend_online",
+  // 149-4: A theme has no ring file. Theme folders get no new files, so the
+  // ring reuses a cue that exists in each theme.
+  ring: "04_someone_joins",
   call_join: "02_you_join_call",
   call_leave: "03_you_leave_call",
   peer_join: "04_someone_joins",

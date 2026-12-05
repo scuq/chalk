@@ -67,6 +67,12 @@ test("the call sounds are the machine noises that default on", () => {
   }
 });
 
+test("the ring of an incoming call is on out of the box", () => {
+  assert.equal(normalizeSoundPrefs({}).categories.ring, true);
+  // A pref saved before the ring existed has no key for it and gets the default.
+  assert.equal(normalizeSoundPrefs({ categories: { call_join: false } }).categories.ring, true);
+});
+
 test("normalize keeps the good half of a partially bad pref", () => {
   const p = normalizeSoundPrefs({ master: true, volume: "loud", dnd: 1 });
   assert.equal(p.master, true);

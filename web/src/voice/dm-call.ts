@@ -1,9 +1,10 @@
-// dm-call.ts (149-3): the ring of the caller in a DM call, as pure functions.
+// dm-call.ts (149-3, 149-4): the ring of the caller and the ring of the callee
+// in a DM call, as pure functions.
 // App.tsx keeps one OutgoingRing in its state and passes it through these
 // functions. A component that needs only the ring does not pull in the
 // session or the socket.
 
-import type { CallRingAckPayload, CallRingEndPayload } from "../proto";
+import type { CallIncomingPayload, CallRingAckPayload, CallRingEndPayload } from "../proto";
 
 /** OutgoingEndReason is why an ended ring ended. "failed" means the call or
  * the ring request failed before the friend could answer. */
@@ -95,4 +96,46 @@ export function ringStatusLine(ring: OutgoingRing, friend: string): string {
       }
   }
   return "";
+}
+
+/** IncomingRing is the ring that a friend started for this user. The incoming
+ * call card shows it. expiresAt is in milliseconds since the Unix epoch. */
+export interface IncomingRing {
+  channelID: string;
+  ringID: string;
+  fromUserID: string;
+  expiresAt: number;
+}
+
+/** RING_REPEAT_MS is the time in milliseconds between two plays of the ring
+ * sound while an incoming ring shows. */
+export const RING_REPEAT_MS = 2500;
+
+/** onIncoming returns the ring for the call_incoming push p. A newer ring
+ * replaces the ring that shows now. If the push is already expired at now,
+ * onIncoming returns ring unchanged. */
+export function onIncoming(ring: IncomingRing | null, p: CallIncomingPayload, now: number): IncomingRing | null {
+  if (p.expires_at <= now) return ring;
+  return {
+    channelID: p.channel_id,
+    ringID: p.ring_id,
+    fromUserID: p.from_user_id,
+    expiresAt: p.expires_at,
+  };
+}
+
+/** onIncomingEnd returns null if the call_ring_end push p ends ring. A push
+ * for another DM ends nothing. A push that names another ring id ends
+ * nothing. A push with no ring id ends the ring of its DM. */
+export function onIncomingEnd(ring: IncomingRing | null, p: CallRingEndPayload): IncomingRing | null {
+  if (!ring || ring.channelID !== p.channel_id) return ring;
+  if (p.ring_id && p.ring_id !== ring.ringID) return ring;
+  return null;
+}
+
+/** onIncomingTimeout returns null if now is at or after the expiry of ring.
+ * Otherwise it returns ring unchanged. */
+export function onIncomingTimeout(ring: IncomingRing | null, now: number): IncomingRing | null {
+  if (!ring || now < ring.expiresAt) return ring;
+  return null;
 }

@@ -1,8 +1,8 @@
 # Phase 149 — a call between two friends
 
-This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slices 149-1 to 149-3 are built. Slice 149-4 is not started.
+This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slices 149-1 to 149-4 are built. No slice remains. The manual checks are open.
 
-**Status:** building: 149-1 to 149-3 built. Slice 149-0 is this plan. Slice 149-4 is not started.
+**Status:** built, pending the manual checks: 149-1 to 149-4 built. Slice 149-0 is this plan. No slice remains.
 **Tags:** `#voice`, `#friends` → `tools/where.sh -g voice`
 
 ## The problem
@@ -100,8 +100,19 @@ Each slice is independently verifiable.
    - Three effects in `App.tsx` handle the ring. At the expiry, the state becomes `no_answer` and the client sends `call_ring_cancel`. An ended ring makes the caller leave the call, and the notice clears after 4 s. If the caller leaves the call while it rings, the client sends `call_ring_cancel`.
    - The status strip shows "calling @bob…", "@bob answered", "@bob did not answer", "@bob declined the call", or "could not call @bob". It has a cancel button while the ring rings. The desktop call panel also shows for a DM while the user is in its call.
    - `web/src/voice/dm-call.test.ts` has six tests: the ring ack, the three ends, an end for another DM or ring, the timeout, `shouldLeaveCall`, and the status lines.
-   - Known limits: a page reload during a DM call does not rejoin the call, because the rejoin hint covers voice rooms only. The friend sees no incoming-call card and hears no ring until slice 149-4. Until then the friend joins from the call button in the DM header, which reads "join the call".
-5. 149-4 (planned, client): the incoming-call card on desktop and on the phone, and the `ring` category with its cue mapping. The card handles accept, decline, and timeout. A second device dismisses its ring.
+   - Known limits: a page reload during a DM call does not rejoin the call, because the rejoin hint covers voice rooms only. The friend gets the incoming-call card and the ring from slice 149-4.
+5. 149-4 (built, client, callee side): the incoming-call card, the `ring` sound category, and the end of the ring on other devices. The code is in `web/src/voice/dm-call.ts`, `web/src/components/IncomingCallCard.tsx`, `web/src/components/App.tsx`, `web/src/notify/types.ts`, `web/src/notify/themes.ts`, and `web/src/theme.css`.
+   - `web/src/voice/dm-call.ts` holds the ring state of the callee as pure functions. `onIncoming` ignores a push that is already expired, and a newer ring replaces the ring that shows. `onIncomingEnd` clears the ring for any `call_ring_end` of the shown DM, unless the push names another ring id. `onIncomingTimeout` clears the ring at the expiry and not before. `RING_REPEAT_MS` is 2500.
+   - `IncomingCallCard` is a fixed card at the top centre. It shows the name of the caller and the text "is calling you". It has a decline button and an accept button. Its role is `alertdialog`.
+   - The `ring` category is the first call category and is on by default. `CUE_FOR` maps it to the existing cue `04_someone_joins`, because the theme folders get no new file. The sound settings show it as "a friend calls you" and the user can turn it off.
+   - An effect in `App.tsx` plays the ring at once and every `RING_REPEAT_MS` through `playCall`. The master switch, the `ring` toggle, and do-not-disturb silence it. It also needs an unlocked audio context. The same effect clears the card at the expiry.
+   - A second effect clears the card if this device is in the call of that DM. The server leaves the joining connection out of the `answered` push, so the device that joined from its own call button would keep the card.
+   - `TypeCallRingEnd` now also feeds the incoming state. A decline or an answer on another device of the callee dismisses the card here.
+   - Accept opens the DM and joins the call unless the device is already in it. On the phone it opens the call view. Decline sends `call_decline`.
+   - The `voice` notify event, the call started banner and sound, is no longer published for a DM, because the ring replaces it.
+   - `.chalk-incoming-call` in `web/src/theme.css` sits before the "Phase 129: seasonal" section. The flair section and the seasonal section must each end with their own reduced-motion block, and `theme-flair.test.ts` and `theme-season.test.ts` enforce that. The pulse has its own reduced-motion block.
+   - Tests are in `web/src/voice/dm-call.test.ts`, `web/src/notify/prefs.test.ts`, and `web/src/notify/gate.test.ts`.
+   - Known limits: the ring plays in the app only, with no push for a closed tab. A page with no user gesture has locked audio, so the card shows and no ring plays. Do-not-disturb silences the ring.
 
 ## Later, not in the first version
 
@@ -111,12 +122,12 @@ Each slice is independently verifiable.
 
 ## Manual checklist
 
-Open until slice 149-4 lands. Use two browsers with two users who are friends. Alice calls Bob.
+Open. Use two browsers with two users who are friends. Alice calls Bob.
 
-The caller's side (slice 149-3). Bob has no incoming-call card yet, so Bob joins from the DM header.
+The caller's side (slice 149-3).
 
 - Alice selects the call button. The strip shows "calling @bob…" and Alice is in the call.
-- Bob joins from the call button, which reads "join the call". Alice's strip shows "@bob answered" and then clears.
+- Bob accepts the card. Alice's strip shows "@bob answered" and then clears.
 - Alice selects cancel while the ring rings. The strip clears and Alice leaves the call.
 - Alice leaves the call from the call panel while the ring rings. The client sends `call_ring_cancel`.
 - Nobody answers for 45 s. The strip shows "@bob did not answer", Alice leaves the call, and the strip clears after 4 s.
@@ -124,12 +135,18 @@ The caller's side (slice 149-3). Bob has no incoming-call card yet, so Bob joins
 - Alice has two devices. A cancel on one device clears the ring on the other.
 - On the phone, the call button opens the call view when Alice is in the call.
 
-The callee's side and the ring (slice 149-4).
+The callee's side (slice 149-4).
 
-- Bob rings, and accept joins. Both hear each other.
-- Bob declines. Alice sees "declined".
-- Alice cancels. Bob stops ringing.
-- Bob does not answer. The ring times out on both sides.
-- Bob has two devices. An accept on one device stops the ring on the other.
+- Alice calls. Bob sees the card with the name of Alice, the text "is calling you", a decline button, and an accept button.
+- The ring sound plays at once and repeats about every 2.5 s until Bob answers or declines.
+- Bob turns off "a friend calls you" in the sound settings. The card shows and no ring plays. Do-not-disturb also silences the ring.
+- Bob selects accept. The DM opens, Bob joins the call, and both hear each other. On the phone the call view opens.
+- Bob selects decline. The card goes, and Alice sees "@bob declined the call".
+- Alice cancels. The card on Bob's side goes.
+- Bob does nothing for 45 s. The card goes at the expiry, and Alice sees "@bob did not answer".
+- Bob has two devices. An accept or a decline on one device removes the card on the other.
+- Bob joins the call from the call button of the DM on the device that shows the card. The card goes.
 - Bob is already in a voice room. The card still shows, and accept leaves that room.
+- Alice and Bob select the call button at the same time. Record what each side shows.
+- A new tab has no user gesture yet. The card shows and no ring plays.
 - The phone layout shows the card and the call view.

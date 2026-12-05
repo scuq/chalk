@@ -32,7 +32,7 @@ import { DEFAULT_SOUND_THEME, type SoundThemeId } from "./themes";
 // are machine noises (nobody wrote anything; no rule should route them to
 // a banner) but they are the one group that is exempt from the shared rate
 // floors -- see MIN_GAP_CALL_MS in gate.ts.
-export type CallCategory = "call_join" | "call_leave" | "peer_join" | "peer_leave";
+export type CallCategory = "call_join" | "call_leave" | "peer_join" | "peer_leave" | "ring";
 
 export type MachineCategory =
   | "presence"
@@ -46,7 +46,9 @@ export type MachineCategory =
 // machine noises.
 export type SoundCategory = NotifyEventType | MachineCategory;
 
+// 149-4: "ring" is the first call category.
 export const CALL_CATEGORIES: CallCategory[] = [
+  "ring",
   "call_join",
   "call_leave",
   "peer_join",
@@ -79,6 +81,8 @@ export function isCallCategory(c: SoundCategory): c is CallCategory {
 export const CATEGORY_LABELS: Record<SoundCategory, { label: string; desc: string }> = {
   ...EVENT_TYPE_LABELS,
   presence: { label: "friend comes online", desc: "" },
+  // 149-4: The ring of a DM call. The App repeats the cue until the card goes.
+  ring: { label: "a friend calls you", desc: "repeats until you answer or decline" },
   call_join: { label: "you join a call", desc: "you're connected, the mic is live" },
   call_leave: { label: "you leave a call", desc: "" },
   peer_join: { label: "someone joins your call", desc: "" },
@@ -115,6 +119,8 @@ export const MAX_VOLUME = 1;
 // whole reason to have them.
 export const DEFAULT_CATEGORIES: Record<MachineCategory, boolean> = {
   presence: false,
+  // 149-4: The ring is on by default.
+  ring: true,
   call_join: true,
   call_leave: true,
   peer_join: true,
