@@ -633,6 +633,10 @@ export function App() {
   const [membersLoading, setMembersLoading] = useState(false);
   // 80-12: the guest-link modal (creator of an ephemeral room only).
   const [guestInvitesOpen, setGuestInvitesOpen] = useState(false);
+  // 148-4: A counter that tells the members panel to open with the friend
+  // picker open. The header button adds 1. Other ways to open the panel, and
+  // the panel close, set it to 0, so the picker starts closed.
+  const [membersAddNonce, setMembersAddNonce] = useState(0);
   // 148-2: The temporary room that the owner is about to end. Not null while
   // the confirm dialog shows. The room leaves the UI through the "deleted"
   // channel event, not here.
@@ -7205,8 +7209,30 @@ export function App() {
                   status={
                     state.activeChannelID ? keyStatus[state.activeChannelID] : undefined
                   }
-                  onClick={() => dispatch({ kind: "open_panel", panel: "members" })}
+                  onClick={() => {
+                    // 148-4: Open the panel with the picker closed.
+                    setMembersAddNonce(0);
+                    dispatch({ kind: "open_panel", panel: "members" });
+                  }}
                 />
+                {/* 148-4: Add a member from the header. It does not show in a DM.
+                    It does not show in a democratic channel, where an add needs
+                    a vote and the server refuses a unilateral add. */}
+                {!activeChannel.isDM && activeChannel.governanceMode !== "democratic" && (
+                  <button
+                    type="button"
+                    class="chalk-channel-guests chalk-channel-add"
+                    onClick={() => {
+                      setMembersAddNonce((n) => n + 1);
+                      dispatch({ kind: "open_panel", panel: "members" });
+                    }}
+                    title="add one of your friends to this channel"
+                    aria-label="add member"
+                    data-testid="channel-add-member"
+                  >
+                    + add member
+                  </button>
+                )}
                 {/* 130-4: Guest links one click away for the creator of the room.
                     The members panel keeps its row as the second path. */}
                 {isTemporaryRoomOwner && (
@@ -7983,8 +8009,18 @@ export function App() {
             void refreshMemberKeyStatus();
             void refreshVerification();
           }}
-          onClose={() => dispatch({ kind: "close_panel" })}
+          onClose={() => {
+            // 148-4: The panel mounts again on the next open, with the picker closed.
+            setMembersAddNonce(0);
+            dispatch({ kind: "close_panel" });
+          }}
           onOpenGuestInvites={isTemporaryRoomOwner ? () => setGuestInvitesOpen(true) : undefined}
+          startAddingNonce={membersAddNonce}
+          // 148-4: Opens the friends panel on its "add" tab.
+          onAddFriend={() => {
+            dispatch({ kind: "friends_panel_tab_change", tab: "add" });
+            dispatch({ kind: "open_panel", panel: "friends" });
+          }}
           onEndRoom={
             isTemporaryRoomOwner
               ? () => {

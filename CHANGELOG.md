@@ -14,6 +14,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ### Added
 - The owner of a temporary room can end it before its timer runs out. Open the members panel and select end room now. The room and its content are deleted for everyone, guests are disconnected, and their links stop working.
+- Channels that are not direct messages and not democratic have an add member button in the header. It opens the list of friends to add. If you have no friends left to add, the list has a button that goes to adding a friend.
 
 ## v0.14.5 — 4 December 2026 — A bottom bar for the phone
 

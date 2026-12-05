@@ -102,6 +102,16 @@ interface Props {
    * temporary room. If it is absent, the "end room now" button does not show.
    */
   onEndRoom?: () => void;
+  /**
+   * 148-4: If this value changes to a non-zero number, the panel leaves any
+   * verify view and opens the friend picker.
+   */
+  startAddingNonce?: number;
+  /**
+   * 148-4: Opens the friends panel on its "add" tab. If it is absent, the
+   * "add a friend" button does not show.
+   */
+  onAddFriend?: () => void;
 }
 
 function verifyBadgeText(s: MemberVerifyState): string {
@@ -174,11 +184,20 @@ export function MembersPanel({
   onClose,
   onOpenGuestInvites,
   onEndRoom,
+  startAddingNonce,
+  onAddFriend,
 }: Props) {
   // which member's verify view is open (null = the list)
   const [selected, setSelected] = useState<string | null>(null);
   // add-member: whether the friend-picker is expanded
   const [adding, setAdding] = useState(false);
+  // 148-4: A non-zero change of the nonce opens the friend picker.
+  useEffect(() => {
+    if (startAddingNonce) {
+      setSelected(null);
+      setAdding(true);
+    }
+  }, [startAddingNonce]);
   // verify-view local UI: numeric toggle + the inline confirm step
   const [showNumeric, setShowNumeric] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -414,6 +433,7 @@ export function MembersPanel({
                   <button
                     type="button"
                     class="chalk-members-add-toggle"
+                    data-testid="members-add-toggle"
                     onClick={() => setAdding((v) => !v)}
                   >
                     {adding ? "cancel" : "+ add member"}
@@ -423,6 +443,17 @@ export function MembersPanel({
                       {addableFriends.length === 0 ? (
                         <li class="chalk-members-add-empty">
                           no friends left to add
+                          {/* 148-4: The user has no friend to add. Go to the add-friend tab. */}
+                          {onAddFriend && (
+                            <button
+                              type="button"
+                              class="chalk-members-add-friend"
+                              data-testid="members-add-friend"
+                              onClick={onAddFriend}
+                            >
+                              + add a friend
+                            </button>
+                          )}
                         </li>
                       ) : (
                         addableFriends.map((fr) => (

@@ -1,8 +1,8 @@
 # Phase 148 — end a temporary room early
 
-This phase lets the owner of a temporary room end it before its timer runs out. The three slices are built and not committed. This document is the plan and the record of the slices.
+This phase lets the owner of a temporary room end it before its timer runs out. The four slices are built. Slice 148-4 is not committed. This document is the plan and the record of the slices.
 
-**Status:** built, three slices (148-1, 148-2, and 148-3). Browser checks open.
+**Status:** built, four slices (148-1 to 148-4). Browser checks open.
 **Tags:** `#ephemeral` → `tools/where.sh -g ephemeral`
 
 ## The problem
@@ -48,6 +48,25 @@ The server is a blind relay and the end needs no key. No client crypto changes.
 1. 148-1 (built): the server. The frame pair, `handleEphemeralEnd`, `announcePurge`, the janitor change, and `ephemeral_end` in the guest-denied list of `guest_fence_test.go`.
 2. 148-2 (built): the client. The frame types in `proto.ts`, the `onEndRoom` prop and button in `MembersPanel.tsx`, and the confirmation dialog and its state in `App.tsx`.
 3. 148-3 (built): the WebSocket integration tests in `test/integration/ephemeral_end_test.go`. `startTestServerWith` in `ws_test.go` lets a test pass its own WebSocket configuration.
+4. 148-4 (built, not committed): the add-member path. It adds a "+ add member" button in the channel header. It also adds the `startAddingNonce` and `onAddFriend` props of `MembersPanel.tsx`, and the `.chalk-channel-add` rule in `theme.css`.
+
+### Slice 148-4: add a member from the header
+
+Problem: a test of the temporary room showed that adding a member was hidden. The only path was the lock icon (the encryption indicator), then the members panel, then "+ add member" at the bottom.
+
+Design:
+
+- The channel header has a "+ add member" button next to "⚷ invite guests". It shows on every channel that is not a DM and whose governance mode is not `democratic`.
+- The button adds 1 to `membersAddNonce` in `App.tsx` and opens the members panel. The panel opens the friend picker when it sees a non-zero change of `startAddingNonce`. It also leaves any verify view.
+- A click on the encryption indicator and the close of the panel set the nonce to 0. The panel mounts again on open, so any other way to open it starts with the picker closed.
+- If the user has no friend left to add, the picker shows a "+ add a friend" button. It opens the friends panel on its "add" tab.
+- The button has the accent border and colour, so it stands out from the muted guest-links button.
+
+Rejected:
+
+- The button only in temporary rooms. The owner chose every channel that is not a DM.
+- The button in a `democratic` channel. There an add goes through a vote, and the server refuses a unilateral add.
+- A new phase number. The owner chose slice 148-4.
 
 ## Tests
 
@@ -73,3 +92,8 @@ The server is a blind relay and the end needs no key. No client crypto changes.
 5. Make sure that the guest link no longer works.
 6. As a member who is not the owner, check that the members panel has no end room button.
 7. On the phone layout, check that the members panel shows the button.
+8. On the phone layout, make sure that "+ add member" and "⚷ invite guests" do not crowd the room name in the header.
+9. In a channel that is not a DM and not `democratic`, select "+ add member" in the header. Make sure that the members panel opens with the friend picker open.
+10. Open the members panel through the encryption indicator. Make sure that the friend picker is closed.
+11. With no friend left to add, make sure that "+ add a friend" opens the friends panel on its "add" tab.
+12. In a `democratic` channel and in a DM, make sure that the header has no "+ add member" button.

@@ -14055,6 +14055,13 @@ html[data-flair-rest][data-flair-banner]
   color: var(--chalk-fg);
 }
 
+/* 148-4: The header add-member button has the accent border and colour. It
+   stands out from the muted guest-links button. */
+.chalk-channel-add {
+  border-color: var(--chalk-accent);
+  color: var(--chalk-accent);
+}
+
 /* 135-4: tap targets on the phone. The header presence button, the user
    menu, the channel search button, the mode badge, the encryption indicator,
    and .chalk-button are at least 44px high. The search button, the badge,
