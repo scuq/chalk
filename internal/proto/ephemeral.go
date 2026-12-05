@@ -8,17 +8,22 @@ package proto
 // only material that is useless without it -- so these frames are plain
 // authenticated writes, owner-only, capped by CHALK_EPHEMERAL_MAX_GUESTS and
 // the 24 h invite TTL.
+//
+// 148-1: the same owner-only rule covers ephemeral_end, which ends the room
+// at once.
 
 const (
 	// Client → server.
 	TypeEphemeralInviteMint   = "ephemeral_invite_mint"
 	TypeEphemeralInviteList   = "ephemeral_invite_list"
 	TypeEphemeralInviteRevoke = "ephemeral_invite_revoke"
+	TypeEphemeralEnd          = "ephemeral_end"
 
 	// Server → client (acks).
 	TypeEphemeralInviteMintAck   = "ephemeral_invite_mint_ack"
 	TypeEphemeralInviteListAck   = "ephemeral_invite_list_ack"
 	TypeEphemeralInviteRevokeAck = "ephemeral_invite_revoke_ack"
+	TypeEphemeralEndAck          = "ephemeral_end_ack"
 )
 
 // Error codes for the invite lifecycle.
@@ -102,4 +107,16 @@ type EphemeralInviteRevokePayload struct {
 type EphemeralInviteRevokeAckPayload struct {
 	ChannelID string `json:"channel_id"`
 	Lookup    string `json:"lookup"`
+}
+
+// 148-1: An EphemeralEndPayload asks the server to end a temporary room now.
+// ChannelID is the room. Only the owner of the room can send it.
+type EphemeralEndPayload struct {
+	ChannelID string `json:"channel_id"`
+}
+
+// An EphemeralEndAckPayload confirms that the room ended. ChannelID is the
+// room that the server deleted.
+type EphemeralEndAckPayload struct {
+	ChannelID string `json:"channel_id"`
 }

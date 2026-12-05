@@ -22,6 +22,19 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
+## Phase 148 — endroom: built, browser checks open
+
+The owner of a temporary room can end it before its timer runs out. Record in
+[phases/PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md).
+
+- Slices 148-1 and 148-2 are built. No automated test runs the handler. The
+  guest fence test covers only the guest refusal.
+- Open in a browser: the owner ends a room while a guest and a second member
+  are connected. The room must disappear for both members, and the guest must
+  see the "room has ended" screen.
+- Open in a browser: a member who is not the owner sees no end room button.
+- Open on a phone layout: the members panel shows the end room button.
+
 ## Phase 147 — phonenav: built, device checks open
 
 A bottom bar on the phone list screen, no list head, and a conversation without

@@ -383,25 +383,24 @@ func (s *Server) Serve(ctx context.Context) error {
 	// expires_at has passed, guests and all. Minutely: the client shows a
 	// live countdown, so expiry should not lag it by an hour.
 	//
-	// 80-14: the aftermath. Real members get channel_event{kind:"deleted"}
-	// (the client folds it into the "removed" teardown: roster row gone,
-	// voice session leaves if it was in that room). Guest connections are
-	// CLOSED outright -- their session, membership and user row died with
-	// the channel, and without the kick a guest would sit in a live call
-	// whose room no longer exists (SweepVoiceOrphans only catches crashed
-	// conns, not live ones).
+	// 80-14: the aftermath. WSHandler.announcePurge does it, and 148-1 made
+	// the early end of a room share it. Real members get
+	// channel_event{kind:"deleted"} (the client folds it into the "removed"
+	// teardown: roster row gone, voice session leaves if it was in that
+	// room). Guest connections are CLOSED outright -- their session,
+	// membership and user row died with the channel, and without the kick a
+	// guest would sit in a live call whose room no longer exists
+	// (SweepVoiceOrphans only catches crashed conns, not live ones). If
+	// s.wsh is nil, the janitor closes the guest connections and sends no
+	// member event.
 	if s.store != nil {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			onPurged := func(channelID uuid.UUID, stats store.PurgeChannelStats) {
 				if s.wsh != nil {
-					summary := proto.ChannelSummary{ID: channelID.String()}
-					for _, m := range stats.MemberIDs {
-						if err := s.wsh.publishChannelEvent(bgCtx, m, channelID, "deleted", summary); err != nil {
-							s.logger.Printf("ephemeral janitor: deleted push to %s: %v", m, err)
-						}
-					}
+					s.wsh.announcePurge(bgCtx, channelID, stats)
+					return
 				}
 				for _, g := range stats.GuestIDs {
 					s.hub.CloseConnsForUser(g.String(), errRoomExpired)

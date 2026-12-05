@@ -1,0 +1,65 @@
+# Phase 148 — end a temporary room early
+
+This phase lets the owner of a temporary room end it before its timer runs out. Both slices are built and not committed. This document is the plan and the record of the slices.
+
+**Status:** built, both slices (148-1 and 148-2). Browser checks open.
+**Tags:** `#ephemeral` → `tools/where.sh -g ephemeral`
+
+## The problem
+
+A temporary room is an ephemeral voice channel (phases 80 and 130). It has a non-NULL `channels.expires_at`.
+Before this phase, a temporary room ended in one of two ways:
+
+- The expiry janitor deleted it after `expires_at`.
+- The operator ran `chalkctl ephemeral purge`.
+
+The owner had no way to end the room sooner.
+No user-facing delete exists for any channel.
+
+## The design
+
+The owner of a temporary room sends one new frame, `ephemeral_end`. The server answers with `ephemeral_end_ack`.
+
+The server handler is `handleEphemeralEnd` in `internal/server/ephemeral_ws.go`.
+
+1. It calls `requireEphemeralOwner`. The call fails if ephemeral rooms are off, if the channel is not temporary, or if the caller is not the owner.
+2. It calls `store.PurgeChannel` at once. This is the hard delete that the janitor runs: messages, attachments, guests, invites, and keys.
+3. It logs the end, sends the ack, and calls `announcePurge`.
+
+`announcePurge` is the aftermath that the janitor ran since 80-14. Phase 148 moved it out of the janitor, so both paths share it:
+
+- Every real member gets a `channel_event` with kind `deleted`.
+- Every guest connection closes with `errRoomExpired`. The guest client matches that text and shows its "room has ended" screen. An early end looks the same to a guest as an expiry.
+
+The client shows a button "✕ end room now" in the members panel, next to the guest-links button. It shows only to the owner.
+The button opens a confirmation dialog "End this room now?". The room leaves the UI through the existing `deleted` event handling. The client does not delete it ahead of the server.
+
+The server is a blind relay and the end needs no key. No client crypto changes.
+
+### Rejected
+
+- Anyone in the room can end it. The owner chose owner only. It matches the management of guest links.
+- Set `expires_at` to now and wait for the janitor. This is the approach of the `chalkctl` command. The janitor runs once a minute. The owner expects the room gone at once, and a guest would stay in the call until the next sweep.
+- Empty the room with `RemoveMember`. `PHASE-80-EPHEMERAL.md` already argues against it: `RemoveMember` sets `rotation_pending`, and that starts a key-rotation warning for a room that is about to be deleted.
+- A general delete for permanent channels. This is out of scope.
+
+## Slices
+
+1. 148-1 (built): the server. The frame pair, `handleEphemeralEnd`, `announcePurge`, the janitor change, and `ephemeral_end` in the guest-denied list of `guest_fence_test.go`.
+2. 148-2 (built): the client. The frame types in `proto.ts`, the `onEndRoom` prop and button in `MembersPanel.tsx`, and the confirmation dialog and its state in `App.tsx`.
+
+## Tests
+
+- `guest_fence_test.go` checks that a guest cannot send `ephemeral_end`.
+- `internal/store/channel_purge_test.go` already covers `PurgeChannel`.
+- No automated test covers the refusal of a caller who is not the owner, or the fan-out. No WebSocket test harness runs on the development database, and `test/integration` needs fixtures that are not seeded.
+
+## Manual checklist (open)
+
+1. As the owner of a temporary room, connect a guest through a guest link. Add a second member.
+2. As the owner, open the members panel, select "✕ end room now", and confirm.
+3. Make sure that the room disappears for the owner and for the second member.
+4. Make sure that the guest sees the "room has ended" screen.
+5. Make sure that the guest link no longer works.
+6. As a member who is not the owner, check that the members panel has no end room button.
+7. On the phone layout, check that the members panel shows the button.

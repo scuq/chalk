@@ -319,3 +319,65 @@ func (h *WSHandler) handleEphemeralInviteRevoke(
 		h.logger.Printf("ephemeral_invite_revoke_ack write: %v", err)
 	}
 }
+
+// handleEphemeralEnd ends a temporary room before its expiry. Only the owner
+// can do it.
+//
+// 148-1: The handler deletes the room at once with [store.Store.PurgeChannel],
+// the same delete that the expiry janitor runs. It sends the ack, and then
+// calls announcePurge. It does not set expires_at and wait for the janitor,
+// because the owner expects the room gone now and a guest would stay in the
+// call until the next sweep.
+func (h *WSHandler) handleEphemeralEnd(
+	ctx context.Context,
+	c *websocket.Conn,
+	conn *Conn,
+	f proto.Frame,
+) {
+	var p proto.EphemeralEndPayload
+	if err := f.DecodePayload(&p); err != nil {
+		h.sendError(ctx, c, f.Ref, proto.ErrCodeBadPayload, err.Error())
+		return
+	}
+	ch, callerID, ok := h.requireEphemeralOwner(ctx, c, conn, f.Ref, p.ChannelID)
+	if !ok {
+		return
+	}
+	stats, err := h.store.PurgeChannel(ctx, ch.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		h.sendError(ctx, c, f.Ref, proto.ErrCodeChannelNotFound, "channel not found")
+		return
+	}
+	if err != nil {
+		h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "end room: "+err.Error())
+		return
+	}
+	h.logger.Printf("ephemeral: owner %s ended channel %s early (%d messages, %d attachments, %d guests)",
+		callerID, ch.ID, stats.Messages, stats.Attachments, stats.Guests)
+	ack, _ := proto.NewFrame(proto.TypeEphemeralEndAck, f.Ref,
+		proto.EphemeralEndAckPayload{ChannelID: ch.ID.String()})
+	if err := writeFrame(ctx, c, ack, h.cfg.WriteTimeout); err != nil {
+		h.logger.Printf("ephemeral_end_ack write: %v", err)
+	}
+	h.announcePurge(ctx, ch.ID, stats)
+}
+
+// announcePurge tells everyone about a deleted temporary room. It does the
+// work for both the expiry janitor and handleEphemeralEnd.
+//
+// Each real member in stats.MemberIDs gets a channel_event with kind "deleted".
+// The client folds it into the removed teardown. Each guest in stats.GuestIDs
+// loses the connection with errRoomExpired, so the guest client shows its
+// "room has ended" screen. Without the close, a guest would stay in a call
+// whose room no longer exists.
+func (h *WSHandler) announcePurge(ctx context.Context, channelID uuid.UUID, stats store.PurgeChannelStats) {
+	summary := proto.ChannelSummary{ID: channelID.String()}
+	for _, m := range stats.MemberIDs {
+		if err := h.publishChannelEvent(ctx, m, channelID, "deleted", summary); err != nil {
+			h.logger.Printf("ephemeral: deleted push to %s: %v", m, err)
+		}
+	}
+	for _, g := range stats.GuestIDs {
+		h.hub.CloseConnsForUser(g.String(), errRoomExpired)
+	}
+}

@@ -845,6 +845,8 @@ func (h *WSHandler) readLoop(ctx context.Context, c *websocket.Conn, conn *Conn)
 			h.handleEphemeralInviteList(ctx, c, conn, f)
 		case proto.TypeEphemeralInviteRevoke:
 			h.handleEphemeralInviteRevoke(ctx, c, conn, f)
+		case proto.TypeEphemeralEnd: // 148-1
+			h.handleEphemeralEnd(ctx, c, conn, f)
 
 		// gov-1b-1: governance mode + proposal lifecycle.
 		case proto.TypeGovSetMode:

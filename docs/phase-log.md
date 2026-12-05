@@ -136,6 +136,7 @@ as-built rather than a contemporaneous plan.
 | 144 | versioning — the desktop app builds and gets an update offer only when `desktop/` changed *(in progress, 144-1 and 144-4 built)* | [PHASE-144-VERSIONING.md](phases/PHASE-144-VERSIONING.md) |
 | 145 | sideways — a phone on its side keeps the phone layout and your place, and the headers hide while the keyboard is open *(built, 145-1; device checks open)* | [PHASE-145-SIDEWAYS.md](phases/PHASE-145-SIDEWAYS.md) |
 | 147 | phonenav — a bottom bar on the phone list screen, no list head, and a conversation without the global header *(built, 147-1 to 147-3, device checks open)* | [PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md) |
+| 148 | endroom — the owner of a temporary room can end it before its timer runs out *(built, 148-1 and 148-2, browser checks open)* | [PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.
