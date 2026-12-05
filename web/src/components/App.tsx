@@ -231,7 +231,7 @@ import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
 import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
-import { ChannelGlyph, SearchIcon } from "./icons";
+import { AddFriendIcon, ChannelGlyph, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
 import { ZuckerList } from "./ZuckerList";
 import {
@@ -7221,7 +7221,7 @@ export function App() {
                 {!activeChannel.isDM && activeChannel.governanceMode !== "democratic" && (
                   <button
                     type="button"
-                    class="chalk-channel-guests chalk-channel-add"
+                    class="chalk-channel-add"
                     onClick={() => {
                       setMembersAddNonce((n) => n + 1);
                       dispatch({ kind: "open_panel", panel: "members" });
@@ -7230,7 +7230,7 @@ export function App() {
                     aria-label="add member"
                     data-testid="channel-add-member"
                   >
-                    + add member
+                    <AddFriendIcon size={14} fine={false} />
                   </button>
                 )}
                 {/* 130-4: Guest links one click away for the creator of the room.

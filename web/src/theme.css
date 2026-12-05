@@ -14055,17 +14055,32 @@ html[data-flair-rest][data-flair-banner]
   color: var(--chalk-fg);
 }
 
-/* 148-4: The header add-member button has the accent border and colour. It
-   stands out from the muted guest-links button. */
+/* 148-4: The header add-member button is an icon button with no border. It
+   has the accent colour, like the mode badge. The hover and focus colour is
+   the foreground colour. */
 .chalk-channel-add {
-  border-color: var(--chalk-accent);
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  margin-left: var(--chalk-s2);
+  padding: 0;
+  background: transparent;
+  border: none;
   color: var(--chalk-accent);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.chalk-channel-add:hover,
+.chalk-channel-add:focus-visible {
+  color: var(--chalk-fg);
 }
 
 /* 135-4: tap targets on the phone. The header presence button, the user
    menu, the channel search button, the mode badge, the encryption indicator,
-   and .chalk-button are at least 44px high. The search button, the badge,
-   and the indicator are also at least 44px wide (WCAG 2.5.5). This block is
+   the add-member button, and .chalk-button are at least 44px high. The
+   search button, the badge, the indicator, and the add-member button are
+   also at least 44px wide (WCAG 2.5.5). This block is
    last in the file, so no earlier rule of the same weight resets a size. */
 @media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
   /* 145-1: on a phone on its side, the camera housing is at the left or the
@@ -14096,7 +14111,8 @@ html[data-flair-rest][data-flair-banner]
   }
 
   .chalk-mode-badge,
-  .chalk-enc-indicator {
+  .chalk-enc-indicator,
+  .chalk-channel-add {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;

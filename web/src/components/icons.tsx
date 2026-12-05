@@ -229,9 +229,11 @@ export function FilterIcon() {
 // 137-10: AddFriendIcon is a person with a plus, the add a friend item of
 // the more sheet on the phone list (147-2), 18px. It is decoration. The item
 // carries the text.
-export function AddFriendIcon() {
+// 148-4: The icon is also the add-member button in the channel header, at
+// 14px without the fine stroke. There the button carries the aria-label.
+export function AddFriendIcon({ size = 18, fine = true }: { size?: number; fine?: boolean }) {
   return (
-    <Icon size={18} fine>
+    <Icon size={size} fine={fine}>
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
       <path d="M19 7v6" />
