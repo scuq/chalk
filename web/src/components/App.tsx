@@ -231,7 +231,7 @@ import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
 import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
-import { AddFriendIcon, ChannelGlyph, GuestLinkIcon, SearchIcon } from "./icons";
+import { AddFriendIcon, ChannelGlyph, EndRoomIcon, GuestLinkIcon, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
 import { ZuckerList } from "./ZuckerList";
 import {
@@ -5866,6 +5866,17 @@ export function App() {
     activeChannel.expiresAt != null &&
     activeChannel.createdBy === (state.user?.id ?? "");
 
+  // 148-4: Opens the "End this room now?" confirmation for the active room.
+  // The header end button and the members panel button both call it.
+  const openEndRoom = () => {
+    if (!activeChannel) return;
+    setEndRoomError(null);
+    setEndRoom({
+      channelID: activeChannel.id,
+      name: displayName(activeChannel, state.user?.id ?? null),
+    });
+  };
+
   // 42-8: lookup maps for the inbox panel, built once here rather than scanned
   // per row -- the same discipline MessageList's handleByUser follows. The inbox
   // spans channels, so it cannot reuse the active channel's roster. 61-2: the
@@ -7249,6 +7260,21 @@ export function App() {
                     <GuestLinkIcon />
                   </button>
                 )}
+                {/* 148-4: End room now for the owner, after the guest link icon.
+                    It opens the same confirmation as the members panel button.
+                    The aria-label names it. */}
+                {isTemporaryRoomOwner && (
+                  <button
+                    type="button"
+                    class="chalk-channel-end"
+                    onClick={openEndRoom}
+                    title="end this room now and delete it for everyone"
+                    aria-label="end room now"
+                    data-testid="channel-end-room"
+                  >
+                    <EndRoomIcon />
+                  </button>
+                )}
                 {/* 135-5: on the phone a voice room's page is its chat. This
                     button opens the call view. */}
                 {isMobile && activeChannel.channelType === "voice" && state.voiceEnabled && (
@@ -8023,17 +8049,7 @@ export function App() {
             dispatch({ kind: "friends_panel_tab_change", tab: "add" });
             dispatch({ kind: "open_panel", panel: "friends" });
           }}
-          onEndRoom={
-            isTemporaryRoomOwner
-              ? () => {
-                  setEndRoomError(null);
-                  setEndRoom({
-                    channelID: activeChannel.id,
-                    name: displayName(activeChannel, state.user?.id ?? null),
-                  });
-                }
-              : undefined
-          }
+          onEndRoom={isTemporaryRoomOwner ? openEndRoom : undefined}
         />
       )}
       <ConfirmModal

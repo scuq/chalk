@@ -242,6 +242,18 @@ export function AddFriendIcon({ size = 18, fine = true }: { size?: number; fine?
   );
 }
 
+// 148-4: EndRoomIcon is a power symbol, a vertical stroke through the top of
+// an open circle. It is the end room button in the header of a temporary
+// room, 14px. The button carries the aria-label "end room now".
+export function EndRoomIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 3v8" />
+      <path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0" />
+    </Icon>
+  );
+}
+
 // 148-4: GuestLinkIcon is a chain link, two rounded links turned by 45
 // degrees. It is the invite guests button in the header of a temporary
 // room, 14px. The button carries the aria-label "invite guests".

@@ -29,11 +29,12 @@ The owner of a temporary room can end it before its timer runs out. Record in
 
 - Slices 148-1 to 148-4 are built. The handler and its fan-out have
   integration tests. Slice 148-4 adds the header add-member icon button and
-  changes the invite guests button to a link icon.
+  changes the invite guests button to a link icon. It also adds an end room icon button for the owner.
 - Open in a browser: the owner ends a room while a guest and a second member
   are connected. The room must disappear for both members, and the guest must
   see the "room has ended" screen.
-- Open in a browser: a member who is not the owner sees no end room button.
+- Open in a browser: a member who is not the owner sees no end room button and no end icon in the header.
+- Open in a browser: the end icon in the header opens the confirmation. Confirm ends the room. Cancel keeps it.
 - Open on a phone layout: the members panel shows the end room button.
 - Open on a phone layout: the add-member and guest-links buttons do not crowd the room name.
 - Open in a browser: the header add-member button opens the friend picker, and

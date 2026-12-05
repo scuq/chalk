@@ -14034,12 +14034,13 @@ html[data-flair-rest][data-flair-banner]
   align-items: center;
 }
 
-/* 148-4: The header add-member button and the invite guests button (130-4,
-   the creator of a temporary room) are icon buttons with no border. They have
-   the accent colour, like the mode badge. The hover and focus colour is the
+/* 148-4: The header add-member button, the invite guests button (130-4, the
+   creator of a temporary room), and the end room button are icon buttons with
+   no border. They have the accent colour, like the mode badge. The hover and focus colour is the
    foreground colour. */
 .chalk-channel-add,
-.chalk-channel-guests {
+.chalk-channel-guests,
+.chalk-channel-end {
   display: inline-flex;
   align-items: center;
   align-self: center;
@@ -14057,6 +14058,12 @@ html[data-flair-rest][data-flair-banner]
 .chalk-channel-guests:hover,
 .chalk-channel-guests:focus-visible {
   color: var(--chalk-fg);
+}
+
+/* 148-4: The end room button is destructive. It has the error colour, also on
+   hover and focus, and not the accent colour of the other icon buttons. */
+.chalk-channel-end {
+  color: var(--chalk-error);
 }
 
 /* 135-4: tap targets on the phone. The header presence button, the user
@@ -14096,7 +14103,8 @@ html[data-flair-rest][data-flair-banner]
   .chalk-mode-badge,
   .chalk-enc-indicator,
   .chalk-channel-add,
-  .chalk-channel-guests {
+  .chalk-channel-guests,
+  .chalk-channel-end {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
