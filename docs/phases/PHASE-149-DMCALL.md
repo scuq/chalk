@@ -1,8 +1,8 @@
 # Phase 149 — a call between two friends
 
-This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan. No code exists.
+This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slice 149-1 is built. The client slices are not started.
 
-**Status:** planned, not started. Slice 149-0 is this plan.
+**Status:** building: 149-1 built. Slice 149-0 is this plan. Slices 149-2 to 149-4 are not started.
 **Tags:** `#voice`, `#friends` → `tools/where.sh -g voice`
 
 ## The problem
@@ -83,7 +83,7 @@ The theme folders are untouchable (see `CLAUDE.md` and `docs/notification-sounds
 Each slice is independently verifiable.
 
 1. 149-0 (planned): this plan.
-2. 149-1 (planned, server): a DM can hold a call. The store voice join accepts `is_dm`. Go tests check three cases. A DM join works. A third user gets a refusal. A create with `IsDM` and `voice` stays refused.
+2. 149-1 (built, server): a DM can hold a call. The store voice join accepts `is_dm` and clamps a DM to two participants. `PurgeVoiceScratchIfEmpty` is unchanged on purpose: it checks `voice` only, so an emptied DM call never purges the chat of the DM. `TestJoinVoiceInDM` checks five cases. A DM join works. A third user gets `ErrVoiceRoomFull`. A plain text channel gets `ErrNotVoiceChannel`. A create with `IsDM` and `voice` stays refused. An emptied DM call does not purge the DM.
 3. 149-2 (planned, server): the ring frames and pushes, the membership and `is_dm` checks, the `answered` end on the voice join of the callee, and the guest fence. The WebSocket integration tests go in `test/integration`. They create their own users and need only `CHALK_TEST_PGURL`.
 4. 149-3 (planned, client): the call button in the DM header and the call view of the DM. The view shows the states of the caller: calling, no answer, declined, and cancel.
 5. 149-4 (planned, client): the incoming-call card on desktop and on the phone, and the `ring` category with its cue mapping. The card handles accept, decline, and timeout. A second device dismisses its ring.

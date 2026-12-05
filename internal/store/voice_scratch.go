@@ -65,6 +65,8 @@ func (s *Store) PurgeVoiceScratchIfEmpty(
 		if qerr != nil {
 			return fmt.Errorf("lock channel: %w", qerr)
 		}
+		// 149-1: only voice rooms purge. A DM can hold a call, but its chat is
+		// not scratch, so an emptied DM call must never delete it.
 		if chType != "voice" {
 			return nil
 		}

@@ -62,8 +62,10 @@ var ErrVoiceDeviceConflict = errors.New("user already in room from another devic
 //
 // Rules enforced here (design §9):
 //   - channel must exist (ErrChannelNotFound) and be channel_type='voice'
-//     (ErrNotVoiceChannel). Membership authz is the CALLER's job (30-2 handler
-//     checks IsMember before calling, like every other channel op).
+//     or a DM (is_dm), else ErrNotVoiceChannel. Membership authz is the
+//     CALLER's job (30-2 handler checks IsMember before calling, like every
+//     other channel op).
+//   - in a DM, maxParticipants is at most 2, whatever the caller passes.
 //   - same user on a DIFFERENT device already present => ErrVoiceDeviceConflict.
 //   - room at maxParticipants => ErrVoiceRoomFull.
 //   - same (user, device) re-joining is IDEMPOTENT: the row is refreshed
@@ -87,18 +89,25 @@ func (s *Store) JoinVoice(
 		// 1. Lock the channel row: serializes concurrent joins to this room
 		// so the count below cannot race, and verifies the type.
 		var chType string
+		var isDM bool
 		err := tx.QueryRow(ctx,
-			`SELECT channel_type FROM channels WHERE id = $1 FOR UPDATE`,
+			`SELECT channel_type, is_dm FROM channels WHERE id = $1 FOR UPDATE`,
 			channelID,
-		).Scan(&chType)
+		).Scan(&chType, &isDM)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrChannelNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("lock channel: %w", err)
 		}
-		if chType != "voice" {
+		// 149-1: a DM holds a call and stays channel_type 'text'. Membership
+		// already limits a DM to two users. The clamp is a second guard,
+		// because this store leaves the membership check to the caller.
+		if chType != "voice" && !isDM {
 			return ErrNotVoiceChannel
+		}
+		if isDM && maxParticipants > 2 {
+			maxParticipants = 2
 		}
 
 		// 2. Same user, different device already in the room? (v1 rejects.)

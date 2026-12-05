@@ -9,6 +9,7 @@ Latest release: **v0.14.5** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 149 is in progress. Slice 149-1 is built, and slices 149-2 to 149-4 are not started.
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slices 141-1 and 141-5 are built, and some device checks are open.
@@ -21,6 +22,16 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 149 — dmcall: IN PROGRESS, 149-1 built
+
+A call between two friends, inside their DM, with an in-app ring and no push.
+Record in [phases/PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md).
+
+- Slice 149-1 is built. The store voice join accepts a DM and clamps it to two
+  participants. Users cannot start a DM call until the client slices land.
+- Slices 149-2 to 149-4 are not started: the ring frames, the call button and
+  call view, and the incoming-call card.
 
 ## Phase 148 — endroom: built, browser checks open
 
@@ -999,9 +1010,6 @@ same space.
   out of date. What a tie does that a quote cannot — point at a message too far
   back to reprint — is unchanged, and is the reason it is still on this list.
 - **A local idle agent** (90, [phases/PHASE-90-IDLEEXT.md](phases/PHASE-90-IDLEEXT.md)).
-- **A call between two friends** (149, [phases/PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md)):
-  a call inside the DM, with an in-app ring and no push. The plan (149-0) is written.
-  Slices 149-1 to 149-4 are not started.
 - **Large rooms** (98, [phases/PHASE-98-BIGROOMS.md](phases/PHASE-98-BIGROOMS.md)):
   per-sender streams for rooms past the 64 cap — **stale since the
   2026-08-09 trust-model revision** (it was sketched against fanout's
