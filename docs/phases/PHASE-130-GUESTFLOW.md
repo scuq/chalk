@@ -78,7 +78,8 @@ In `App.tsx`, `isTemporaryRoomOwner` is true when the active room has an
 expiry and the user created it. It feeds two places: the new header button
 "⚷ invite guests" (`channel-guest-invites`, class `chalk-channel-guests` in
 `web/src/theme.css`, next to the lock indicator), and the existing row in the
-members panel. The row stays as the second path.
+members panel. The row stays as the second path. Slice 148-4 replaced the text
+of the button with a link icon.
 
 ### Rejected
 

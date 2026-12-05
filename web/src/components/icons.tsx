@@ -242,6 +242,20 @@ export function AddFriendIcon({ size = 18, fine = true }: { size?: number; fine?
   );
 }
 
+// 148-4: GuestLinkIcon is a chain link, two rounded links turned by 45
+// degrees. It is the invite guests button in the header of a temporary
+// room, 14px. The button carries the aria-label "invite guests".
+export function GuestLinkIcon({ size = 14 }: { size?: number }) {
+  return (
+    <Icon size={size}>
+      <g transform="rotate(-45 12 12)">
+        <rect x="2.5" y="8.5" width="11" height="7" rx="3.5" />
+        <rect x="10.5" y="8.5" width="11" height="7" rx="3.5" />
+      </g>
+    </Icon>
+  );
+}
+
 // 137-10: NewChannelIcon is a speech bubble with a plus, the new channel item
 // of the more sheet on the phone list (147-2), 18px. It is decoration. The
 // item carries the text.

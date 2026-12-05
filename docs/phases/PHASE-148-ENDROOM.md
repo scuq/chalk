@@ -48,7 +48,7 @@ The server is a blind relay and the end needs no key. No client crypto changes.
 1. 148-1 (built): the server. The frame pair, `handleEphemeralEnd`, `announcePurge`, the janitor change, and `ephemeral_end` in the guest-denied list of `guest_fence_test.go`.
 2. 148-2 (built): the client. The frame types in `proto.ts`, the `onEndRoom` prop and button in `MembersPanel.tsx`, and the confirmation dialog and its state in `App.tsx`.
 3. 148-3 (built): the WebSocket integration tests in `test/integration/ephemeral_end_test.go`. `startTestServerWith` in `ws_test.go` lets a test pass its own WebSocket configuration.
-4. 148-4 (built, not committed): the add-member path. It adds an add-member icon button in the channel header. It also adds the `startAddingNonce` and `onAddFriend` props of `MembersPanel.tsx`, and the `.chalk-channel-add` rule in `theme.css`.
+4. 148-4 (built, not committed): the add-member path. It adds an add-member icon button in the channel header. It also adds the `startAddingNonce` and `onAddFriend` props of `MembersPanel.tsx`, and the `.chalk-channel-add` rule in `theme.css`. It also changes the invite guests button to the `GuestLinkIcon`.
 
 ### Slice 148-4: add a member from the header
 
@@ -60,6 +60,7 @@ Design:
 - The button adds 1 to `membersAddNonce` in `App.tsx` and opens the members panel. The panel opens the friend picker when it sees a non-zero change of `startAddingNonce`. It also leaves any verify view.
 - A click on the encryption indicator and the close of the panel set the nonce to 0. The panel mounts again on open, so any other way to open it starts with the picker closed.
 - If the user has no friend left to add, the picker shows a "+ add a friend" button. It opens the friends panel on its "add" tab.
+- The invite guests button (130-4) is an icon too. It is the `GuestLinkIcon`, a chain link, at 14px with the same rule as the add-member button. Its title and aria-label "invite guests" stay. The order in the header is the crown, the lock, add member, and invite guests. The owner asked that the header use icons, like the crown and the lock.
 - The button is the `AddFriendIcon` at 14px and the stroke of the mode badge icon, with the accent colour and no border. The button has the aria-label "add member". The owner asked for an icon that matches the other header icons.
 
 Rejected:
@@ -67,6 +68,7 @@ Rejected:
 - The button only in temporary rooms. The owner chose every channel that is not a DM.
 - The text button "+ add member" with an accent border. The owner asked for an icon that matches the other header icons.
 - The button in a `democratic` channel. There an add goes through a vote, and the server refuses a unilateral add.
+- The text button "⚷ invite guests". The owner asked for icons in the header.
 - A new phase number. The owner chose slice 148-4.
 
 ## Tests
@@ -93,8 +95,10 @@ Rejected:
 5. Make sure that the guest link no longer works.
 6. As a member who is not the owner, check that the members panel has no end room button.
 7. On the phone layout, check that the members panel shows the button.
-8. On the phone layout, make sure that the add-member icon and "⚷ invite guests" do not crowd the room name in the header.
+8. On the phone layout, make sure that the add-member icon and invite guests icon do not crowd the room name in the header.
 9. In a channel that is not a DM and not `democratic`, select the add-member icon in the header. Make sure that the members panel opens with the friend picker open.
 10. Open the members panel through the encryption indicator. Make sure that the friend picker is closed.
 11. With no friend left to add, make sure that "+ add a friend" opens the friends panel on its "add" tab.
 12. In a `democratic` channel and in a DM, make sure that the header has no add-member icon.
+13. As the owner of a temporary room, make sure that the header shows a link icon and no text "invite guests". Select it. Make sure that the guest links dialog opens.
+14. Make sure that the icon order in the header is the crown, the lock, add member, and the link.

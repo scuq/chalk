@@ -28,7 +28,8 @@ The owner of a temporary room can end it before its timer runs out. Record in
 [phases/PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md).
 
 - Slices 148-1 to 148-4 are built. The handler and its fan-out have
-  integration tests. Slice 148-4 adds the header add-member icon button.
+  integration tests. Slice 148-4 adds the header add-member icon button and
+  changes the invite guests button to a link icon.
 - Open in a browser: the owner ends a room while a guest and a second member
   are connected. The room must disappear for both members, and the guest must
   see the "room has ended" screen.

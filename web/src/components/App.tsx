@@ -231,7 +231,7 @@ import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
 import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
-import { AddFriendIcon, ChannelGlyph, SearchIcon } from "./icons";
+import { AddFriendIcon, ChannelGlyph, GuestLinkIcon, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
 import { ZuckerList } from "./ZuckerList";
 import {
@@ -7234,7 +7234,9 @@ export function App() {
                   </button>
                 )}
                 {/* 130-4: Guest links one click away for the creator of the room.
-                    The members panel keeps its row as the second path. */}
+                    The members panel keeps its row as the second path.
+                    148-4: The button is a link icon, like the crown and the
+                    lock. The aria-label names it. */}
                 {isTemporaryRoomOwner && (
                   <button
                     type="button"
@@ -7244,7 +7246,7 @@ export function App() {
                     aria-label="invite guests"
                     data-testid="channel-guest-invites"
                   >
-                    ⚷ invite guests
+                    <GuestLinkIcon />
                   </button>
                 )}
                 {/* 135-5: on the phone a voice room's page is its chat. This

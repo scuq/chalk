@@ -14034,31 +14034,12 @@ html[data-flair-rest][data-flair-banner]
   align-items: center;
 }
 
-/* 130-4: The "invite guests" button of the creator, in the header of a
-   temporary room. It has the shape of the search button, without the push to
-   the right edge. */
+/* 148-4: The header add-member button and the invite guests button (130-4,
+   the creator of a temporary room) are icon buttons with no border. They have
+   the accent colour, like the mode badge. The hover and focus colour is the
+   foreground colour. */
+.chalk-channel-add,
 .chalk-channel-guests {
-  background: transparent;
-  border: 1px solid var(--chalk-border);
-  border-radius: 2px;
-  color: var(--chalk-fg-muted);
-  font: inherit;
-  font-size: var(--chalk-size-small);
-  padding: 0 var(--chalk-s2);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.chalk-channel-guests:hover,
-.chalk-channel-guests:focus-visible {
-  background: var(--chalk-bg-hover);
-  color: var(--chalk-fg);
-}
-
-/* 148-4: The header add-member button is an icon button with no border. It
-   has the accent colour, like the mode badge. The hover and focus colour is
-   the foreground colour. */
-.chalk-channel-add {
   display: inline-flex;
   align-items: center;
   align-self: center;
@@ -14072,7 +14053,9 @@ html[data-flair-rest][data-flair-banner]
 }
 
 .chalk-channel-add:hover,
-.chalk-channel-add:focus-visible {
+.chalk-channel-add:focus-visible,
+.chalk-channel-guests:hover,
+.chalk-channel-guests:focus-visible {
   color: var(--chalk-fg);
 }
 
@@ -14112,7 +14095,8 @@ html[data-flair-rest][data-flair-banner]
 
   .chalk-mode-badge,
   .chalk-enc-indicator,
-  .chalk-channel-add {
+  .chalk-channel-add,
+  .chalk-channel-guests {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
