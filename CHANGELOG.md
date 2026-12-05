@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.14.7 — 5 December 2026 — A call view in direct messages and a scrolling voice chat
 
 ### Changed
 - The chat in a voice room now scrolls like any other chat, so you can read back through the whole call. It is still deleted for everyone when the last person leaves.
