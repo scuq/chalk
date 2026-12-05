@@ -999,6 +999,9 @@ same space.
   out of date. What a tie does that a quote cannot — point at a message too far
   back to reprint — is unchanged, and is the reason it is still on this list.
 - **A local idle agent** (90, [phases/PHASE-90-IDLEEXT.md](phases/PHASE-90-IDLEEXT.md)).
+- **A call between two friends** (149, [phases/PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md)):
+  a call inside the DM, with an in-app ring and no push. The plan (149-0) is written.
+  Slices 149-1 to 149-4 are not started.
 - **Large rooms** (98, [phases/PHASE-98-BIGROOMS.md](phases/PHASE-98-BIGROOMS.md)):
   per-sender streams for rooms past the 64 cap — **stale since the
   2026-08-09 trust-model revision** (it was sketched against fanout's

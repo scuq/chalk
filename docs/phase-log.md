@@ -137,6 +137,7 @@ as-built rather than a contemporaneous plan.
 | 145 | sideways — a phone on its side keeps the phone layout and your place, and the headers hide while the keyboard is open *(built, 145-1; device checks open)* | [PHASE-145-SIDEWAYS.md](phases/PHASE-145-SIDEWAYS.md) |
 | 147 | phonenav — a bottom bar on the phone list screen, no list head, and a conversation without the global header *(built, 147-1 to 147-3, device checks open)* | [PHASE-147-PHONENAV.md](phases/PHASE-147-PHONENAV.md) |
 | 148 | endroom — the owner of a temporary room can end it before its timer runs out *(built, 148-1 to 148-4, browser checks open)* | [PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md) |
+| 149 | dmcall — a call between two friends, inside their DM, with an in-app ring — **planned, not started** | [PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.
