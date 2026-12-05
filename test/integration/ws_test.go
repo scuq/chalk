@@ -27,13 +27,21 @@ import (
 // send after startTestServer can NOTIFY before LISTEN, dropping the message.
 func startTestServer(t *testing.T) (string, func()) {
 	t.Helper()
+	return startTestServerWith(t, server.DefaultWSConfig())
+}
+
+// startTestServerWith does the same as startTestServer, but the server uses
+// wsCfg as its WebSocket configuration. Use it when a test needs a setting
+// that DefaultWSConfig does not turn on, for example ephemeral rooms.
+func startTestServerWith(t *testing.T, wsCfg server.WSConfig) (string, func()) {
+	t.Helper()
 	st := openStore(t) // from helper_test.go (phase 03)
 
 	srv, err := server.NewServer(server.Options{
 		Listen:   "127.0.0.1:0",
 		Store:    st,
 		Hub:      server.NewHub(),
-		WSConfig: server.DefaultWSConfig(),
+		WSConfig: wsCfg,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

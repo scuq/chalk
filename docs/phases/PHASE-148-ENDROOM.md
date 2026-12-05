@@ -1,8 +1,8 @@
 # Phase 148 — end a temporary room early
 
-This phase lets the owner of a temporary room end it before its timer runs out. Both slices are built and not committed. This document is the plan and the record of the slices.
+This phase lets the owner of a temporary room end it before its timer runs out. The three slices are built and not committed. This document is the plan and the record of the slices.
 
-**Status:** built, both slices (148-1 and 148-2). Browser checks open.
+**Status:** built, three slices (148-1, 148-2, and 148-3). Browser checks open.
 **Tags:** `#ephemeral` → `tools/where.sh -g ephemeral`
 
 ## The problem
@@ -47,12 +47,22 @@ The server is a blind relay and the end needs no key. No client crypto changes.
 
 1. 148-1 (built): the server. The frame pair, `handleEphemeralEnd`, `announcePurge`, the janitor change, and `ephemeral_end` in the guest-denied list of `guest_fence_test.go`.
 2. 148-2 (built): the client. The frame types in `proto.ts`, the `onEndRoom` prop and button in `MembersPanel.tsx`, and the confirmation dialog and its state in `App.tsx`.
+3. 148-3 (built): the WebSocket integration tests in `test/integration/ephemeral_end_test.go`. `startTestServerWith` in `ws_test.go` lets a test pass its own WebSocket configuration.
 
 ## Tests
 
 - `guest_fence_test.go` checks that a guest cannot send `ephemeral_end`.
 - `internal/store/channel_purge_test.go` already covers `PurgeChannel`.
-- No automated test covers the refusal of a caller who is not the owner, or the fan-out. No WebSocket test harness runs on the development database, and `test/integration` needs fixtures that are not seeded.
+- `test/integration/ephemeral_end_test.go` runs the handler against a real server and PostgreSQL:
+  - A member who is not the owner gets `not_channel_creator`.
+  - A user who is not a member gets `not_a_member`.
+  - The owner of a permanent channel gets `not_ephemeral`.
+  - An unknown channel ID gets `channel_not_found`.
+  - With ephemeral rooms off, the frame gets `ephemeral_disabled`.
+  - When the owner ends a room, the owner gets `ephemeral_end_ack`, and the owner and a second member get `channel_event` with kind `deleted`.
+  - A guest connection closes with the reason "room expired". The channel and the guest user row are gone afterwards.
+- These tests need only `CHALK_TEST_PGURL`. They create their own users, so they need no seeded fixtures.
+- A mutation check confirmed that the end-by-owner test fails when the handler skips `announcePurge`.
 
 ## Manual checklist (open)
 

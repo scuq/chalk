@@ -27,8 +27,8 @@ phases are *planned, not started*.
 The owner of a temporary room can end it before its timer runs out. Record in
 [phases/PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md).
 
-- Slices 148-1 and 148-2 are built. No automated test runs the handler. The
-  guest fence test covers only the guest refusal.
+- Slices 148-1 to 148-3 are built. The handler and its fan-out have
+  integration tests.
 - Open in a browser: the owner ends a room while a guest and a second member
   are connected. The room must disappear for both members, and the guest must
   see the "room has ended" screen.
