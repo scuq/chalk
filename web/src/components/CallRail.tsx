@@ -3,7 +3,7 @@
 // three parts from top to bottom:
 //   - the head: the duration, the live dot, and the audio nudge.
 //   - the tiles: one 40px tile per participant and per screen share. They
-//     show only while the call room is not the channel on screen.
+//     show only while the stage of the call room is not on screen.
 //   - the foot: microphone, headphones, camera, share, settings, and leave.
 // The sidebar runs to the bottom of the window beside it.
 
@@ -32,8 +32,16 @@ import {
 } from "./VoiceControls";
 
 interface Props {
-  /** The channel on screen. On the room's own page the tiles are not drawn. */
+  /**
+   * The channel on screen. The tiles are not drawn when this is the call room
+   * and stageOnScreen is true.
+   */
   activeChannelID: string | null;
+  /**
+   * True if the page of the call room shows its call view. A DM that shows
+   * its chat is false. Default true. 149-5.
+   */
+  stageOnScreen?: boolean;
   onJumpToChannel: (channelID: string) => void;
   onOpenMicSettings: () => void;
   channels: Record<string, ChannelSummary>;
@@ -46,6 +54,7 @@ interface Props {
 
 export function CallRail({
   activeChannelID,
+  stageOnScreen = true,
   onJumpToChannel,
   onOpenMicSettings,
   channels,
@@ -70,15 +79,21 @@ export function CallRail({
   if (snap.phase === "idle" || !roomID) return null;
 
   const inCall = snap.phase === "in-call";
-  // 131-7: on the room's own page the stage shows everyone. The tiles box
-  // stays as the spacer that keeps the foot at the bottom.
-  const showTiles = activeChannelID !== roomID;
+  // 131-7: when the stage of the room is on screen, it shows everyone. The
+  // tiles box stays as the spacer that keeps the foot at the bottom.
+  // 149-5: A DM that shows its chat has no stage on screen, so the tiles show.
+  const showTiles = activeChannelID !== roomID || !stageOnScreen;
   const ch: ChannelSummary | undefined = channels[roomID];
   const roster = voiceRosters[roomID] ?? [];
   const tiles = showTiles ? railTiles(snap, roster, selfUserID, selfDeviceID) : [];
   const pictures = avatars[roomID] ?? {};
   const selfHandle = ch?.members?.find((m) => m.userID === selfUserID)?.handle || "y";
   const jumpBack = () => onJumpToChannel(roomID);
+  // 149-5: In a DM call, the friend. The rail shows the picture and a button
+  // back to the call.
+  const peer = ch?.isDM ? ch.members?.find((m) => m.userID !== selfUserID) ?? null : null;
+  const peerHandle = peer ? peer.handle || peer.userID.slice(0, 8) : null;
+  const peerPicture = peer ? (pictures[peer.userID] ?? null) : null;
 
   const nameFor = (t: RailTile): string =>
     ch ? occupantName(ch, selfUserID, t.userID) : t.userID.slice(0, 8);
@@ -106,6 +121,32 @@ export function CallRail({
           </span>
         )}
       </div>
+      {/* 149-5: the friend of a DM call. A round picture, or the initial if
+          there is no picture. It goes back to the call. */}
+      {peerHandle && (
+        <button
+          type="button"
+          class="chalk-call-rail-peer"
+          onClick={jumpBack}
+          title={`call with @${peerHandle} · back to the call`}
+          aria-label={`call with @${peerHandle}`}
+          data-testid="call-rail-peer"
+        >
+          <span class="chalk-voice-avatar" aria-hidden="true">
+            {peerHandle.slice(0, 1).toUpperCase()}
+            {peerPicture && (
+              <Avatar
+                channelID={roomID}
+                attachmentID={peerPicture}
+                controller={attachmentController}
+                size="tile"
+                userID={peer!.userID}
+                live
+              />
+            )}
+          </span>
+        </button>
+      )}
       <div class="chalk-call-rail-tiles">
       {tiles.map((t) => {
         const name = nameFor(t);

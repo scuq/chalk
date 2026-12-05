@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Added
+- In a call in a direct message on desktop, the conversation shows the call with the video. A button in the header switches between the call and the chat. While you read the chat, the call bar shows small video tiles and the picture of your friend.
+
 ## v0.14.6 — 5 December 2026 — Calls between friends and ending a temporary room early
 
 ### Changed

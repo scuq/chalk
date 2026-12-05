@@ -257,7 +257,7 @@ import { Logo } from "./Logo";
 import { VersionLink } from "./VersionLink";
 import { CONNECTION_LABELS, StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
-import { AddFriendIcon, CallIcon, ChannelGlyph, EndRoomIcon, GuestLinkIcon, SearchIcon } from "./icons";
+import { AddFriendIcon, CallIcon, ChannelGlyph, ChatsIcon, EndRoomIcon, GuestLinkIcon, SearchIcon } from "./icons";
 // 62-6: Zuckermode -- the phone's unified conversation list.
 import { ZuckerList } from "./ZuckerList";
 import {
@@ -675,6 +675,10 @@ export function App() {
   // 149-4: The ring that a friend started for this user, or null. The
   // incoming call card shows it. See voice/dm-call.ts.
   const [incomingRing, setIncomingRing] = useState<IncomingRing | null>(null);
+  // 149-5: The DM whose call view is open on desktop, or null. The DM shows
+  // its call view in place of its chat only while this user is in its call.
+  // See showDMStage.
+  const [dmStage, setDMStage] = useState<string | null>(null);
   // 130-3: The quick create of the sidebar for a temporary room. The ref is
   // true from the submit until the create ack. The ack then opens the guest
   // links.
@@ -5989,6 +5993,20 @@ export function App() {
   const activeChannel = state.activeChannelID
     ? state.channels[state.activeChannelID]
     : null;
+  // 149-5: True while the active DM shows its call view in place of its chat.
+  // The conditions are: desktop, an active DM, this device in the call of that
+  // DM, and dmStage naming that DM.
+  const showDMStage =
+    !isMobile &&
+    !!activeChannel?.isDM &&
+    railChannelID === activeChannel.id &&
+    dmStage === activeChannel.id;
+  // 149-5: Selects a channel. For a DM it also opens the call view. The rail,
+  // the header recording button, and the Ctrl+Shift+V shortcut use it.
+  const jumpToCall = (id: string) => {
+    dispatch({ kind: "set_active_channel", channelID: id });
+    if (state.channels[id]?.isDM) setDMStage(id);
+  };
   // 130-4: True if the active room has an expiry and the user created it.
   // The header button and the row in the members panel both use it.
   const isTemporaryRoomOwner =
@@ -5997,12 +6015,15 @@ export function App() {
     activeChannel.createdBy === (state.user?.id ?? "");
 
   // 149-3: The label and the tooltip of the DM call button. "open the call"
-  // means this user is in the call of the active DM. "join the call" means
-  // the friend is already in it. Otherwise the label is "call".
+  // means this user is in the call of the active DM and the chat shows.
+  // 149-5: "show the chat" means the call view shows. "join the call" means
+  // the friend is already in the call. Otherwise the label is "call".
   const dmCallLabel = !activeChannel
     ? "call"
     : railChannelID === activeChannel.id
-      ? "open the call"
+      ? showDMStage
+        ? "show the chat"
+        : "open the call"
       : (state.voiceRosters[activeChannel.id] ?? []).length > 0
         ? "join the call"
         : "call";
@@ -6027,6 +6048,8 @@ export function App() {
         client: clientRef,
         cc: ccRef,
       });
+      // 149-5: Starting a call opens the call view.
+      setDMStage(ch.id);
       if (friendWaiting) {
         if (zuckerActive) setCallView(ch.id);
         return;
@@ -6076,6 +6099,8 @@ export function App() {
         cc: ccRef,
       });
     }
+    // 149-5: Accepting a call opens the call view.
+    setDMStage(ch.id);
     if (zuckerActive) setCallView(ch.id);
   };
 
@@ -6926,7 +6951,7 @@ export function App() {
           or a desktop window that resizes can cross the 767px breakpoint. */}
       <VoiceSinks
         key="voice-sinks"
-        onJumpToChannel={(id) => dispatch({ kind: "set_active_channel", channelID: id })}
+        onJumpToChannel={jumpToCall}
       />
       {/* 139-1: position: fixed, so it takes no grid area. */}
       <DemoStrip reviewMode={state.authConfig?.review_mode ?? false} />
@@ -6946,7 +6971,7 @@ export function App() {
               <button
                 type="button"
                 class="chalk-rec-btn"
-                onClick={() => dispatch({ kind: "set_active_channel", channelID: railChannelID })}
+                onClick={() => jumpToCall(railChannelID)}
                 title={`in ${state.channels[railChannelID]?.name ?? "voice"} · back to the room (Ctrl+Shift+V)`}
                 aria-label="back to the voice room"
                 data-testid="header-rec"
@@ -7024,9 +7049,10 @@ export function App() {
       {railOn && state.user && (
         <CallRail
           activeChannelID={state.activeChannelID}
+          stageOnScreen={activeChannel?.channelType === "voice" || showDMStage}
           onOpenMicSettings={() => setMicSettingsOpen(true)}
           onJumpToChannel={(id) => {
-            dispatch({ kind: "set_active_channel", channelID: id });
+            jumpToCall(id);
             if (nativeCallView) setCallView(id); // 140-5a
           }}
           channels={state.channels}
@@ -7265,7 +7291,9 @@ export function App() {
             ? " chalk-main--parked"
             : activeChannel?.channelType === "voice" && !isMobile
               ? " chalk-main--voice"
-              : "")
+              : showDMStage
+                ? " chalk-main--voice chalk-main--dmcall"
+                : "")
         }
         /* 64-3/64-4: swipe right anywhere in the conversation does what the
            header's back button does. The left screen edge is unusable --
@@ -7504,7 +7532,11 @@ export function App() {
                 {/* 149-3: the DM call button. When this user is in the call, it
                     opens the call view on the phone. Otherwise it starts the call,
                     or joins it if the friend is already in. It is disabled while
-                    the ring rings. */}
+                    the ring rings.
+                    149-5: On desktop, in the call, it switches between the call
+                    view and the chat. It shows the speech bubble while the call
+                    view shows, and the handset while the chat shows. The button
+                    has aria-pressed while this user is in the call. */}
                 {activeChannel.isDM && state.voiceEnabled && (
                   <button
                     type="button"
@@ -7512,6 +7544,7 @@ export function App() {
                     onClick={() => {
                       if (railChannelID === activeChannel.id) {
                         if (zuckerActive) setCallView(activeChannel.id);
+                        else setDMStage(showDMStage ? null : activeChannel.id);
                         return;
                       }
                       void startDMCall();
@@ -7519,9 +7552,10 @@ export function App() {
                     disabled={outgoingRing?.phase === "ringing"}
                     title={dmCallLabel}
                     aria-label={dmCallLabel}
+                    aria-pressed={railChannelID === activeChannel.id && !isMobile ? showDMStage : undefined}
                     data-testid="channel-call"
                   >
-                    <CallIcon />
+                    {showDMStage ? <ChatsIcon size={14} fine={false} /> : <CallIcon />}
                   </button>
                 )}
                 {/* 135-5: on the phone a voice room's page is its chat. This
@@ -7595,9 +7629,10 @@ export function App() {
               </div>
             )}
             {/* 149-3: the call panel also shows for a DM while this user is in
-                its call. */}
-            {(activeChannel.channelType === "voice" ||
-              (activeChannel.isDM && railChannelID === activeChannel.id)) &&
+                its call.
+                149-5: It mounts only while the call view shows. The chat stays
+                mounted and the CSS hides it, so the scroll place stays. */}
+            {(activeChannel.channelType === "voice" || showDMStage) &&
               state.voiceEnabled && state.user && ccReady && !isMobile && (
               <VoiceCallPanel
                 key={activeChannel.id}
@@ -7851,9 +7886,11 @@ export function App() {
         {/* 53-1: hidden, not unmounted -- the composer owns its draft and its
             pending attachments in local state, and parking must not be a way
             to lose the message you were halfway through writing. The voice
-            controls beside it stay: they carry no text. */}
+            controls beside it stay: they carry no text.
+            149-5: The call view of a DM parks it the same way, so a draft
+            survives. */}
         <div
-          class={`chalk-footer-main ${state.parked || (zuckerActive && zuckerScreen === "list") ? "chalk-footer-main--parked" : ""}`}
+          class={`chalk-footer-main ${state.parked || (zuckerActive && zuckerScreen === "list") || showDMStage ? "chalk-footer-main--parked" : ""}`}
           data-testid="footer-main"
         >
           {state.activeChannelID && (

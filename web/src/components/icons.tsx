@@ -305,10 +305,12 @@ export function VoiceIcon() {
 }
 
 // 147-2: ChatsIcon is a speech bubble with two text lines, the chats tab of
-// the phone bottom bar, 18px. It is decoration. The tab carries the label.
-export function ChatsIcon() {
+// the phone bottom bar. It is decoration. The tab carries the label.
+// 149-5: The default size is 18px with the fine stroke. The DM header call
+// button draws it at 14px with the normal stroke. The button carries the label.
+export function ChatsIcon({ size = 18, fine = true }: { size?: number; fine?: boolean }) {
   return (
-    <Icon size={18} fine>
+    <Icon size={size} fine={fine}>
       <path d="M5.5 4.5h13A2.5 2.5 0 0 1 21 7v9a2.5 2.5 0 0 1-2.5 2.5H10L5 22v-3.6A2.5 2.5 0 0 1 3 16V7a2.5 2.5 0 0 1 2.5-2.5Z" />
       <path d="M7 9h10M7 13h7" />
     </Icon>

@@ -738,6 +738,17 @@ html {
   min-height: 0;
 }
 
+/* 149-5: a DM that shows its call view. The list is hidden, not unmounted,
+   so its scroll place stays. The panel and the stage fill the free height. */
+.chalk-main--dmcall .chalk-messages {
+  display: none;
+}
+
+.chalk-main--dmcall .chalk-voice-panel,
+.chalk-main--dmcall .chalk-voice-stage {
+  flex: 1 1 auto;
+}
+
 .chalk-main--voice .chalk-voice-strip,
 .chalk-main--voice .chalk-voice-bar,
 .chalk-main--voice .chalk-voice-error,
@@ -8087,6 +8098,54 @@ body.chalk-resizing-y .chalk-composer-resizer {
   padding-bottom: var(--chalk-s1);
   border-bottom: 1px solid var(--chalk-border);
 }
+/* 149-5: the friend of a DM call in the rail, a round picture or an initial. */
+.chalk-call-rail-peer {
+  flex: 0 0 auto;
+  align-self: center;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--chalk-s1);
+  padding: 0;
+  border: 1px solid var(--chalk-accent);
+  border-radius: 50%;
+  background: var(--chalk-bg-elev);
+  color: var(--chalk-accent);
+  font: inherit;
+  font-size: calc(13px * var(--chalk-font-scale));
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.chalk-call-rail-peer .chalk-voice-avatar {
+  position: absolute;
+  inset: 0;
+  font-size: calc(13px * var(--chalk-font-scale));
+  color: var(--chalk-accent);
+}
+
+.chalk-call-rail-peer .chalk-avatar--tile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chalk-call-rail-peer:hover,
+.chalk-call-rail-peer:focus-visible {
+  border-color: var(--chalk-fg);
+}
+
+/* 149-5: "with @friend" in the bar of a DM call. */
+.chalk-voice-dmpeer {
+  color: var(--chalk-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
 .chalk-call-rail-time {
   background: none;
   border: none;
@@ -14129,6 +14188,11 @@ html[data-flair-rest][data-flair-banner]
 .chalk-channel-call:hover,
 .chalk-channel-call:focus-visible {
   color: var(--chalk-fg);
+}
+
+/* 149-5: the call view of the DM shows. */
+.chalk-channel-call[aria-pressed] {
+  color: var(--chalk-accent);
 }
 
 .chalk-channel-call:disabled {

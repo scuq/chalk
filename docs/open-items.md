@@ -9,7 +9,7 @@ Latest release: **v0.14.6** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 149 is built, with all four slices. The browser checks are open.
+Phase 149 is built, with all five slices. The browser checks are open.
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slices 141-1 and 141-5 are built, and some device checks are open.
@@ -39,7 +39,12 @@ Record in [phases/PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md).
   decline buttons, and a ring sound. The ring plays in the app only, with no
   push for a closed tab. A page with no user gesture has locked audio, so the
   card shows and no ring plays. Do-not-disturb silences the ring.
-- The browser checks of both sides are open. The list is in the phase record.
+- Slice 149-5 is built. On desktop, a DM call shows the call view in place of
+  the chat. A header button switches between the call and the chat, and the
+  rail shows the picture of the friend. The phone is unchanged. A page reload
+  during a DM call does not rejoin the call.
+- The browser checks of both sides and of 149-5 are open. The list is in the
+  phase record.
 
 ## Phase 148 — endroom: built, browser checks open
 

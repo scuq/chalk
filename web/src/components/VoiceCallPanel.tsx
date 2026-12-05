@@ -161,6 +161,10 @@ export function VoiceCallPanel({
   const [net, setNet] = useNetPrefs();
 
   const selfKey = selfUserID + ":" + selfDeviceID;
+  // 149-5: In a DM, the handle of the friend, or the first 8 characters of the
+  // user id if the handle is empty. The bar shows it. Otherwise null.
+  const dmPeerMember = channel.isDM ? channel.members?.find((m) => m.userID !== selfUserID) : undefined;
+  const dmPeer = dmPeerMember ? dmPeerMember.handle || dmPeerMember.userID.slice(0, 8) : null;
   const hereInCall = snap.phase === "in-call" && snap.channelID === channel.id;
   const hereJoining = snap.phase === "joining" && snap.channelID === channel.id;
   const elsewhere = snap.phase !== "idle" && snap.channelID !== channel.id;
@@ -316,6 +320,8 @@ export function VoiceCallPanel({
   // so the value settles in one pass. A change of 2px or less is ignored,
   // which ends the feedback loop. The effect does nothing without
   // ResizeObserver, and when there is no camera grid (cards only, spotlight).
+  // 149-5: A DM call has no scratchpad. In that case the grid grows by the
+  // free height below the last child of the stage, minus MEDIA_SAFETY_PX.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const main = panel?.closest<HTMLElement>(".chalk-main--voice");
@@ -326,6 +332,18 @@ export function VoiceCallPanel({
       const stage = panel.querySelector<HTMLElement>(".chalk-voice-stage");
       const media = panel.querySelector<HTMLElement>(".chalk-voice-videos, .chalk-voice-grid");
       const feed = main.querySelector<HTMLElement>(".chalk-messages--ephemeral");
+      // 149-5: the DM branch, with no scratchpad feed.
+      if (stage && media && !feed && main.classList.contains("chalk-main--dmcall")) {
+        const last = stage.lastElementChild as HTMLElement | null;
+        const pad = parseFloat(getComputedStyle(stage).paddingBottom) || 0;
+        const free = last
+          ? stage.getBoundingClientRect().bottom - pad - last.getBoundingClientRect().bottom
+          : 0;
+        const next = Math.max(MEDIA_MIN_PX, Math.floor(media.offsetHeight + free) - MEDIA_SAFETY_PX);
+        const now = parseFloat(panel.style.getPropertyValue("--voice-media-h")) || 0;
+        if (Math.abs(next - now) > 2) panel.style.setProperty("--voice-media-h", `${next}px`);
+        return;
+      }
       if (!stage || !media || !feed) {
         panel.style.removeProperty("--voice-media-h");
         return;
@@ -500,7 +518,9 @@ export function VoiceCallPanel({
   // empty, because the empty state then gives the full explanation. In the
   // lobby it renders below the panel. In a call it renders in the bar, which
   // saves one row.
-  const scratchCaption = (
+  // 149-5: A DM has no caption. A DM keeps its history, so the text is not
+  // deleted when the last person leaves.
+  const scratchCaption = channel.isDM ? null : (
     <div class="chalk-voice-scratch" data-testid="voice-scratch-note">
       <span class="chalk-voice-scratch-tag">scratchpad</span>
       <span>deleted for everyone when the last person leaves</span>
@@ -668,6 +688,12 @@ export function VoiceCallPanel({
             <span class="chalk-voice-duration" data-testid="voice-duration" title="call duration">
               {duration}
             </span>
+            {/* 149-5: the friend of a DM call, after the duration. */}
+            {dmPeer && (
+              <span class="chalk-voice-dmpeer" data-testid="voice-dm-peer">
+                with @{dmPeer}
+              </span>
+            )}
             {snap.relayOnly && (
               <span
                 class="chalk-voice-relay"

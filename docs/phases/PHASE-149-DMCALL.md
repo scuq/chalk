@@ -1,8 +1,8 @@
 # Phase 149 — a call between two friends
 
-This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slices 149-1 to 149-4 are built. No slice remains. The manual checks are open.
+This phase lets a user call one friend from the direct message (DM) with that friend. This document is the plan and the slice record. Slices 149-1 to 149-5 are built. No slice remains. The manual checks are open.
 
-**Status:** built, pending the manual checks: 149-1 to 149-4 built. Slice 149-0 is this plan. No slice remains.
+**Status:** built, pending the manual checks: 149-1 to 149-5 built. Slice 149-0 is this plan. No slice remains.
 **Tags:** `#voice`, `#friends` → `tools/where.sh -g voice`
 
 ## The problem
@@ -113,6 +113,17 @@ Each slice is independently verifiable.
    - `.chalk-incoming-call` in `web/src/theme.css` sits before the "Phase 129: seasonal" section. The flair section and the seasonal section must each end with their own reduced-motion block, and `theme-flair.test.ts` and `theme-season.test.ts` enforce that. The pulse has its own reduced-motion block.
    - Tests are in `web/src/voice/dm-call.test.ts`, `web/src/notify/prefs.test.ts`, and `web/src/notify/gate.test.ts`.
    - Known limits: the ring plays in the app only, with no push for a closed tab. A page with no user gesture has locked audio, so the card shows and no ring plays. Do-not-disturb silences the ring.
+6. 149-5 (built, client, desktop): the call view of a DM. The owner saw the call in a browser demo. A DM call looked like only a call bar, with no video. The slice shows the call in the DM, and a button switches between the call and the chat. The code is in `web/src/components/App.tsx`, `web/src/components/CallRail.tsx`, `web/src/components/VoiceCallPanel.tsx`, `web/src/components/icons.tsx`, and `web/src/theme.css`.
+   - `dmStage` in `App.tsx` is the DM whose call view is open. `showDMStage` is true on desktop when the active channel is a DM, this device is in its call, and `dmStage` is that DM. While it is true, `<main>` gets `chalk-main--voice` and `chalk-main--dmcall`, and `VoiceCallPanel` mounts.
+   - The CSS hides the message list and does not unmount it, so its scroll place stays. The composer gets the existing parked class, so it is hidden and not unmounted, and a draft survives.
+   - `startDMCall` and `acceptIncoming` open the call view. `jumpToCall` selects the channel and, for a DM, opens its call view. The rail, the recording button in the header, and the Ctrl+Shift+V shortcut use it.
+   - The header call button switches between the call view and the chat while this user is in the call. It shows the speech bubble (`ChatsIcon`, which now takes `size` and `fine`) while the call view shows. It shows the handset while the chat shows. The labels are "show the chat" and "open the call". The button has `aria-pressed` while the user is in the call on desktop, and the CSS gives it the accent colour.
+   - `VoiceCallPanel` has no scratchpad caption in a DM, because a DM keeps its history. The bar shows "with @friend" after the duration. The media height measure of 133-12 has a DM branch. With no scratchpad feed, it grows the camera grid into the free space below the last child of the stage.
+   - `CallRail` has the new prop `stageOnScreen`, default true. The mini tiles hide only while the page of the room shows and its stage shows. A DM that shows its chat shows the mini tiles of the friend.
+   - In a DM call the rail shows the picture of the friend, or the initial, as a round 32px button under the timer. It goes back to the call. Its title is "call with @handle".
+   - Rejected: a stage stacked above the chat. A DM chat is real history, and a stack leaves too little height for both. The owner chose a switch.
+   - Rejected: the name of the friend as vertical text in the rail. The owner found it hard to read. The name is in the bar of the call view.
+   - Known limits: the phone is unchanged. The phone already has the full call sheet, and the call button opens it. A page reload during a DM call does not rejoin the call.
 
 ## Later, not in the first version
 
@@ -150,3 +161,17 @@ The callee's side (slice 149-4).
 - Alice and Bob select the call button at the same time. Record what each side shows.
 - A new tab has no user gesture yet. The card shows and no ring plays.
 - The phone layout shows the card and the call view.
+
+The checks of slice 149-5 (desktop).
+
+- Alice starts a call. The DM shows the call view with the video in place of the chat.
+- Alice selects the speech bubble in the header. The chat shows, and the rail shows the small video tiles of Bob.
+- Alice selects the handset in the header. The call view shows again.
+- Alice types a draft, opens the call view, and goes back to the chat. The draft is still there.
+- Alice scrolls up in the chat, opens the call view, and goes back to the chat. The scroll place is the same.
+- The call bar shows "with @bob" after the duration. The call view shows no scratchpad caption.
+- The rail shows the picture of Bob, or his initial, under the timer. Selecting it opens the call view.
+- Alice is in the call and selects the rail, the recording button in the header, or Ctrl+Shift+V from another channel. The DM opens on the call view.
+- Bob accepts the card. The DM opens on the call view.
+- The camera grid fills the free height of the call view. Resize the window and check it again.
+- The phone layout is unchanged.
