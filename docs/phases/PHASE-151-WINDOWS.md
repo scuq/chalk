@@ -1,0 +1,361 @@
+# Phase 151 — windows: a native app replaces the Electron build on Windows
+
+A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk web page in WebView2.
+It replaces the Electron build (phase 104) on Windows only.
+Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
+
+**Status: in progress. Slices 151-1 and 151-2 are built, and the manual checklist of 151-1 is open.** Both slices build in a Windows 11 ARM64 virtual machine. The 52 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Sign-in of an existing account and passkeys are not checked. All other slices are not started.
+**Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
+
+Decisions from the owner:
+
+- Language and window: C# on .NET 10 with WinForms and WebView2.
+- Toasts and the taskbar badge: the built-in Windows Runtime APIs, through the target framework `net10.0-windows10.0.26100.0`. No toast package.
+- Ed25519 for the update signature: a verifier that the project writes. No package.
+- Tests: a console runner that the project writes. No test framework.
+- The only new dependency is the NuGet package `Microsoft.Web.WebView2`, pinned at 1.0.4370.26.
+
+---
+
+## Problem
+
+The Windows desktop app is an Electron shell (phase 104, [PHASE-104-DESKTOP.md](PHASE-104-DESKTOP.md)).
+The Electron build for `win32-arm64` is 221.2 MB, because it carries its own Chromium.
+Phase 138 replaced Electron on macOS with a native shell around the web view of the system.
+The owner wants the same on Windows.
+`PHASE-138-MACOS.md` said that Electron stays for Windows and Linux, and this phase changes that decision for Windows only.
+
+The design follows the Mac app: the shell loads the page of the home server and bundles no part of chalk.
+WebView2 is Chromium, so the WebKit gaps that phase 138 measured are not expected on Windows.
+Slice 151-1 measures this before other code is written.
+
+The phase number is 151.
+The index in `docs/phase-log.md` ended at 150, and no row at or above 130 is "planned, not started".
+
+## Main risk
+
+WebView2 uses the Chromium engine.
+Sign-in, passkeys through Windows Hello, calls, and screen share are expected to work.
+This is a design assumption, not a measurement.
+Slice 151-1 checks each item on Windows before slice 151-2 starts.
+
+Stop rule: if sign-in or calls fail in WebView2, the phase stops and Electron stays on Windows.
+
+## Design
+
+### Project layout
+
+- `windows/chalk/chalk.csproj` is the WinForms app. `OutputType` is `WinExe` and `AssemblyName` is `chalk`, so the executable is `chalk.exe`.
+- `windows/chalk.Tests/chalk.Tests.csproj` is a console project. It references the app project and runs all tests with `dotnet run`.
+- `windows/Directory.Build.targets` removes the WPF assembly of the WebView2 package before reference resolution. That assembly pulls `WindowsBase` 5.0.0.0, and the build then fails with warning MSB3277 in a WinForms project.
+- `windows/.gitignore` lists `bin/`, `obj/`, `.vs/`, `*.user`, and `publish/`. The `/bin/` rule in the root file does not cover these directories.
+- `windows/chalk/chalk.ico` is a copy of `desktop/icons/icon.ico`.
+- `windows/chalk/Bridge/*.js` holds the page scripts from slice 151-2. They are embedded as resources.
+
+The csproj builds the app as a self-contained, single-file, compressed executable for `win-x64` and `win-arm64`.
+A Release build drops the `.pdb` file and the XML documentation files of the WebView2 package.
+WinForms does not support trimming, so the size is what the measurement in "Result of 151-1" shows.
+Each release sets the version with `-p:Version=<tag without v>`.
+A local build reports `0.0.0-dev`.
+
+The test project has no framework.
+`Runner.cs` finds each method with the `[Test]` attribute, runs it, and prints `ok` or `FAIL`.
+Its summary lines start with `# tests`, `# pass`, `# fail`, and `# duration_ms`.
+The exit status is 1 if a test fails or if no test ran.
+
+The code of slice 151-1 ports these Swift files from `ios/Shared/`:
+
+| C# file | Swift file |
+| --- | --- |
+| `windows/chalk/ServerAddress.cs` | `ServerAddress.swift` |
+| `windows/chalk/ServerProbe.cs` | `ServerProbe.swift` |
+| `windows/chalk/ServerList.cs` | `ServerList.swift` |
+| `windows/chalk/AppModel.cs` | `AppModel.swift` |
+
+The other files are new: `Program.cs`, `Settings.cs`, `ShellContext.cs`, `ServerForm.cs`, and `MainForm.cs`.
+The server screen uses the same lowercase texts as the Mac app.
+
+Rules that the port keeps:
+
+- The server address is https only. A Debug build also accepts plain http to `localhost`, `127.0.0.1`, and `::1`. `normalize` returns the origin with a trailing slash.
+- The list holds at most 20 servers, most recent first. The app starts without the server screen only when the list has exactly one entry.
+- The probe asks `GET <server>/api/auth/config`. It sends no cookie, follows no redirect, waits 10 s to connect and 15 s in total, and reads at most 64 KiB.
+- The probe returns one of five answers: chalk, not chalk, redirected, unavailable, and unreachable.
+- A late answer does not change the state. `AppModel` counts each try, and it ignores an answer that belongs to an older try.
+- A check of the open server closes it only on a definite "not chalk" answer. Any other answer leaves the server open, because a network error is not proof that the address is wrong.
+- The probe prevents a mistake, such as a typed address that is not a chalk server. It is not a security check. The server pin does that job after the page loads.
+- The settings are one JSON object in `%LOCALAPPDATA%\chalk\settings.json`, under the key `servers`. A write goes to a `.tmp` file first and then moves over the real file, so a crash cannot leave a half-written file. An unreadable file counts as empty.
+- The WebView2 user data is in `%LOCALAPPDATA%\chalk\WebView2`.
+- The app exits when the user closes the last window. A swap between the server screen and the page window does not exit it.
+- If the first navigation fails, and the cause is not a cancel, the model returns to the server screen with the `WebErrorStatus` as the reason.
+- If the WebView2 runtime is missing, the app shows a message box with the download page and exits.
+
+### Bridge to the page
+
+Slice 151-2 built the part with `chalkShell`. The idle, notify, and badge handlers are design, and later slices build them.
+The page contract stays the same as on the Mac, so the web client changes very little.
+
+- The shell injects `window.chalkDesktop` at document creation, in the main frame only: `{shell: "chalk-windows/<version>", platform: "win32", idle: {get, subscribe}}`.
+- WebView2 has no message handler that can reply. One script, `bridge.js`, wraps `chrome.webview.postMessage` with request ids. The shell answers with `PostWebMessageAsJson`.
+- The handler names and ops are the same as on the Mac:
+  - `chalkShell`: `switchServer` and `print`
+  - `chalkIdle`: `get`, and the push `__chalkIdlePush`
+  - `chalkNotify`: `permission`, `request`, `show`, and `close`, and the pushes `__chalkNotifyClick` and `__chalkNotifyPermission`
+  - `chalkBadge`: `badge`
+- The shell refuses a message from a subframe or from a different origin, as `ShellBridge.swift` does.
+- `web/src/ios-shell.ts` gets the `chalk-windows/` prefix. `nativeShellBridge` then also finds the WebView2 bridge, so the page shows the switch-server item.
+- `nativeAppPresent` stays false for Windows, because WebView2 can use passkeys through Windows Hello. Slice 151-1 checks this assumption.
+
+### Native parts
+
+These parts are design. Slices 151-2 to 151-6 build them.
+
+- Link rules: a port of `LinkRule.swift` and `desktop/src/links.ts`, with the same four classes. An in-app link from a child window opens in the main window, as on the Mac.
+- Permissions: camera, microphone, `display-capture`, notifications, and clipboard, only for the exact server origin. The rule comes from `desktop/src/permissions.ts`.
+- Page recovery: a port of `PageRecovery.swift` on `ProcessFailed`. After three failures in 60 s, the app returns to the server screen.
+- Downloads go to the Downloads folder under a free name.
+- The app keeps the window size and position between starts. Ctrl+0, Ctrl+plus, and Ctrl+minus set the zoom.
+- Tray icon: Open chalk, Switch server, the update entries, and Quit chalk. A close hides the window, as on the Mac. One instance runs, through a named mutex and a pipe that shows the running window.
+- Child windows: `NewWindowRequested` opens a second form that shares the WebView2 environment. This covers the call pop-out of phases 104-6 and 104-7.
+- Migration: the app reads `servers[].url` and `last` once from `%APPDATA%\chalk-desktop\desktop.json`, as `ElectronMigration.swift` does.
+
+Idle and lock come only from native Windows signals.
+The page gets the same `{idleMs, locked}` shape as on the Mac.
+The sources are:
+
+- `GetLastInputInfo`, read every 15 s, for the time since the last keyboard or mouse input
+- `WTSRegisterSessionNotification`, for lock, unlock, and the changes of a remote desktop session
+- `RegisterPowerSettingNotification` with `GUID_SESSION_USER_PRESENCE`, for the presence state that Windows sets
+- `RegisterPowerSettingNotification` with `GUID_CONSOLE_DISPLAY_STATE`, for the power state of the monitor
+- `SystemEvents.PowerModeChanged`, for suspend and resume
+
+Each event pushes a new state at once.
+A lock, a session that is not on the console, or a monitor that is off counts as locked.
+Slice 151-4 records which of these signals fire on the virtual machine and on real hardware.
+
+Sound devices come from Windows Core Audio through `IMMNotificationClient`, with COM interop that the project writes.
+This interface reports these events with the device name:
+
+- A device came or went.
+- A device changed its state.
+- The default device changed, for each flow (capture and render) and each role (console and communications).
+
+The shell pushes these events to the page through `chalkDesktop.audio.subscribe`.
+`chalkDesktop.audio.get` returns the current default devices for each flow and role.
+The web client gets three changes in slice 151-4b:
+
+- `deviceChangeTick` in `web/src/voice/call.ts` also runs on a native event.
+- If the saved mic is the system default and the Windows default changes during a call, the page captures the mic again. Today the page does nothing in this case.
+- The mic and output pickers show which device is the Windows default and which is the communications device.
+
+If slice 151-1 shows the phase 122 problem in WebView2 (a new mic works only after a restart), the shell sets `--disable-features=AudioServiceSandbox` through `CoreWebView2EnvironmentOptions.AdditionalBrowserArguments`.
+This is the 122-2 fix, and it applies only if the test shows the problem.
+The shell has no fix for a capture that Chromium refuses.
+It only gives the page a signal that is more reliable than `devicechange`.
+
+Toasts use `ToastNotificationManager` with the app user model ID `org.chalk.desktop`.
+An unpackaged app gets toasts only through a Start menu shortcut with that ID.
+The app creates `chalk.lnk` at the first start, with the same code that the updater uses to retarget it.
+A toast click shows the window and calls `__chalkNotifyClick`.
+
+`BadgeUpdateManager` needs package identity, which an unpackaged app does not have.
+The shell uses `ITaskbarList3.SetOverlayIcon` with a drawn count, and it shows the count in the tray tooltip.
+
+### Signing, release, and update
+
+- Archive names stay `chalk-desktop-<v>-windows-<x64|arm64>.zip`, with `chalk.exe` at the top of the zip. The Electron updater then installs the native app as an ordinary update. It unpacks to `<root>/chalk-<v>/` and starts `chalk.exe`.
+- A new job `native-windows` in `release.yml` runs on `windows-latest`. It builds and tests the app, publishes both architectures, and signs with the existing `WIN_SIGN_*` secrets and `signtool`. It then packages through a new script, `tools/windows-native-package.sh`, which follows `tools/macos-native-package.sh`.
+- The `release` job needs the new job, and its `DESKTOP` expression gets a third term.
+- `tools/desktop-changed.sh` adds `windows/`. `ci.yml` gets a job `windows` that follows the job `ios`.
+- Self-update is a port of phase 105 and `MacUpdate.swift`:
+  - The same GitHub URLs and limits, and the same check times: 20 s after the start, then every 24 h.
+  - `SHA256SUMS.desktop` and the raw 64-byte `.ed25519` signature, checked against the same pinned key.
+  - The disk layout of the Electron Windows updater: `<root>/chalk-<v>/`, a `.ready` marker, and cleanup of older versions. The update keeps one older version for rollback.
+  - The hand-over retargets `chalk.lnk`, starts the new `chalk.exe`, and then quits.
+- If the running exe has an Authenticode signature, the update must have the same signer certificate. This matches the team check on the Mac.
+- A test reads `RELEASE_PUBLIC_KEY_HEX` from `desktop/src/selfupdate/key.ts` and compares it with the C# constant, as `key-macos.test.ts` does.
+- Before update code or a security claim is written, read `docs/threat-model.md` (update channel) and `docs/open-items.md`.
+
+### Rejected
+
+- WinUI 3, because it adds the Windows App SDK and has no tray API.
+- WPF, because it has no tray icon.
+- An MSIX package. The updater, the archive names, and the shortcut model all assume an unpackaged exe.
+- A WebView2 runtime of one pinned version inside the zip. Windows 11 has the evergreen runtime. If the runtime is missing, the app shows a message with the download link.
+- A test framework or a toast package. The owner chose to add no dependency except WebView2.
+
+## Slices
+
+Each slice can be checked on its own.
+CHANGELOG bullets start in 151-10, because no user gets the native app before then.
+
+| Slice | Content | Status |
+| --- | --- | --- |
+| 151-1 | The project, the server screen, a bare WebView2 window, and the measurement. This file, the `#windows` line in `docs/tags.md`, the row in `docs/phase-log.md`, and `windows/.gitignore`. | built, manual checklist open |
+| 151-2 | `bridge.js`, the `chalkDesktop` mark, `chalkShell`, the link rules, permissions, page recovery, downloads, window memory, zoom, and the `ios-shell.ts` prefix. | built, checked by an automated probe on 8 December 2026 |
+| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | not started |
+| 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | not started |
+| 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. | not started |
+| 151-5 | Toasts through the `Notification` shim, the Start menu shortcut, and the taskbar badge. | not started |
+| 151-6 | Child windows for the call pop-out, and a check of the screen share picker and system audio. | not started |
+| 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. | not started |
+| 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | not started |
+| 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | not started |
+| 151-10 | Parity review, README text, the first native release under the Electron archive names, removal of `windows` from the Electron matrix, CHANGELOG, and open items. | not started |
+| 151-11 | Removal of the `win32` code in `desktop/`, after one release cycle. | not started |
+
+Commit messages are `phase 151-<slice>: <summary>`. The owner commits.
+
+## Result of 151-1
+
+Status: built. The manual checklist is open.
+
+The developer built and tested the code in a Windows 11 ARM64 virtual machine (version 26H2), on 8 December 2026.
+The WebView2 runtime was 158.0.4370.33.
+
+Measured:
+
+- `dotnet build -warnaserror` gives 0 warnings.
+- The test runner passes 30 of 30 tests. They port `RulesTests.swift`, `ServerProbeTests.swift`, and `ServerListTests.swift` from `ios/SharedTests/`. They add tests for the origin, the label, the JSON store, and bad list entries.
+- The Debug build opened a local chalkd (`http://localhost`) and showed the sign-in page in WebView2.
+- The Electron app keeps its data in `%APPDATA%\chalk-desktop`. The folder exists on the virtual machine, because the Electron build ran there.
+- `desktop.json` in that folder exists only after the Electron app saves a server. The folder holds only Chromium profile folders, because that Electron run never saved a server. The migration of slice 151-9 is therefore not checked against a real file.
+
+Measured on 8 December 2026, in a Debug build against a local chalkd at `http://localhost`:
+
+- Automated driving works with no code in the app. The app accepts the standard WebView2 variable `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, and Playwright connects through `connectOverCDP`. The port listens on the loopback of the Windows machine only.
+- A full signup ran in the app: password (client-side Argon2id), TOTP, the recovery screen, and the identity phrase. The chat UI then loaded. This covers sign-in with a password and TOTP for a new account. Sign-in of an existing account is open.
+- WebView2 reports WebCrypto Ed25519, `setSinkId`, `getDisplayMedia`, and `navigator.setAppBadge` as present. The `Notification` permission is `"default"`.
+- WebAuthn is present, but `isUserVerifyingPlatformAuthenticatorAvailable()` is false on the virtual machine. Windows Hello is possibly not configured there, so the passkey check must run on a machine with Windows Hello.
+- The camera, microphone, and notification permissions are in the state `"prompt"`. Without a handler, WebView2 shows its own permission prompt. Slice 151-2 adds the handler that grants them for the server origin only.
+- `enumerateDevices` before a permission grant returns one audio input, one video input, and one audio output, with empty ids and labels.
+
+Publish size:
+
+| Architecture | `chalk.exe` | Zip |
+| --- | --- | --- |
+| win-arm64 | 54.9 MB | 48.7 MB |
+| win-x64 | 56.1 MB | 50.5 MB |
+
+The Electron build for `win32-arm64` is 221.2 MB.
+
+Open, by hand with the owner:
+
+1. Sign in to an existing account with a password and a TOTP code.
+2. Register and use a passkey through Windows Hello. This checks the assumption that `nativeAppPresent` stays false.
+3. Join a call with microphone and camera. An automated probe checked this on 8 December 2026, except that the camera of the Windows side did not send video. See "Result of 151-2". Check the sending camera by hand.
+4. Share the screen.
+5. Select an output device in the call settings.
+6. Record if `devicechange` fires on a hot-plug and on a change of the Windows default device. Record what the `default` and `communications` entries show.
+7. Run the mic hot-plug checklist of [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md).
+
+If item 1 or item 3 fails in WebView2, the stop rule applies. The probe call did not fail.
+
+### Build and test on Windows
+
+Run these commands from the repo root on a Windows machine with the .NET 10 SDK. The test runner now has 52 tests:
+
+```
+dotnet build windows/chalk.Tests -warnaserror
+dotnet run --no-build --project windows/chalk.Tests
+dotnet run --no-build --project windows/chalk.Tests <filter>
+dotnet run --project windows/chalk
+```
+
+The build of the test project also builds the app.
+The second command runs all tests. The third command runs the tests whose name contains the filter text.
+The fourth command starts the app. A Debug build accepts a local `http://localhost` server.
+
+To publish, run one command for each architecture in the `windows/` folder:
+
+```
+dotnet publish chalk -c Release -r win-arm64 --self-contained -p:PublishSingleFile=true -o publish\win-arm64
+dotnet publish chalk -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish\win-x64
+```
+
+The csproj does not set `SelfContained` or `PublishSingleFile` on purpose, and the command line passes them.
+The csproj sets compression and native-library extraction for the single file.
+The Release output then holds only `chalk.exe`, because the csproj drops the `.pdb` file and the XML documentation files of WebView2.
+A Debug build reports `0.0.0-dev` unless you pass `-p:Version=<version>`.
+
+The code is edited in this repo only.
+The copy on the Windows machine is a scratch mirror.
+
+## Result of 151-2
+
+Status: built. The tests pass (52 of 52, 22 of them new), and an automated probe passed 14 of 14 checks.
+
+What the slice added:
+
+- `windows/chalk/Bridge/bridge.js` is an embedded resource. It does nothing unless it runs in the top frame of the server origin. It wraps `chrome.webview.postMessage` with request ids, and it defines `window.chalkDesktop` as a frozen object that the page cannot replace: `{shell: "chalk-windows/<version>", platform: "win32", handlers: {chalkShell}}`. The mark has the shape of the Mac mark, plus `handlers`, because WebView2 has no message handler that replies, as WebKit has.
+- `ShellBridge.cs` builds the script. It writes the server origin and the mark into the script as JSON strings. It keeps only letters, digits, and dots of the version. It answers one request, `chalkShell` with `{op: "switchServer"}`. A source on another origin gets the error `refused`, and all other requests get `unknown request`.
+- There is no `print` op. The Mac app replaces `window.print` only because WKWebView cannot print. WebView2 prints by itself.
+- The shell gets messages of the top-level document only, and `bridge.js` runs in the top frame only. This keeps out the messages of a subframe.
+- `LinkRule.cs` ports `LinkRule.swift`. A new window request from the page is loaded in the main window if it is on the server origin. An external link opens the default browser. A request for `about:blank` keeps the WebView2 default popup until slice 151-6 builds the child window.
+- `PageRecovery.cs` ports `PageRecovery.swift` without the background part, because a desktop window has no background state. A render process failure reloads the page. The third failure within 60 s returns to the server screen. A browser process exit returns to it at once.
+- `Permissions.cs` grants camera, microphone, notifications, and clipboard read, and only to the server origin. WebView2 shows its own picker for screen share, so that kind needs no entry.
+- `ServerProbe.PageProblem` ports `ServerProbe.pageProblem`. WebView2 reports a 4xx or 5xx page as a failed navigation, so the check runs before the first-load rule of slice 151-1.
+- `WindowMemory.cs` saves the bounds and the maximized state under the settings key `window`, and the zoom factor under `zoom`. A restore needs at least 120 pixels by 60 pixels of the window on a working area of a screen. The window grows to the minimum size first. A zoom factor from 0.25 to 5 is accepted.
+- Downloads need no code. The WebView2 default saves a file in the Downloads folder under a free name.
+- `web/src/ios-shell.ts` returns `chalkDesktop.handlers.chalkShell` for a mark that starts with `chalk-windows/`, so the page shows the switch-server item. `nativeAppPresent` stays false, because WebView2 is Chromium and the passkey notes are for WebKit.
+
+Measured on 8 December 2026, by an automated probe over the Chrome DevTools Protocol against the Debug build and a local chalkd. 14 of 14 checks passed:
+
+- The mark is shell `chalk-windows/0.0.0dev`, platform `win32`. It is frozen and the page cannot replace it. `chalkShell` is present, and an unknown op gets `unknown request`.
+- `getUserMedia` with audio and video resolves with no prompt. The test machine gives a virtual microphone and camera.
+- After the grant, `enumerateDevices` lists these entries for the microphones: `Default - Microphone ...` (id `default`), `Communications - Microphone ...` (id `communications`), and the physical microphone. It lists the camera. It lists the same three kinds of entry for the speakers. This answers the question of slice 151-1 about what the `default` and `communications` entries show. Slice 151-4b uses the answer.
+- Geolocation is denied with error code 1. `Notification.requestPermission()` returns `"granted"`.
+- `window.open` of `chrome://settings` and of a `file:` URL opens no window. `window.open` of `about:blank` opens a child window.
+- The user menu of the page shows the switch-server item (`status-user-menu-switch-server`). Selecting it closes the page window and shows the server screen with the saved server.
+- After a renderer crash (`Page.crash`), the app reloads the page. A marker that the probe set before the crash is gone, and the user is still signed in.
+- The window placement is in `settings.json` after the page window closes.
+
+A second probe drove a call on 8 December 2026, in the Debug build on the Windows 11 ARM64 machine, against a local chalkd. 11 of 11 checks passed:
+
+- The probe drove the Windows app over the Chrome DevTools Protocol. A second account ran in headless Chromium on the Linux machine, with a fake camera and microphone.
+- The browser account added the Windows account as a friend from the server directory. The Windows app accepted the request in the pending tab.
+- The browser account opened the direct message and pressed the call button. The Windows app showed the incoming call card, and the probe pressed accept.
+- One peer connection on the Windows side reached the state `connected`. The media went through the TURN server, over TCP on port 3478, which an SSH forward carried into the virtual machine.
+- Both sides join a call muted, and the probe unmuted both. The Windows app then received about 6300 bytes per second of audio and sent about 6000 bytes per second. The browser received about 6000 bytes per second. The microphone of the Windows side is the audio input of the virtual machine from Parallels.
+- The browser turned its camera on. The Windows app decoded 116 video frames in 6 s and showed the video in the call view.
+- The Windows app left the call with the leave button, and all its peer connections closed.
+
+The probe is local scratch and is not in the repo.
+
+Still open from the checklist of 151-1:
+
+- The camera of the Windows side sending video. The probe checked only receive.
+- Screen share.
+- The choice of an output device in a call.
+- `devicechange` on a hot-plug and on a change of the Windows default device.
+- The mic hot-plug checklist of phase 122.
+- The passkey through Windows Hello. This needs real hardware.
+- By hand: the zoom keys, a download, and an external link.
+
+Open, because the first probe did not check them:
+
+- The zoom keys and the zoom memory. Key events of the protocol do not reach the browser accelerators.
+- A download.
+- A redirect away from the server.
+- An external link that opens the default browser. The probe leaves this out, so that it opens no browser on the test machine.
+
+## Paperwork
+
+- `docs/tags.md` has the line `#windows` for phase 151.
+- `docs/phase-log.md` has the in-progress row for phase 151.
+- `docs/open-items.md` lists phase 151 under "Next candidates".
+- `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
+- `CHANGELOG.md` has no entry. No user gets the native app before slice 151-10.
+- At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
+
+## Verification
+
+For each slice:
+
+- The full chain of `CLAUDE.md`, when `web/` or the workflows change: `go build ./...`, `go vet ./...`, `gofmt -l .`, `go test ./...`, `npx tsc --noEmit`, `node test.mjs`, and `node build.mjs`.
+- `npm test` in `desktop/`, when the key pin or the `DESKTOP` logic changes.
+- On the Windows machine: `dotnet build -warnaserror`, the test runner with zero failures, and `dotnet publish` for both architectures.
+- By hand with the owner: the checklist of 151-1, and then the behavior of each slice in the running app against the dev server.
+
+Slice 151-10 adds one rehearsal release.
+The Electron app updates to the native app, the native app updates to a later build, and a rollback works.

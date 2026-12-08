@@ -1,0 +1,15 @@
+<Project>
+
+  <!--
+    151-1: The Microsoft.Web.WebView2 package adds a reference to its WPF assembly.
+    That assembly pulls WindowsBase 5.0.0.0, and warning MSB3277 then stops the build of a WinForms project.
+    This target removes the WPF reference before reference resolution. The app does not use WPF.
+  -->
+
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

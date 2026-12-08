@@ -1,7 +1,7 @@
 // 136-3: the page reads the mark of the iOS app.
 //
 // The app adds `window.chalkIOS` at document start, before any page script runs.
-// The Electron app and the macOS app do the same with `window.chalkDesktop`.
+// The Electron app, the macOS app, and the Windows app do the same with `window.chalkDesktop`.
 // The page reads the mark by its shape and trusts nothing else in it.
 // The page uses the mark to hide the notes that are true only in a browser,
 // to receive the phone-call event, and to replace the passkey actions with a
@@ -29,7 +29,9 @@ export function iosShellPresent(w: unknown = typeof window === "undefined" ? und
  * nativeAppPresent reports whether w carries the mark of a native chalk app.
  * The native apps are the iOS app and the macOS app. The mark of the macOS app
  * is a `chalkDesktop.shell` string that starts with "chalk-macos/". The
- * Electron app and browsers are not native apps, so the result is false.
+ * Electron app and browsers are not native apps, so the result is false. The
+ * Windows app (151-2) is false too, because WebView2 is Chromium and it can
+ * use passkeys. The passkey notes exist for WebKit only.
  */
 export function nativeAppPresent(w: unknown = typeof window === "undefined" ? undefined : window): boolean {
   if (iosShellPresent(w)) return true;
@@ -68,12 +70,20 @@ interface ReplyHandler {
 /**
  * nativeShellBridge returns the chalkShell reply handler of w, or null if w has
  * none. It reads the handler by its shape. A handler exists only in an app
- * that adds `chalkShell`.
+ * that adds `chalkShell`. The iOS app and the macOS app give it as a WebKit
+ * message handler. The Windows app (151-2) has no such handler, so it gives
+ * it as `chalkDesktop.handlers.chalkShell`. The page reads that one only if
+ * `chalkDesktop.shell` starts with "chalk-windows/".
  */
 export function nativeShellBridge(w: unknown = typeof window === "undefined" ? undefined : window): ReplyHandler | null {
-  const h = (w as { webkit?: { messageHandlers?: Record<string, unknown> } } | undefined)?.webkit?.messageHandlers?.[
+  const webkit = (w as { webkit?: { messageHandlers?: Record<string, unknown> } } | undefined)?.webkit?.messageHandlers?.[
     SHELL_HANDLER
   ] as Partial<ReplyHandler> | undefined;
+  if (webkit && typeof webkit.postMessage === "function") return webkit as ReplyHandler;
+  const desktop = w as { chalkDesktop?: { shell?: unknown; handlers?: Record<string, unknown> } } | undefined;
+  const mark = desktop?.chalkDesktop;
+  if (typeof mark?.shell !== "string" || !mark.shell.startsWith("chalk-windows/")) return null;
+  const h = mark.handlers?.[SHELL_HANDLER] as Partial<ReplyHandler> | undefined;
   return h && typeof h.postMessage === "function" ? (h as ReplyHandler) : null;
 }
 

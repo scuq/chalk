@@ -1,0 +1,89 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+// 151-2: the shell side of the bridge that Bridge/bridge.js starts in the page.
+// There is no print request, because WebView2 prints by itself.
+// The Mac app replaces window.print only because WKWebView cannot print.
+namespace Chalk;
+
+/// <summary>What the shell does after a request, besides the reply.</summary>
+internal enum ShellAction { None, SwitchServer }
+
+/// <summary>The result of one request: the JSON reply, or null for no reply, and the action.</summary>
+internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action);
+
+/// <summary>Builds the page script and answers the requests that the script sends.</summary>
+internal static partial class ShellBridge
+{
+    /// <summary>The name of the only handler that the shell knows.</summary>
+    public const string ShellHandler = "chalkShell";
+
+    [GeneratedRegex("[^A-Za-z0-9.]")]
+    private static partial Regex NotVersionChar();
+
+    /// <summary>Returns the value of chalkDesktop.shell. It keeps only letters, digits, and dots of version, so a quote or a tag cannot reach the script.</summary>
+    public static string ShellMark(string version) => "chalk-windows/" + NotVersionChar().Replace(version, "");
+
+    /// <summary>
+    /// Returns the text of bridge.js with the server origin and the mark filled in.
+    /// Each value goes in as a JSON string, so the script text stays valid for any value.
+    /// </summary>
+    public static string Script(string serverOrigin, string version)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Chalk.Bridge.bridge.js")
+            ?? throw new InvalidOperationException("bridge.js is not embedded");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd()
+            .Replace("__CHALK_ORIGIN__", JsonSerializer.Serialize(serverOrigin))
+            .Replace("__CHALK_SHELL__", JsonSerializer.Serialize(ShellMark(version)));
+    }
+
+    /// <summary>
+    /// Answers one message of the page.
+    /// The shell gets messages of the top-level document only, and bridge.js runs in the top frame only, so a message comes from the main frame.
+    /// A message with no numeric id gets no reply.
+    /// A source whose origin is not serverOrigin gets the error "refused".
+    /// The request {handler: "chalkShell", body: {op: "switchServer"}} gets the reply true and the action SwitchServer.
+    /// All other requests get the error "unknown request".
+    /// </summary>
+    public static BridgeOutcome Handle(string json, string? source, string serverOrigin)
+    {
+        long id;
+        string? handler;
+        JsonElement body;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("id", out var idElement)
+                || idElement.ValueKind != JsonValueKind.Number
+                || !idElement.TryGetInt64(out id)) return new(null, ShellAction.None);
+            handler = root.TryGetProperty("handler", out var h) && h.ValueKind == JsonValueKind.String ? h.GetString() : null;
+            body = root.TryGetProperty("body", out var b) ? b.Clone() : default;
+        }
+        catch (JsonException)
+        {
+            return new(null, ShellAction.None);
+        }
+
+        var origin = Uri.TryCreate(source, UriKind.Absolute, out var url) ? ServerAddress.Origin(url) : null;
+        if (origin is null || origin != serverOrigin) return new(Error(id, "refused"), ShellAction.None);
+
+        if (handler == ShellHandler
+            && body.ValueKind == JsonValueKind.Object
+            && body.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String
+            && op.GetString() == "switchServer")
+        {
+            return new(Reply(id, true), ShellAction.SwitchServer);
+        }
+        return new(Error(id, "unknown request"), ShellAction.None);
+    }
+
+    /// <summary>Returns the JSON message {id, reply}.</summary>
+    public static string Reply(long id, object? value) => JsonSerializer.Serialize(new { id, reply = value });
+
+    /// <summary>Returns the JSON message {id, error}.</summary>
+    public static string Error(long id, string error) => JsonSerializer.Serialize(new { id, error });
+}

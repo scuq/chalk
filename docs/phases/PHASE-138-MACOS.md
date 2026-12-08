@@ -37,7 +37,7 @@ The goal is one short path: Electron leaves macOS first, and the remaining featu
 
 Four facts set the limits of the phase:
 
-- Electron stays for Windows and Linux. Linux has no system web view with WebRTC (phase 104 research).
+- Electron stays for Linux. Linux has no system web view with WebRTC (phase 104 research). Phase 151 replaces Electron on Windows (see [PHASE-151-WINDOWS.md](PHASE-151-WINDOWS.md)).
 - The app loads the page of the home server and bundles no part of chalk. Phases 104 and 136 rejected a bundled client.
 - The development machine has no Swift toolchain. The Mac builds and tests the code, and the developer reaches it over SSH with ad-hoc signing. The owner is necessary only for the checklist and for Developer ID.
 - A shell must work with the page of an older server. The app therefore adapts to the page, and the page needs no change in milestone A.

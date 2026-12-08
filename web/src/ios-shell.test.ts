@@ -55,6 +55,21 @@ test("the shell bridge is read by its shape", () => {
   assert.equal(nativeShellBridge(undefined), null);
 });
 
+test("151-2: the Windows app's bridge is read from its mark", () => {
+  const handler = { postMessage: async () => true };
+  const windows = (shell: unknown, handlers: unknown) => ({ chalkDesktop: { shell, handlers } });
+  assert.equal(nativeShellBridge(windows("chalk-windows/0.14.8", { chalkShell: handler })), handler);
+  assert.equal(nativeShellBridge(windows("chalk-windows/0.14.8", { chalkShell: {} })), null);
+  assert.equal(nativeShellBridge(windows("chalk-windows/0.14.8", undefined)), null);
+  assert.equal(nativeShellBridge(windows("chalk-desktop/0.14.8", { chalkShell: handler })), null);
+  assert.equal(nativeShellBridge(windows("chalk-macos/0.14.8", { chalkShell: handler })), null);
+  assert.equal(nativeShellBridge(windows(7, { chalkShell: handler })), null);
+});
+
+test("151-2: the Windows app is not a native app for the passkey notes", () => {
+  assert.equal(nativeAppPresent({ chalkDesktop: { shell: "chalk-windows/0.14.8" } }), false);
+});
+
 test("requestServerSwitch sends one switchServer request and reads the reply", async () => {
   const sent: unknown[] = [];
   const ok = { postMessage: async (m: unknown) => (sent.push(m), true) };
