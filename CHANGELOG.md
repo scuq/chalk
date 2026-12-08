@@ -15,6 +15,9 @@ The engineering-level history (which slice shipped what) lives in
 ### Added
 - In the Windows app, the microphone and speaker lists in the sound settings now mark the default device and the communications device of Windows. A line under each list names the Windows default device.
 
+### Changed
+- People in a call without a camera get a full-size tile again. The tile is black, with their name and an "audio only" icon. The volume slider for each person is on every tile of the grid.
+
 ### Fixed
 - In the Windows app, if you change the Windows default microphone, a call with the microphone on the system default now moves to the new one. Before, the call stayed on the old microphone while it was still plugged in.
 

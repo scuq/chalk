@@ -525,18 +525,19 @@ it now.
 
 `VoiceCallPanel.tsx` puts the mode on the stage as `data-stage-mode`:
 
-- In "cards", everyone is a card in `.chalk-voice-cards`.
-- In "mixed", the tiles with live video are 16:9 grid tiles in
-  `.chalk-voice-videos`. The attribute `data-count` is 1, 2, or "many". A
-  click pins the tile into the spotlight, as before. The people without video
-  are cards below.
+- In "cards", everyone is a 16:9 grid tile in `.chalk-voice-videos`. This
+  is the design of 133-17. Slice 133-9 used compact cards.
+- In "mixed", the tiles with live video come first in `.chalk-voice-videos`.
+  The people without video follow in the same grid. The attribute
+  `data-count` is 1, 2, or "many". A click pins the tile into the spotlight,
+  as before.
 - "grid" and "spotlight" render as before.
 
-`StagePeer` has a new prop `card`. A card shows the avatar and the label, and
-has no video surface. Its title has no "click to focus". The volume slider
-shows on a card and on the big tile. Before, the slider was on the big tile
-only. In "cards" no tile is big, so an audio-only call would have lost the
-volume control.
+Slice 133-9 added a `card` prop to `StagePeer`. Slice 133-17 removed it. A
+tile without live video shows `AudioOnlyFace`. The volume slider shows on the
+big tile and on grid tiles. Before 133-9, the slider was on the big tile
+only. In "cards" no tile is big, so an audio-only call needs the slider on
+the grid tiles.
 
 The "tiles" toggle now cycles auto, grid, spotlight, and back to auto. Before,
 it flipped between the grid and the spotlight, and only unpinning returned to
@@ -549,17 +550,10 @@ The CSS is in `web/src/theme.css`, after `.chalk-voice-peer--grid`:
 - `.chalk-voice-videos` is a responsive grid,
   `repeat(auto-fit, minmax(min(100%, 280px), 1fr))`. Its maximum width is
   960px, and 640px for one camera.
-- `.chalk-voice-cards` is a centred grid of cards 180px to 240px wide.
-- A card has the raised theme surface, the medium radius, and a grid of avatar
-  and label. The speaking card has its border in the accent color. The avatar
-  is a 40px circle.
-- The rule is `.chalk-voice-peer.chalk-voice-peer--card`, with two classes.
-  The base `.chalk-voice-peer` rule comes later in the sheet, and with one
-  class it painted its black video background over the card. The light theme
-  showed this in a browser.
-- The card label points the `--voice-on-video*` variables at theme tokens.
-  The white-on-black palette of the bar is for text over video. A card sits on
-  the theme surface.
+- In 133-9, `.chalk-voice-cards` was a centred grid of compact cards. A card
+  had the raised theme surface, an avatar circle, and its own two-class rule
+  `.chalk-voice-peer.chalk-voice-peer--card`. Slice 133-17 deleted all of
+  this. The CSS has no `chalk-voice-cards` and no `chalk-voice-peer--card`.
 
 Measured on the dev stack at 1280 by 800:
 
@@ -573,7 +567,7 @@ The stage was seen in the green and light themes, and at a phone width of
 and in 133-11.
 
 The slice has three tests for `resolveStageMode` in `grid.test.ts`, and one
-test for the card and video-grid rules in `theme-voice-pane.test.ts`.
+test for the video-grid rules in `theme-voice-pane.test.ts`.
 
 ### The scratchpad and a quieter call panel (133-10)
 
@@ -980,11 +974,12 @@ and the test cover it.
   alias of `RailTile`. About 90 lines, `rosterFor`, and one import are gone
   from `VoiceCallPanel.tsx`. One test in `rail-tiles.test.ts`. No visible
   change. Done.
-- **133-9 — an adaptive stage.** People with audio only get compact cards.
+- **133-9 — an adaptive stage.** People with audio only got compact cards.
   People with a camera get 16:9 tiles. A screen share keeps the main area. A
-  mixed call combines both. `resolveStageMode`, the `card` prop of
-  `StagePeer`, the toggle cycle, and the rules for `.chalk-voice-videos` and
-  `.chalk-voice-cards`. Four tests. Done. See the section above.
+  mixed call combines both. `resolveStageMode`, the toggle cycle, and the
+  rules for `.chalk-voice-videos`. The card part of this slice, the `card`
+  prop of `StagePeer` and `.chalk-voice-cards`, is reversed by 133-17. Four
+  tests. Done. See the section above.
 - **133-10 — the scratchpad and a quieter call panel.** The notice becomes
   the empty state, and a one-line caption stays once the scratchpad has text.
   The flags for muted, deafened, camera, and screen become icons. One and two
@@ -1050,6 +1045,23 @@ Rejected:
   has a blue-tinted selected fill, a hover fill, and no
   `--chalk-border-strong` override. Comments and values in `theme.css` only.
   Done. See "The exchalk palette (133-16)".
+- **133-17 — a full-size tile for audio only.** In the "cards" and "mixed"
+  modes, every person sits in one `.chalk-voice-videos` grid as a 16:9
+  `StagePeer grid` tile. Cameras come first, then the people without video
+  (`mediaTiles`). A tile without live video shows `AudioOnlyFace`. It has a
+  black background, the white `AudioOnlyIcon` (a ninja head with a headband
+  across the eyes), and the name under it. The self tile reads "<handle>
+  (you)". The strip tile hides the name, because its label carries it. The
+  face replaces the profile picture (112-4) and the monogram on call tiles,
+  so `VoiceCallPanel` no longer takes `avatars` or `attachmentController`.
+  The volume slider and the share-volume slider are on the big tile and on
+  grid tiles, on a row of their own in the label. An all-audio call needs
+  this, because the spotlight needs live video. Rejected: the compact card of
+  133-9, because it was not full size. The `card` prop of `StagePeer`,
+  `.chalk-voice-cards`, and `.chalk-voice-peer--card` are gone.
+  `resolveStageMode` and the mode names are unchanged. `VoiceCallPanel.tsx`,
+  `VoiceBadges.tsx`, `theme.css`, and `theme-voice-pane.test.ts`. The visual
+  check by the user is open.
 
 ### The exchalk palette (133-16)
 
@@ -1120,6 +1132,16 @@ channel, and the filled send in 15 themes at 1280 by 800. The sweep did not
 open the checklist items below, except where an item names an empty channel
 or a selected row in a theme that the sweep covered.
 
+Open after 133-17:
+
+- Join a voice room with no camera on. Each person must have a full-size 16:9
+  black tile with the audio-only icon and the name under it.
+- Look at the self tile. It must read "<handle> (you)".
+- Move the volume slider of one person. It must sit on its own row in the
+  label of the tile.
+- Turn on one camera. The camera tile must come first, and the audio-only
+  tiles must follow in the same grid.
+
 Open after 133-16:
 
 - Open exchalk and select a channel. The row must show a blue fill and a
@@ -1153,13 +1175,14 @@ Open after 133-13:
 - Look at the glyphs in the green theme, in a light theme, in the warmwhite dark
   rail, and in lcars.
 
-Open after 133-9:
+Open after 133-9 (the card items are replaced by 133-17):
 
-- Open a voice room on a phone with no camera on. The cards must fit the
+- Open a voice room on a phone with no camera on. The tiles must fit the
   width and show the name and the volume slider.
-- Speak in a voice room with no camera on. The card of the speaker must have
+- Speak in a voice room with no camera on. The tile of the speaker must have
   its border in the accent color.
-- Share a screen in a room with cards. The share must take the main area.
+- Share a screen in a room with audio-only tiles. The share must take the
+  main area.
 
 Open after 133-6:
 

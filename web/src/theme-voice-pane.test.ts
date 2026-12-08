@@ -92,15 +92,21 @@ test("the call stage clips instead of spilling over its controls", () => {
   );
 });
 
-test("133-9: audio-only people are compact cards on the theme surface, cameras keep 16:9", () => {
-  const card = block(".chalk-voice-peer.chalk-voice-peer--card");
-  assert.match(card, /background:\s*var\(--chalk-bg-elev-2\)/, "a card stands off the call panel, which is bg-elev");
-  assert.doesNotMatch(card, /aspect-ratio/);
-  const label = block(".chalk-voice-peer--card .chalk-voice-peer-label");
-  assert.match(label, /--voice-on-video:\s*var\(--chalk-fg\)/, "card text follows the theme, not the on-video white");
-  assert.match(block(".chalk-voice-cards"), /display:\s*grid/);
-  assert.match(block(".chalk-voice-videos"), /grid-template-columns:\s*repeat\(var\(--voice-video-cols/);
+test("133-17: audio-only people get a full-size black grid tile with their name and an icon", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join, resolve } = await import("node:path");
+  const css = readFileSync(join(resolve(process.cwd(), "src"), "theme.css"), "utf8");
+  assert.doesNotMatch(css, /chalk-voice-peer--card|chalk-voice-cards/, "the compact cards are gone");
+  const face = block(".chalk-voice-audio-only");
+  assert.match(face, /background:\s*#000/);
+  assert.match(face, /color:\s*#fff/);
   assert.match(block(".chalk-voice-peer--grid"), /aspect-ratio:\s*16 \/ 9/);
+  assert.match(block(".chalk-voice-videos"), /grid-template-columns:\s*repeat\(var\(--voice-video-cols/);
+  const panel = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceCallPanel.tsx"), "utf8");
+  assert.match(panel, /const mediaTiles = \[\.\.\.videoTiles, \.\.\.audioTiles\]/);
+  assert.match(panel, /\{mediaTiles\.map\(\(t\) => \(\s*<StagePeer[^>]*?\bgrid\b/);
+  assert.doesNotMatch(panel, /\bcard\b\s*[,?:]|chalk-voice-cards/, "StagePeer has no card mode");
+  assert.match(panel, /\(big \|\| grid\) && !pref\?\.muted/, "the volume slider rides grid tiles now");
 });
 
 test("133-10: the scratchpad explains itself when empty and keeps a one-line caption otherwise", async () => {
@@ -119,8 +125,8 @@ test("133-11: three or more cameras use the short control labels, so names stay 
   const { readFileSync } = await import("node:fs");
   const { join, resolve } = await import("node:path");
   const panel = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceCallPanel.tsx"), "utf8");
-  assert.match(panel, /compact=\{videoTiles\.length >= 3\}/);
-  assert.match(panel, /--voice-video-cols: \$\{videoGrid\(videoTiles\.length\)\.cols\}/);
+  assert.match(panel, /compact=\{mediaTiles\.length >= 3\}/);
+  assert.match(panel, /--voice-video-cols: \$\{mediaGrid\.cols\}/);
 });
 
 test("133-12: the camera grids take the height the pane measured, not a hand-measured reserve", async () => {

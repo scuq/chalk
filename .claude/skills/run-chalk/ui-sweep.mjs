@@ -45,12 +45,13 @@
 //   --voice         Start Chromium with a fake camera and microphone and
 //                   automatic screen capture. Ann creates the voice room
 //                   "lounge" with every friend, and the others join it.
-//   --voice-only    With --voice, screenshot the voice room (cards, after a
-//                   note, light theme, one camera on, phone), then stop.
+//   --voice-only    With --voice, screenshot the voice room (audio-only
+//                   tiles, after a note, light theme, one camera on, phone),
+//                   then stop.
 //   --sweep-voice   With --voice, run the voice scenario sweep. It writes
 //                   one line for each step on standard output. A line shows
 //                   ok or CLIPPED for each of four viewport sizes. CLIPPED
-//                   means that a tile or card goes past the stage edge.
+//                   means that a tile goes past the stage edge.
 //                   Use --users=5 to get three or more cameras.
 //   --groups        After general, random, and quiet, create six channels in
 //                   channel groups: frontend and backend in "dev", tracks in
@@ -473,7 +474,7 @@ if (VOICE) {
     const info = (P) => P.evaluate(() => {
       const s = document.querySelector("[data-testid='voice-stage']");
       const r = (q) => [...document.querySelectorAll(q)].map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); });
-      return { mode: s?.dataset.stageMode, clipped: !!s && (s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.chalk-voice-peer')].some((e) => e.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 0.5)), cards: r('.chalk-voice-peer--card'), speakingCards: document.querySelectorAll('.chalk-voice-peer--card .chalk-voice-speak-dot').length, videos: r('.chalk-voice-videos .chalk-voice-peer'), big: r('.chalk-voice-peer--big'), strip: r('.chalk-voice-peer--strip') };
+      return { mode: s?.dataset.stageMode, clipped: !!s && (s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.chalk-voice-peer')].some((e) => e.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 0.5)), audioOnly: r('.chalk-voice-audio-only'), videos: r('.chalk-voice-videos .chalk-voice-peer'), big: r('.chalk-voice-peer--big'), strip: r('.chalk-voice-peer--strip') };
     });
     console.log('cards (A view)', JSON.stringify(await info(A)));
     const atSizes = async (label) => {
@@ -482,7 +483,7 @@ if (VOICE) {
         await A.setViewportSize({ width: w, height: h });
         await A.waitForTimeout(700);
         const i = await info(A);
-        out.push(`${w}x${h}:${i.clipped ? 'CLIPPED' : 'ok'} v=${i.videos.join(',') || '-'} c=${i.cards.length}`);
+        out.push(`${w}x${h}:${i.clipped ? 'CLIPPED' : 'ok'} v=${i.videos.join(',') || '-'} a=${i.audioOnly.length}`);
         if (w === 1229) await A.screenshot({ path: `${OUT}vs-${label}-1229x700.png` });
       }
       await A.setViewportSize({ width: 1280, height: 800 });
@@ -540,7 +541,7 @@ if (VOICE) {
     await browser.close();
     process.exit(0);
   }
-  const stageInfo = () => A.evaluate(() => { const s = document.querySelector("[data-testid='voice-stage']"); const r = (q) => [...document.querySelectorAll(q)].map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); }); return { mode: s?.dataset.stageMode, clipped: !!s && (s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.chalk-voice-peer')].some((e) => e.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 0.5)), cards: r('.chalk-voice-peer--card'), videos: r('.chalk-voice-videos .chalk-voice-peer'), feed: r('.chalk-messages--ephemeral') }; });
+  const stageInfo = () => A.evaluate(() => { const s = document.querySelector("[data-testid='voice-stage']"); const r = (q) => [...document.querySelectorAll(q)].map((e) => { const b = e.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); }); return { mode: s?.dataset.stageMode, clipped: !!s && (s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.chalk-voice-peer')].some((e) => e.getBoundingClientRect().bottom > s.getBoundingClientRect().bottom + 0.5)), audioOnly: r('.chalk-voice-audio-only'), videos: r('.chalk-voice-videos .chalk-voice-peer'), feed: r('.chalk-messages--ephemeral') }; });
   console.log('cards', JSON.stringify(await stageInfo()));
   await toPhone(A, 760, 'lounge');
   await A.screenshot({ path: OUT + 'voice-phone-cards.png' });

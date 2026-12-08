@@ -8289,16 +8289,11 @@ body.chalk-resizing-y .chalk-composer-resizer {
   }
 }
 
-/* 133-9: the adaptive stage. Cameras sit in .chalk-voice-videos as 16:9 tiles.
-   People without video sit in .chalk-voice-cards as compact cards. The card
-   rule uses two classes, because the base .chalk-voice-peer rule comes later
-   in the sheet and would paint its black video background over the card. The
-   label points the --voice-on-video variables at theme tokens, because the
-   white-on-black palette is for text over video and a card sits on the theme
-   surface. 133-11: a card is --chalk-bg-elev-2, and its avatar circle is
-   --chalk-bg-elev, one step down. In solarized-dark --chalk-border equals
-   --chalk-bg-elev, so a card on --chalk-bg-elev vanished into the call panel.
-   The slider track on a card is --chalk-fg-muted for the same reason. */
+/* 133-9: the adaptive stage. 133-17: in the "cards" and "mixed" modes,
+   every person is a full-size 16:9 tile in .chalk-voice-videos. Cameras come
+   first, then the people without video, who show .chalk-voice-audio-only.
+   Slice 133-9 first gave the people without video compact cards, and 133-17
+   removed them, because the cards were not full size. */
 .chalk-voice-videos {
   display: grid;
   grid-template-columns: repeat(var(--voice-video-cols, 1), minmax(0, 1fr));
@@ -8309,13 +8304,13 @@ body.chalk-resizing-y .chalk-composer-resizer {
 }
 /* 133-10, 133-11, 133-12: the cameras get a width cap from the height that
    the pane can spare. Without the cap, one 640px by 360px camera pushed the
-   card of an audio-only person out of the clipped stage at 800px height, and
+   tile of an audio-only person out of the clipped stage at 800px height, and
    three or five tiles stacked into rows taller than the window. The panel
    sets --voice-video-cols and --voice-video-rows from videoGrid(count). The
    panel also measures the height that the grid can have, and sets it as
    --voice-media-h. This measured height replaces the reserves of 480px and
    530px that 133-10 and 133-11 measured by hand. The measurement includes any
-   number of rows of cards. Before the first measurement, 56vh is the height.
+   number of rows of tiles. Before the first measurement, 56vh is the height.
    The width is the height per row, times 16 / 9, times the columns, plus the
    gaps, with a floor of 240px and a ceiling of 960px. One camera keeps its
    own 640px rule. The cap applies on a desktop only. On a phone the columns
@@ -8337,61 +8332,17 @@ body.chalk-resizing-y .chalk-composer-resizer {
   }
 }
 
-.chalk-voice-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 240px));
-  justify-content: center;
-  gap: var(--chalk-s2);
-  width: 100%;
-}
-
-.chalk-voice-peer.chalk-voice-peer--card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  justify-content: stretch;
-  column-gap: var(--chalk-s2);
-  min-height: 56px;
-  padding: var(--chalk-s2);
-  background: var(--chalk-bg-elev-2);
-  border: 1px solid var(--chalk-border);
-  border-radius: var(--chalk-radius-md);
-  transition: border-color var(--chalk-dur-fast);
-}
-.chalk-voice-peer.chalk-voice-peer--card:has(.chalk-voice-speak-dot) {
-  border-color: var(--chalk-accent);
-}
-.chalk-voice-peer--card .chalk-voice-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--chalk-bg-elev);
-  overflow: hidden;
-  font-size: calc(18px * var(--chalk-font-scale));
-}
-.chalk-voice-peer--card .chalk-voice-peer-label {
-  --voice-on-video: var(--chalk-fg);
-  --voice-on-video-dim: var(--chalk-fg-dim);
-  --voice-on-video-line: var(--chalk-fg-deco);
-  --voice-on-video-alert: var(--chalk-error);
-  --voice-on-video-warn: var(--chalk-warn);
-
-  position: static;
+/* 133-17: the volume slider sits on grid tiles too, because an all-audio call
+   has no spotlight, and the spotlight needs live video. The label wraps, and
+   the slider has a row of its own. */
+.chalk-voice-peer--grid .chalk-voice-peer-label {
   flex-wrap: wrap;
-  min-width: 0;
-  padding: 0;
-  background: none;
 }
-.chalk-voice-peer--card .chalk-voice-peer-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chalk-voice-peer--card .chalk-voice-peer-audio {
+.chalk-voice-peer--grid .chalk-voice-peer-audio {
   flex-basis: 100%;
   margin-left: 0;
 }
-.chalk-voice-peer--card .chalk-voice-volume {
+.chalk-voice-peer--grid .chalk-voice-volume {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
@@ -8481,6 +8432,41 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 .chalk-voice-peer--grid .chalk-voice-avatar {
   font-size: calc(44px * var(--chalk-font-scale));
+}
+
+/* 133-17: the face of a tile without live video. It has a black background
+   and a white icon, with the name under it. The strip tile hides the name. */
+.chalk-voice-audio-only {
+  flex-direction: column;
+  gap: var(--chalk-s2);
+  background: #000;
+  color: #fff;
+  font-size: calc(16px * var(--chalk-font-scale));
+}
+.chalk-voice-audio-only-icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.chalk-voice-audio-only-name {
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chalk-voice-peer--big .chalk-voice-audio-only {
+  font-size: calc(22px * var(--chalk-font-scale));
+}
+.chalk-voice-peer--big .chalk-voice-audio-only-icon {
+  width: 80px;
+  height: 80px;
+}
+.chalk-voice-peer--strip .chalk-voice-audio-only-icon {
+  width: 24px;
+  height: 24px;
+}
+.chalk-voice-peer--strip .chalk-voice-audio-only-name {
+  display: none;
 }
 
 /* 47-11: the tile's video is showing in a window of its own; the tile keeps

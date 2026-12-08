@@ -28,8 +28,6 @@
 // without switching channels first.
 
 import { voiceReport } from "../voice/call-report";
-import { Avatar } from "./Avatar"; // 112-4
-import type { AttachmentController } from "../attachments/pipeline"; // 112-4
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChannelSummary, VoiceParticipant } from "../state/types";
 import type { WSClient } from "../ws-client";
@@ -54,18 +52,13 @@ import {
 } from "../voice/pip";
 import { gridPlan, isCrowded, resolveStageMode, videoGrid, type VoiceLayout } from "../voice/grid";
 import { railTiles, type RailTile } from "../voice/rail-tiles";
-import { CamIcon, DeafIcon, MicOffIcon, ScreenIcon } from "./VoiceBadges";
+import { AudioOnlyIcon, CamIcon, DeafIcon, MicOffIcon, ScreenIcon } from "./VoiceBadges";
 
 /** Stats refresh cadence while the drawer is open. Passive getStats reads
  * only (the Addendum D rule: nothing in-call may compete with media). */
 const DEBUG_STATS_INTERVAL_MS = 2_000;
 
 interface Props {
-  // 112-4: this channel's profile pictures, by user. A call tile already
-  // draws a circle with an initial in it; the picture fills that circle
-  // instead when there is one.
-  avatars?: Record<string, string>;
-  attachmentController?: AttachmentController;
   channel: ChannelSummary;
   selfUserID: string;
   selfDeviceID: string;
@@ -132,8 +125,6 @@ export function VoiceCallPanel({
   keyReady,
   showLatency,
   popoutsOnTop,
-  avatars, // 112-4
-  attachmentController,
 }: Props) {
   const snap = useVoiceSession();
   // 30-5 stage focus: null = automatic; a key = user-pinned. View-local --
@@ -301,14 +292,20 @@ export function VoiceCallPanel({
   const strip = stageTiles.filter((t) => t.key !== focusedKey);
 
   // 133-9: the stage mode follows the media, not the head count. Without live
-  // video, everyone is a card. With cameras, the cameras are 16:9 tiles above
-  // the cards. A live share takes the spotlight. The bar's toggle (96-1) can
-  // force the grid or the spotlight, but not when no video is live.
+  // video, the mode is "cards". With cameras, the mode is "mixed". A live
+  // share takes the spotlight. The bar's toggle (96-1) can force the grid or
+  // the spotlight, but not when no video is live. 133-17: "cards" and "mixed"
+  // render the same grid. Every person is a full-size 16:9 tile, and the
+  // mode names did not change.
   const mode = resolveStageMode(layout, stageTiles);
   const gridMode = mode === "grid";
   const grid = gridPlan(stageTiles.length);
   const videoTiles = stageTiles.filter((t) => t.hasLiveVideo);
   const audioTiles = stageTiles.filter((t) => !t.hasLiveVideo);
+  // 133-17: one grid for everyone in "cards" and "mixed". Cameras come first,
+  // then the people without video, who show AudioOnlyFace.
+  const mediaTiles = [...videoTiles, ...audioTiles];
+  const mediaGrid = videoGrid(mediaTiles.length);
 
   const panelRef = useRef<HTMLDivElement>(null);
   // 133-12: measure the height that the camera grid can have, and write it to
@@ -319,7 +316,7 @@ export function VoiceCallPanel({
   // the grid moves the scratchpad by the same amount in the other direction,
   // so the value settles in one pass. A change of 2px or less is ignored,
   // which ends the feedback loop. The effect does nothing without
-  // ResizeObserver, and when there is no camera grid (cards only, spotlight).
+  // ResizeObserver, and when there is no camera grid (spotlight).
   // 149-5: A DM call has no scratchpad. In that case the grid grows by the
   // free height below the last child of the stage, minus MEDIA_SAFETY_PX.
   useLayoutEffect(() => {
@@ -558,51 +555,29 @@ export function VoiceCallPanel({
           <div class="chalk-voice-stage" data-stage-mode={mode} data-testid="voice-stage">
             {mode === "cards" || mode === "mixed" ? (
               <>
-                {mode === "mixed" && (
-                  <div
-                    class="chalk-voice-videos"
-                    data-count={videoTiles.length > 2 ? "many" : String(videoTiles.length)}
-                    style={`--voice-video-cols: ${videoGrid(videoTiles.length).cols}; --voice-video-rows: ${videoGrid(videoTiles.length).rows}`}
-                    data-testid="voice-videos"
-                  >
-                    {videoTiles.map((t) => (
-                      <StagePeer
-                        key={t.key}
-                        tile={t}
-                        grid
-                        compact={videoTiles.length >= 3}
-                        label={handleFor(t.userID)}
-                        rttMs={rttByKey[t.key]}
-                        onClick={() => pinFromGrid(t.key)}
-                        onPopOut={popOutFor(t)}
-                        poppedOut={isOut(t)}
-                        snap={snap}
-                        channel={channel}
-                        selfUserID={selfUserID}
-                        avatars={avatars}
-                        attachmentController={attachmentController}
-                      />
-                    ))}
-                  </div>
-                )}
-                {(mode === "cards" ? stageTiles : audioTiles).length > 0 && (
-                  <div class="chalk-voice-cards" data-testid="voice-cards">
-                    {(mode === "cards" ? stageTiles : audioTiles).map((t) => (
-                      <StagePeer
-                        key={t.key}
-                        tile={t}
-                        card
-                        label={handleFor(t.userID)}
-                        rttMs={rttByKey[t.key]}
-                        snap={snap}
-                        channel={channel}
-                        selfUserID={selfUserID}
-                        avatars={avatars}
-                        attachmentController={attachmentController}
-                      />
-                    ))}
-                  </div>
-                )}
+                <div
+                  class="chalk-voice-videos"
+                  data-count={mediaTiles.length > 2 ? "many" : String(mediaTiles.length)}
+                  style={`--voice-video-cols: ${mediaGrid.cols}; --voice-video-rows: ${mediaGrid.rows}`}
+                  data-testid="voice-videos"
+                >
+                  {mediaTiles.map((t) => (
+                    <StagePeer
+                      key={t.key}
+                      tile={t}
+                      grid
+                      compact={mediaTiles.length >= 3}
+                      label={handleFor(t.userID)}
+                      rttMs={rttByKey[t.key]}
+                      onClick={() => pinFromGrid(t.key)}
+                      onPopOut={popOutFor(t)}
+                      poppedOut={isOut(t)}
+                      snap={snap}
+                      channel={channel}
+                      selfUserID={selfUserID}
+                    />
+                  ))}
+                </div>
               </>
             ) : gridMode ? (
               <div
@@ -627,8 +602,6 @@ export function VoiceCallPanel({
                     snap={snap}
                     channel={channel}
                     selfUserID={selfUserID}
-                    avatars={avatars}
-                    attachmentController={attachmentController}
                   />
                 ))}
                 {Array.from({ length: grid.dummies }, (_, i) => (
@@ -655,8 +628,6 @@ export function VoiceCallPanel({
                       snap={snap}
                       channel={channel}
                       selfUserID={selfUserID}
-                      avatars={avatars}
-                      attachmentController={attachmentController}
                     />
                   </div>
                 )}
@@ -674,8 +645,6 @@ export function VoiceCallPanel({
                         snap={snap}
                         channel={channel}
                         selfUserID={selfUserID}
-                        avatars={avatars}
-                        attachmentController={attachmentController}
                       />
                     ))}
                   </div>
@@ -972,7 +941,7 @@ const MEDIA_MIN_PX = 120;
 // empty, so that its explanation stays whole.
 const MEDIA_EMPTY_FLOOR_PX = 160;
 // 133-12: the margin, in pixels, that the measured height gives up, so that
-// rounding and the 2px tolerance cannot clip the last card. A smaller grid
+// rounding and the 2px tolerance cannot clip the last tile. A smaller grid
 // gives the scratchpad the same height, so the next measurement is equal.
 const MEDIA_SAFETY_PX = 8;
 
@@ -983,7 +952,6 @@ function StagePeer({
   label,
   big,
   grid,
-  card,
   compact,
   rttMs,
   onClick,
@@ -992,8 +960,6 @@ function StagePeer({
   snap,
   channel,
   selfUserID,
-  avatars, // 112-4
-  attachmentController,
 }: {
   tile: StageTile;
   label: string;
@@ -1002,10 +968,6 @@ function StagePeer({
   rttMs?: number;
   /** 63-1: equal-size grid tile (group calls); clicking pins to spotlight. */
   grid?: boolean;
-  /** 133-9: compact card for a person with no live video. It shows the avatar
-   * and the label, has no video surface, and does not pin on click. The volume
-   * slider shows on a card, because no tile is big in a call of cards. */
-  card?: boolean;
   /** 133-11: short control labels on a grid tile. The mixed grid sets it when
    * three or more cameras are on, because the tiles are small and the long
    * labels squeezed the name to one letter. */
@@ -1019,9 +981,6 @@ function StagePeer({
   snap: VoiceSessionSnap;
   channel: ChannelSummary;
   selfUserID: string;
-  /** 112-4: this channel's pictures, by user. */
-  avatars?: Record<string, string>;
-  attachmentController?: AttachmentController;
 }) {
   // 96-3: a screen tile now has prefs of its own (the share's program audio),
   // so it reads the same row -- just the other pair of fields.
@@ -1029,8 +988,7 @@ function StagePeer({
   const screenMuted = !!pref?.screenMuted;
   const screenVolume = pref?.screenVolume ?? 1;
   const shownLabel = tile.isScreen ? `${label} — screen` : label;
-  // 112-4: a screen share is not a person, so it keeps the initial.
-  const avatarID = tile.isScreen ? null : (avatars?.[tile.userID] ?? null);
+  const shownName = label === "you" ? `${handleForSelf(channel, selfUserID)} (you)` : shownLabel;
   // 63-2: green dot = sound arriving from this tile right now. Camera tiles
   // only (a share's audio, when any, belongs to the person's camera tile);
   // self runs off the transmit gate -- the honest "what others hear".
@@ -1039,9 +997,7 @@ function StagePeer({
     <div
       class={
         "chalk-voice-peer" +
-        (card
-          ? " chalk-voice-peer--card"
-          : big
+        (big
           ? " chalk-voice-peer--big"
           : grid
             ? " chalk-voice-peer--grid"
@@ -1064,51 +1020,19 @@ function StagePeer({
             }
           : undefined
       }
-      title={big || card ? shownLabel : `${shownLabel} — click to focus`}
+      title={big ? shownLabel : `${shownLabel} — click to focus`}
     >
       {/* 47-11: a tile showing in its own window rests here. The <video> is
           unmounted, not overlaid: the point is to stop painting the same
           frames twice, and the remount flicker on the way back is the cost
           of a deliberate close, not of a camera blinking. */}
-      {tile.stream && !poppedOut && !card ? (
+      {tile.stream && !poppedOut ? (
         <>
           <VideoSurface stream={tile.stream} mirrored={tile.isSelf && !tile.isScreen} />
-          {!tile.hasLiveVideo && (
-            <div class="chalk-voice-avatar chalk-voice-avatar--overlay" aria-hidden="true">
-              {avatarID ? (
-                <Avatar
-                  channelID={channel.id}
-                  attachmentID={avatarID}
-                  controller={attachmentController ?? null}
-                  size="tile"
-                  userID={tile.userID} // 115-6
-                  live // 115-7: in the call is online by definition
-                />
-              ) : (
-                (label === "you" ? handleForSelfInitial(channel, selfUserID) : label)
-                  .slice(0, 1)
-                  .toUpperCase()
-              )}
-            </div>
-          )}
+          {!tile.hasLiveVideo && <AudioOnlyFace name={shownName} overlay />}
         </>
       ) : (
-        <div class="chalk-voice-avatar" aria-hidden="true">
-          {avatarID ? (
-            <Avatar
-              channelID={channel.id}
-              attachmentID={avatarID}
-              controller={attachmentController ?? null}
-              size="tile"
-              userID={tile.userID} // 115-6
-              live // 115-7: in the call is online by definition
-            />
-          ) : (
-            (label === "you" ? handleForSelfInitial(channel, selfUserID) : label)
-              .slice(0, 1)
-              .toUpperCase()
-          )}
-        </div>
+        <AudioOnlyFace name={shownName} />
       )}
       {poppedOut && (
         <span class="chalk-voice-peer-out" data-testid="voice-tile-out" title={`${shownLabel} is showing in its own window`}>
@@ -1205,9 +1129,9 @@ function StagePeer({
           <span class="chalk-voice-peer-conn">{tile.connState}…</span>
         )}
         {/* A1/A4 local audio controls (remote peers only). The volume
-            slider needs width, so it lives on the BIG tile and on a card
-            (133-9) -- pin a peer to adjust it; the strip carries just the
-            mute toggle.
+            slider needs width, so it lives on the BIG tile and on the
+            grid tiles (133-17), on a row of its own in the label. The strip
+            carries just the mute toggle.
             stopPropagation: these must not re-pin/unpin the tile. */}
         {!tile.isSelf && tile.isScreen && (
           <span
@@ -1250,10 +1174,10 @@ function StagePeer({
                 person over it used to be impossible -- one slider drove both
                 -- and that is the thing everyone tries first. Same placement
                 rule as the camera tile: the slider needs width, so it rides
-                the big tile and the card (133-9) only. */}
+                the big tile and the grid tiles (133-17) only. */}
             {tile.hasAudio && (
               <>
-                {(big || card) && !screenMuted && (
+                {(big || grid) && !screenMuted && (
                   <input
                     class={
                       "chalk-voice-volume" + (screenVolume > 1 ? " chalk-voice-volume--boost" : "")
@@ -1309,7 +1233,7 @@ function StagePeer({
           >
             {/* 119-1: up to 200%. Over 100 the VoiceSinks sink adds gain; the
                 thumb changes colour there so a boost reads as a boost. */}
-            {(big || card) && !pref?.muted && (
+            {(big || grid) && !pref?.muted && (
               <input
                 class={
                   "chalk-voice-volume" +
@@ -1432,7 +1356,30 @@ function ExpandedTile({
   );
 }
 
-function handleForSelfInitial(channel: ChannelSummary, selfUserID: string): string {
+/**
+ * 133-17: the face of a tile without live video. It shows a black background,
+ * the audio-only icon, and the name under it. The strip tile hides the name,
+ * because its label carries the name. With `overlay`, the face sits over a
+ * video surface that has no live video.
+ */
+function AudioOnlyFace({ name, overlay }: { name: string; overlay?: boolean }) {
+  return (
+    <div
+      class={"chalk-voice-avatar chalk-voice-audio-only" + (overlay ? " chalk-voice-avatar--overlay" : "")}
+      data-testid="voice-audio-only"
+      aria-hidden="true"
+    >
+      <AudioOnlyIcon />
+      <span class="chalk-voice-audio-only-name">{name}</span>
+    </div>
+  );
+}
+
+/**
+ * Returns the handle of the user `selfUserID` in `channel`, or "y" if the
+ * channel has no such member. The self tile shows it as "<handle> (you)".
+ */
+function handleForSelf(channel: ChannelSummary, selfUserID: string): string {
   const m = (channel.members ?? []).find((x) => x.userID === selfUserID);
   return m?.handle || "y";
 }

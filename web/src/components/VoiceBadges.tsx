@@ -92,3 +92,24 @@ export function ScreenIcon() {
   );
 }
 
+// 133-17: audio only. A ninja head with a headband across the eyes and two
+// knot tails. The call tile of a person without video shows it.
+export function AudioOnlyIcon() {
+  return (
+    <svg
+      class="chalk-voice-audio-only-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-label="audio only"
+      role="img"
+    >
+      <circle cx="11" cy="12" r="8" />
+      <path d="M3.3 10.3h15.4v3H3.3z" fill="currentColor" />
+      <path d="M18.7 11.2l3.3-2.7M18.7 12.4l3.1 2.4" />
+    </svg>
+  );
+}
