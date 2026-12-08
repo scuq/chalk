@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.0 — 8 December 2026 — A native Windows app that updates itself
 
 ### Added
 - The Windows app opens the server that you used last. It shows the server screen only if no server is saved.
