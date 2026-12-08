@@ -10,6 +10,13 @@ internal sealed class ServerForm : Form
     private readonly Button connect = new() { AutoSize = true, Text = "connect" };
     private readonly Label message = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(420, 0) };
     private readonly Label listTitle = new() { AutoSize = true, Text = "servers" };
+    // The label is the label of the Electron picker page.
+    private readonly CheckBox closeToTray = new()
+    {
+        AutoSize = true,
+        Text = "keep chalk running in the tray when the window is closed",
+        Margin = new Padding(0, 12, 0, 0),
+    };
     private readonly FlowLayoutPanel list = new()
     {
         FlowDirection = FlowDirection.TopDown,
@@ -43,7 +50,7 @@ internal sealed class ServerForm : Form
             Dock = DockStyle.Fill,
             Padding = new Padding(20),
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
         };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -51,15 +58,22 @@ internal sealed class ServerForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(title, 0, 0);
         layout.Controls.Add(prompt, 0, 1);
         layout.Controls.Add(row, 0, 2);
         layout.Controls.Add(message, 0, 3);
         layout.Controls.Add(listTitle, 0, 4);
         layout.Controls.Add(list, 0, 5);
+        layout.Controls.Add(closeToTray, 0, 6);
         Controls.Add(layout);
 
         connect.Click += async (_, _) => await model.ConnectAsync(address.Text);
+        // Render sets the box from the model. Write only a real change, so that Render does not write back.
+        closeToTray.CheckedChanged += (_, _) =>
+        {
+            if (closeToTray.Checked != model.CloseToTray) model.CloseToTray = closeToTray.Checked;
+        };
     }
 
     /// <summary>Draws the state of the model: the prompt, the message, and the list of servers.</summary>
@@ -72,6 +86,7 @@ internal sealed class ServerForm : Form
         message.Text = model.Message ?? "";
         message.Visible = model.Message is not null;
         listTitle.Visible = model.Servers.Servers.Count > 0;
+        closeToTray.Checked = model.CloseToTray;
 
         list.SuspendLayout();
         list.Controls.Clear();

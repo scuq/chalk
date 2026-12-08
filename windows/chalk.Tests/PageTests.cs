@@ -167,6 +167,15 @@ internal sealed class ShellBridgeTests
         Check.True(script.Contains("shell: \"chalk-windows/0.14.8\""));
         Check.True(!script.Contains("__CHALK_"));
     }
+
+    [Test]
+    public void ScriptCatchesOnlyATrustedCtrlShiftS()
+    {
+        var script = ShellBridge.Script("https://chat.example.org", "0.14.8");
+        Check.True(script.Contains("!e.isTrusted"));
+        Check.True(script.Contains("e.code !== \"KeyS\""));
+        Check.True(script.Contains("op: \"switchServer\""));
+    }
 }
 
 internal sealed class PermissionTests

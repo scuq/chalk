@@ -119,6 +119,17 @@ internal sealed class AppModel
     /// <summary>The settings store of the app. The page window saves its placement and zoom here.</summary>
     public ISettingsStore Store => store;
 
+    /// <summary>Tells if a close of the window hides it to the tray. It is stored in the settings, and a change raises Changed.</summary>
+    public bool CloseToTray
+    {
+        get => TrayRules.CloseToTray(store.Get(TrayRules.CloseToTrayKey));
+        set
+        {
+            store.Set(TrayRules.CloseToTrayKey, value);
+            Changed?.Invoke();
+        }
+    }
+
     /// <summary>Closes the open server because the page stopped repeatedly, and shows a message on the server screen.</summary>
     public void PageStopped()
     {

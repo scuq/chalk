@@ -4,7 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1 and 151-2 are built, and the manual checklist of 151-1 is open.** Both slices build in a Windows 11 ARM64 virtual machine. The 52 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Sign-in of an existing account and passkeys are not checked. All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, and 151-3 are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All three slices build in a Windows 11 ARM64 virtual machine. The 58 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -191,11 +192,11 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 
 | Slice | Content | Status |
 | --- | --- | --- |
-| 151-1 | The project, the server screen, a bare WebView2 window, and the measurement. This file, the `#windows` line in `docs/tags.md`, the row in `docs/phase-log.md`, and `windows/.gitignore`. | built, manual checklist open |
+| 151-1 | The project, the server screen, a bare WebView2 window, and the measurement. This file, the `#windows` line in `docs/tags.md`, the row in `docs/phase-log.md`, and `windows/.gitignore`. | built, one checklist item open (a redirect) |
 | 151-2 | `bridge.js`, the `chalkDesktop` mark, `chalkShell`, the link rules, permissions, page recovery, downloads, window memory, zoom, and the `ios-shell.ts` prefix. | built, checked by an automated probe on 8 December 2026 |
-| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | not started |
+| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe on 8 December 2026, checks by hand open |
 | 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | not started |
-| 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. | not started |
+| 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
 | 151-5 | Toasts through the `Notification` shim, the Start menu shortcut, and the taskbar badge. | not started |
 | 151-6 | Child windows for the call pop-out, and a check of the screen share picker and system audio. | not started |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. | not started |
@@ -204,11 +205,30 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 | 151-10 | Parity review, README text, the first native release under the Electron archive names, removal of `windows` from the Electron matrix, CHANGELOG, and open items. | not started |
 | 151-11 | Removal of the `win32` code in `desktop/`, after one release cycle. | not started |
 
+The owner approved this build order on 8 December 2026. The slice numbers do not change.
+
+1. 151-3
+2. 151-5
+3. 151-4
+4. 151-6
+5. 151-7
+6. 151-8
+7. 151-9
+8. 151-10
+9. 151-4b, after the first release
+10. 151-11
+
+The Electron app has no native sound-device signal either, because both apps use the `devicechange` event of Chromium.
+Slice 151-4b therefore adds a new capability, and parity does not need it.
+
+The first release that replaces Electron needs slices 151-3 to 151-9 done.
+The native app must update itself, and it must keep the tray, idle detection, notifications, badge, and call pop-out that the Electron app has.
+
 Commit messages are `phase 151-<slice>: <summary>`. The owner commits.
 
 ## Result of 151-1
 
-Status: built. The manual checklist is open.
+Status: built. One item of the manual checklist is open: a redirect away from the server.
 
 The developer built and tested the code in a Windows 11 ARM64 virtual machine (version 26H2), on 8 December 2026.
 The WebView2 runtime was 158.0.4370.33.
@@ -239,15 +259,21 @@ Publish size:
 
 The Electron build for `win32-arm64` is 221.2 MB.
 
+Checked by hand by the owner on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual machine:
+
+- Screen share in a call works (item 4).
+- A download lands in the Downloads folder.
+- The camera of the Windows side looks good in a call (item 3).
+
 Open, by hand with the owner:
 
-1. Sign in to an existing account with a password and a TOTP code.
-2. Register and use a passkey through Windows Hello. This checks the assumption that `nativeAppPresent` stays false.
-3. Join a call with microphone and camera. An automated probe checked this on 8 December 2026, except that the camera of the Windows side did not send video. See "Result of 151-2". Check the sending camera by hand.
-4. Share the screen.
-5. Select an output device in the call settings.
-6. Record if `devicechange` fires on a hot-plug and on a change of the Windows default device. Record what the `default` and `communications` entries show.
-7. Run the mic hot-plug checklist of [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md).
+1. Sign in to an existing account with a password and a TOTP code. Done. Automated probes signed in the existing Windows test account several times on 8 December 2026.
+2. Deferred: register and use a passkey through Windows Hello. This checks the assumption that `nativeAppPresent` stays false. The owner skipped it on 8 December 2026. It is not a blocker for the phase. It can run later on real hardware.
+3. Join a call with microphone and camera. Done. An automated probe checked audio and receive on 8 December 2026, and the owner checked the camera of the Windows side by hand. See "Result of 151-2".
+4. Share the screen. Done.
+5. Moved to slice 151-4b: select an output device in the call settings.
+6. Moved to slice 151-4b: record if `devicechange` fires on a hot-plug and on a change of the Windows default device. Record what the `default` and `communications` entries show.
+7. Moved to slice 151-4b: run the mic hot-plug checklist of [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md).
 
 If item 1 or item 3 fails in WebView2, the stop rule applies. The probe call did not fail.
 
@@ -322,22 +348,54 @@ A second probe drove a call on 8 December 2026, in the Debug build on the Window
 
 The probe is local scratch and is not in the repo.
 
-Still open from the checklist of 151-1:
+Checked by hand by the owner on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual machine:
 
-- The camera of the Windows side sending video. The probe checked only receive.
-- Screen share.
+- The camera of the Windows side looks good in a call. The probe had checked only receive.
+- Screen share in a call works.
+- An external link opens in the default browser.
+- The zoom keys work.
+- A download lands in the Downloads folder.
+
+Moved to slice 151-4b, because they concern sound devices:
+
 - The choice of an output device in a call.
 - `devicechange` on a hot-plug and on a change of the Windows default device.
 - The mic hot-plug checklist of phase 122.
-- The passkey through Windows Hello. This needs real hardware.
-- By hand: the zoom keys, a download, and an external link.
+
+Deferred: the passkey through Windows Hello. The owner skipped it on 8 December 2026. It is not a blocker for the phase. It can run later on real hardware.
 
 Open, because the first probe did not check them:
 
-- The zoom keys and the zoom memory. Key events of the protocol do not reach the browser accelerators.
-- A download.
 - A redirect away from the server.
-- An external link that opens the default browser. The probe leaves this out, so that it opens no browser on the test machine.
+
+## Result of 151-3
+
+Status: built. The tests pass (58 of 58). The checks by hand are open.
+
+What the slice added:
+
+- `TrayRules.cs` holds the close rule. A close hides the window only if the user closed it, the app is not quitting, and the setting `closeToTray` is on. Windows shutdown, Task Manager end task, and application exit close the window. A missing setting or a value that is not a boolean counts as on, the default of the Electron app.
+- `Tray.cs` shows the tray icon with the menu of `desktop/src/tray.ts`: **Open chalk**, **Switch server…**, and **Quit chalk**. A left click shows the window. The icon is the embedded `chalk.ico` at the small icon size, because a scaled `ExtractAssociatedIcon` is blurry. The update entries come in slice 151-9.
+- `ShellContext.cs` hides a window on close as `TrayRules` says, and it ignores the closes that `Render` makes. It restores a minimized window with `ShowWindow` and `SW_RESTORE`, so that a maximized window stays maximized, and then it calls `SetForegroundWindow`. `ExitThreadCore` removes the tray icon, because the icon otherwise stays in the notification area until the mouse passes over it. The app now exits on **Quit chalk**, or on a close when the setting is off.
+- `ServerForm.cs` has a check box with the label of the Electron picker page: "keep chalk running in the tray when the window is closed". `AppModel.CloseToTray` stores it in the settings.
+- `SingleInstance.cs` allows one app for each user session. It uses a mutex in the `Local\` namespace. A second start connects to a named pipe and writes one byte. The pipe name includes the session id, because pipe names are machine-wide. Both sides use `PipeOptions.CurrentUserOnly`, so the client refuses a pipe that another user created. Before it writes, the second process calls `AllowSetForegroundWindow` with the process id of the pipe server, so that the running app can take the foreground. The running app shows the window only after it reads the byte.
+- `bridge.js` has a `keydown` listener for Ctrl+Shift+S. It runs in the capture phase at document creation, before the page scripts. It accepts only trusted events. It tests `e.code` for `KeyS`, the physical key, so the layout does not matter. It stops the event and sends the `switchServer` request. The Mac app has the same shortcut (Cmd+Shift+S).
+
+Rejected: `Form.ProcessCmdKey` for the shortcut. The WinForms WebView2 control does not pass Ctrl+Shift+S to it, and `ProcessCmdKey` never ran in the measurement.
+
+Measured on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual machine:
+
+- A step script in the desktop session posted `WM_SYSCOMMAND` with `SC_CLOSE`, which the close button sends. The window hid and the process kept running.
+- A second start of `chalk.exe` left one process and showed the window again in the foreground.
+- A `WM_CLOSE` from another process (`Process.CloseMainWindow`) arrives as `TaskManagerClosing`, and the app quits, as the End task command of Task Manager needs.
+- Ctrl+Shift+S, sent through the DevTools protocol, closed the page window and showed the server screen. `SendKeys` does not work as a test for it, because it sends no scan code and the page sees an empty `e.code`.
+
+Open, by hand with the owner:
+
+- The tray menu (**Open chalk**, **Switch server…**, **Quit chalk**) and a left click.
+- The check box.
+- Ctrl+Shift+S on the real keyboard.
+- The second start from the Start menu or Explorer while another app has the foreground. The automated test cannot give the second process the right to take the foreground.
 
 ## Paperwork
 

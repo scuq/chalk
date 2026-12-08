@@ -1,4 +1,5 @@
 // 151-1: the entry point. It checks for the WebView2 runtime and starts the shell.
+// 151-3: it first claims the single instance.
 using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
 
@@ -14,6 +15,13 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        // Claim first. A second start signals the running app and exits before it does anything else.
+        using var instance = SingleInstance.Claim();
+        if (instance is null)
+        {
+            SingleInstance.SignalRunning();
+            return;
+        }
         if (!RuntimePresent())
         {
             var choice = MessageBox.Show(
@@ -27,7 +35,7 @@ internal static class Program
             return;
         }
         var model = new AppModel(new JsonSettingsStore(AppPaths.Settings));
-        Application.Run(new ShellContext(model));
+        Application.Run(new ShellContext(model, instance));
     }
 
     /// <summary>
