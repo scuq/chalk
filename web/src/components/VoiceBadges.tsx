@@ -92,26 +92,23 @@ export function ScreenIcon() {
   );
 }
 
-// 133-17: audio only. A blindfolded ninja: a head, a blindfold band across
-// the eyes, two knot tails on the right, and a mouth. The call tile of a
-// person without video shows it.
+// 133-17: audio only. A filled silhouette of an anonymous agent: a fedora
+// with a hat band and a wide brim, a face with dark glasses, and a coat with
+// lapels. The call tile of a person without video shows it.
 export function AudioOnlyIcon() {
   return (
     <svg
       class="chalk-voice-audio-only-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      viewBox="0 0 128 128"
+      fill="currentColor"
+      fill-rule="evenodd"
       aria-label="audio only"
       role="img"
     >
-      <circle cx="12" cy="12" r="8.5" />
-      <rect x="3" y="8" width="18" height="6" rx="1.5" fill="currentColor" stroke="none" />
-      <path d="M20 9.5 L23 7.5 M20 12.5 L23 15" />
-      <path d="M10 17 Q12 18 14 17" />
+      <path d="M32 43 L40 17 Q43 11 50 15 L64 21 L78 15 Q85 11 88 17 L96 43Z M36 32 L34 38 Q64 43 94 38 L92 32 Q64 37 36 32Z" />
+      <path d="M13 44 Q64 50 115 44 Q122 48 115 53 Q64 66 13 53 Q6 48 13 44Z" />
+      <path d="M33 59 Q64 65 95 59 L91 78 Q86 91 64 98 Q42 91 37 78Z M39 65 L59 67 L57 76 L44 74Z M69 67 L89 65 L84 74 L71 76Z" />
+      <path d="M10 114 L15 103 L35 85 L64 107 L93 85 L113 103 L118 114Z M35 93 L48 109 L55 109Z M93 93 L80 109 L73 109Z" />
     </svg>
   );
 }

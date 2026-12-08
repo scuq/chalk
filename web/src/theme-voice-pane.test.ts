@@ -92,7 +92,7 @@ test("the call stage clips instead of spilling over its controls", () => {
   );
 });
 
-test("133-17: audio-only people get a full-size black grid tile with their name and an icon", async () => {
+test("133-17: audio-only people get a full-size black grid tile with an icon and the name only in the label", async () => {
   const { readFileSync } = await import("node:fs");
   const { join, resolve } = await import("node:path");
   const css = readFileSync(join(resolve(process.cwd(), "src"), "theme.css"), "utf8");
@@ -100,11 +100,11 @@ test("133-17: audio-only people get a full-size black grid tile with their name 
   const face = block(".chalk-voice-audio-only");
   assert.match(face, /background:\s*#000/);
   assert.match(face, /color:\s*#fff/);
-  // The name of a grid tile scales with the tile.
-  // The rule must come after the monogram rule, so the 44px of that rule does not push the name under the label.
+  // The icon of a grid tile scales with the tile. The bottom padding keeps the face above the label.
   const gridFace = block(".chalk-voice-peer--grid .chalk-voice-audio-only");
-  assert.match(gridFace, /font-size:\s*clamp\([^;]*cqi[^;]*\)/);
   assert.match(gridFace, /padding-bottom:/);
+  assert.match(block(".chalk-voice-peer--grid .chalk-voice-audio-only-icon"), /width:\s*clamp\([^;]*cqi[^;]*\)/);
+  assert.doesNotMatch(css, /chalk-voice-audio-only-name/, "the name is in the label only");
   assert.ok(css.indexOf(".chalk-voice-peer--grid .chalk-voice-audio-only {") > css.indexOf(".chalk-voice-peer--grid .chalk-voice-avatar {"), "the grid face rule comes after the monogram rule");
   assert.match(block(".chalk-voice-peer--grid"), /aspect-ratio:\s*16 \/ 9/);
   assert.match(block(".chalk-voice-videos"), /grid-template-columns:\s*repeat\(var\(--voice-video-cols/);
@@ -113,6 +113,9 @@ test("133-17: audio-only people get a full-size black grid tile with their name 
   assert.match(panel, /\{mediaTiles\.map\(\(t\) => \(\s*<StagePeer[^>]*?\bgrid\b/);
   assert.doesNotMatch(panel, /\bcard\b\s*[,?:]|chalk-voice-cards/, "StagePeer has no card mode");
   assert.match(panel, /\(big \|\| grid\) && !pref\?\.muted/, "the volume slider rides grid tiles now");
+  assert.doesNotMatch(panel, /chalk-voice-audio-only-name/, "the face shows no name");
+  const badges = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceBadges.tsx"), "utf8");
+  assert.match(badges, /class="chalk-voice-audio-only-icon"\s+viewBox="0 0 128 128"/);
 });
 
 test("133-10: the scratchpad explains itself when empty and keeps a one-line caption otherwise", async () => {

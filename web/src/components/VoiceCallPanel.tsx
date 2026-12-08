@@ -573,8 +573,6 @@ export function VoiceCallPanel({
                       onPopOut={popOutFor(t)}
                       poppedOut={isOut(t)}
                       snap={snap}
-                      channel={channel}
-                      selfUserID={selfUserID}
                     />
                   ))}
                 </div>
@@ -600,8 +598,6 @@ export function VoiceCallPanel({
                     onPopOut={popOutFor(t)}
                     poppedOut={isOut(t)}
                     snap={snap}
-                    channel={channel}
-                    selfUserID={selfUserID}
                   />
                 ))}
                 {Array.from({ length: grid.dummies }, (_, i) => (
@@ -626,8 +622,6 @@ export function VoiceCallPanel({
                       onPopOut={popOutFor(focused)}
                       poppedOut={isOut(focused)}
                       snap={snap}
-                      channel={channel}
-                      selfUserID={selfUserID}
                     />
                   </div>
                 )}
@@ -643,8 +637,6 @@ export function VoiceCallPanel({
                         onPopOut={popOutFor(t)}
                         poppedOut={isOut(t)}
                         snap={snap}
-                        channel={channel}
-                        selfUserID={selfUserID}
                       />
                     ))}
                   </div>
@@ -958,8 +950,6 @@ function StagePeer({
   onPopOut,
   poppedOut,
   snap,
-  channel,
-  selfUserID,
 }: {
   tile: StageTile;
   label: string;
@@ -979,8 +969,6 @@ function StagePeer({
   /** This tile already has a window open; the button puts it back. */
   poppedOut?: boolean;
   snap: VoiceSessionSnap;
-  channel: ChannelSummary;
-  selfUserID: string;
 }) {
   // 96-3: a screen tile now has prefs of its own (the share's program audio),
   // so it reads the same row -- just the other pair of fields.
@@ -988,7 +976,6 @@ function StagePeer({
   const screenMuted = !!pref?.screenMuted;
   const screenVolume = pref?.screenVolume ?? 1;
   const shownLabel = tile.isScreen ? `${label} — screen` : label;
-  const shownName = label === "you" ? `${handleForSelf(channel, selfUserID)} (you)` : shownLabel;
   // 63-2: green dot = sound arriving from this tile right now. Camera tiles
   // only (a share's audio, when any, belongs to the person's camera tile);
   // self runs off the transmit gate -- the honest "what others hear".
@@ -1029,10 +1016,10 @@ function StagePeer({
       {tile.stream && !poppedOut ? (
         <>
           <VideoSurface stream={tile.stream} mirrored={tile.isSelf && !tile.isScreen} />
-          {!tile.hasLiveVideo && <AudioOnlyFace name={shownName} overlay />}
+          {!tile.hasLiveVideo && <AudioOnlyFace overlay />}
         </>
       ) : (
-        <AudioOnlyFace name={shownName} />
+        <AudioOnlyFace />
       )}
       {poppedOut && (
         <span class="chalk-voice-peer-out" data-testid="voice-tile-out" title={`${shownLabel} is showing in its own window`}>
@@ -1357,12 +1344,12 @@ function ExpandedTile({
 }
 
 /**
- * 133-17: the face of a tile without live video. It shows a black background,
- * the audio-only icon, and the name under it. The strip tile hides the name,
- * because its label carries the name. With `overlay`, the face sits over a
- * video surface that has no live video.
+ * 133-17: the face of a tile without live video. It shows a black background
+ * and the audio-only icon. It shows no name, because the label of the tile
+ * carries the name. With `overlay`, the face sits over a video surface that
+ * has no live video.
  */
-function AudioOnlyFace({ name, overlay }: { name: string; overlay?: boolean }) {
+function AudioOnlyFace({ overlay }: { overlay?: boolean }) {
   return (
     <div
       class={"chalk-voice-avatar chalk-voice-audio-only" + (overlay ? " chalk-voice-avatar--overlay" : "")}
@@ -1370,18 +1357,8 @@ function AudioOnlyFace({ name, overlay }: { name: string; overlay?: boolean }) {
       aria-hidden="true"
     >
       <AudioOnlyIcon />
-      <span class="chalk-voice-audio-only-name">{name}</span>
     </div>
   );
-}
-
-/**
- * Returns the handle of the user `selfUserID` in `channel`, or "y" if the
- * channel has no such member. The self tile shows it as "<handle> (you)".
- */
-function handleForSelf(channel: ChannelSummary, selfUserID: string): string {
-  const m = (channel.members ?? []).find((x) => x.userID === selfUserID);
-  return m?.handle || "y";
 }
 
 function VideoSurface({ stream, mirrored }: { stream: MediaStream; mirrored?: boolean }) {

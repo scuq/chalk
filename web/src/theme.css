@@ -8435,27 +8435,16 @@ body.chalk-resizing-y .chalk-composer-resizer {
 }
 
 /* 133-17: the face of a tile without live video. It has a black background
-   and a white icon, with the name under it. The strip tile hides the name. */
+   and a white icon. The label of the tile shows the name. */
 .chalk-voice-audio-only {
   flex-direction: column;
-  gap: var(--chalk-s2);
   background: #000;
   color: #fff;
-  font-size: calc(16px * var(--chalk-font-scale));
 }
 .chalk-voice-audio-only-icon {
   width: 48px;
   height: 48px;
   flex: none;
-}
-.chalk-voice-audio-only-name {
-  max-width: 90%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chalk-voice-peer--big .chalk-voice-audio-only {
-  font-size: calc(22px * var(--chalk-font-scale));
 }
 .chalk-voice-peer--big .chalk-voice-audio-only-icon {
   width: 80px;
@@ -8465,19 +8454,10 @@ body.chalk-resizing-y .chalk-composer-resizer {
   width: 24px;
   height: 24px;
 }
-.chalk-voice-peer--strip .chalk-voice-audio-only-name {
-  display: none;
-}
-/* 133-17: in a grid tile, the name and the icon scale with the width of the tile.
+/* 133-17: in a grid tile, the icon scales with the width of the tile.
    The tile is a container with a 16 / 9 ratio, so its height follows its width.
-   The face has the class chalk-voice-avatar too, and the rule above for
-   .chalk-voice-peer--grid .chalk-voice-avatar is more specific than
-   .chalk-voice-audio-only, so the name kept 44px and ran under the label and
-   the volume slider of a small tile. These rules have the same specificity as
-   that rule and come after it, so they win.
    The bottom padding keeps the face above the label. */
 .chalk-voice-peer--grid .chalk-voice-audio-only {
-  font-size: clamp(calc(16px * var(--chalk-font-scale)), 7cqi, calc(44px * var(--chalk-font-scale)));
   padding-bottom: calc(36px * var(--chalk-font-scale));
 }
 .chalk-voice-peer--grid .chalk-voice-audio-only-icon {

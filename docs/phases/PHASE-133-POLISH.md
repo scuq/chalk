@@ -1049,12 +1049,14 @@ Rejected:
   modes, every person sits in one `.chalk-voice-videos` grid as a 16:9
   `StagePeer grid` tile. Cameras come first, then the people without video
   (`mediaTiles`). A tile without live video shows `AudioOnlyFace`. It has a
-  black background, the white `AudioOnlyIcon` (a blindfolded ninja: a head,
-  a blindfold band across the eyes, two knot tails, and a mouth, drawn by
-  the owner), and the name under it. The self tile reads "<handle>
-  (you)". The strip tile hides the name, because its label carries it. The
-  face replaces the profile picture (112-4) and the monogram on call tiles,
-  so `VoiceCallPanel` no longer takes `avatars` or `attachmentController`.
+  black background and the white `AudioOnlyIcon` (a filled silhouette of an
+  anonymous agent: a fedora with a hat band and a wide brim, a face with dark
+  glasses, and a coat with lapels). The face shows no name, because the
+  label of the tile carries it. `AudioOnlyFace` takes only `overlay`, and
+  `StagePeer` no longer takes `channel` or `selfUserID`. In a grid tile, the
+  icon size follows the tile width, and the face keeps a bottom padding so
+  the icon stays above the label. The face replaces the profile picture
+  (112-4) and the monogram on call tiles, so `VoiceCallPanel` no longer takes `avatars` or `attachmentController`.
   The volume slider and the share-volume slider are on the big tile and on
   grid tiles, on a row of their own in the label. An all-audio call needs
   this, because the spotlight needs live video. Rejected: the compact card of
@@ -1146,8 +1148,9 @@ or a selected row in a theme that the sweep covered.
 Open after 133-17:
 
 - Join a voice room with no camera on. Each person must have a full-size 16:9
-  black tile with the audio-only icon and the name under it.
-- Look at the self tile. It must read "<handle> (you)".
+  black tile with the audio-only icon. The label of the tile must show the
+  name.
+- Make a grid tile small. The icon must stay above the label.
 - Move the volume slider of one person. It must sit on its own row in the
   label of the tile.
 - Turn on one camera. The camera tile must come first, and the audio-only
