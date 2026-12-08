@@ -28,6 +28,12 @@ internal static partial class ShellBridge
     /// <summary>Returns the JSON message {idle: {idleMs, locked}}. It has no id, and bridge.js forwards it to the subscribers of chalkDesktop.idle.</summary>
     public static string IdlePush(IdleState state) => JsonSerializer.Serialize(new { idle = state.ToPage() });
 
+    /// <summary>The name of the handler for the sound devices. The member chalkDesktop.audio uses it.</summary>
+    public const string AudioHandler = "chalkAudio";
+
+    /// <summary>Returns the JSON message {audio: {capture, render}}. It has no id, and bridge.js forwards it to the subscribers of chalkDesktop.audio.</summary>
+    public static string AudioPush(AudioState state) => JsonSerializer.Serialize(new { audio = state.ToPage() });
+
     [GeneratedRegex("[^A-Za-z0-9.]")]
     private static partial Regex NotVersionChar();
 
@@ -58,10 +64,12 @@ internal static partial class ShellBridge
     /// The request {handler: "chalkBadge", body: {op: "badge", count: n}}, with an integer n, gets the reply true and the action Badge.
     /// The outcome then holds n limited by Badge.Clamp in Count.
     /// The request {handler: "chalkIdle", body: {op: "get"}} gets the reply {idleMs, locked} from readIdle.
+    /// The request {handler: "chalkAudio", body: {op: "get"}} gets the reply {capture, render} from readAudio.
     /// All other requests get the error "unknown request".
     /// </summary>
     /// <param name="readIdle">Returns the idle state now. If it is null, the request for the idle state is an unknown request.</param>
-    public static BridgeOutcome Handle(string json, string? source, string serverOrigin, Func<IdleState>? readIdle = null)
+    /// <param name="readAudio">Returns the default sound devices now. If it is null, the request for the sound devices is an unknown request.</param>
+    public static BridgeOutcome Handle(string json, string? source, string serverOrigin, Func<IdleState>? readIdle = null, Func<AudioState>? readAudio = null)
     {
         long id;
         string? handler;
@@ -108,6 +116,10 @@ internal static partial class ShellBridge
         if (handler == IdleHandler && operation == "get" && readIdle is not null)
         {
             return new(Reply(id, readIdle().ToPage()), ShellAction.None);
+        }
+        if (handler == AudioHandler && operation == "get" && readAudio is not null)
+        {
+            return new(Reply(id, readAudio().ToPage()), ShellAction.None);
         }
         return new(Error(id, "unknown request"), ShellAction.None);
     }

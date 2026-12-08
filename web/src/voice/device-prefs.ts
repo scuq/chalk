@@ -21,6 +21,7 @@
 // set.
 
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { readDesktopAudio, watchDesktopAudio, type DesktopAudioState } from "./desktop-audio";
 
 export interface DevicePrefs {
   /** "" means the system default camera, whatever it happens to be today. */
@@ -218,8 +219,31 @@ export function useMediaDevices(): MediaDeviceLists {
     if (!navigator.mediaDevices) return;
     void refresh();
     navigator.mediaDevices.addEventListener("devicechange", refresh);
-    return () => navigator.mediaDevices.removeEventListener("devicechange", refresh);
+    // 151-4b: in the Windows app, a change that the shell reports refreshes the lists too.
+    const nativeOff = watchDesktopAudio(() => void refresh());
+    return () => {
+      navigator.mediaDevices.removeEventListener("devicechange", refresh);
+      nativeOff?.();
+    };
   }, [refresh]);
 
   return devices;
+}
+
+/**
+ * useDesktopAudio returns the Windows default sound devices, and keeps them current.
+ * It returns null outside the Windows app, and until the shell answers.
+ */
+export function useDesktopAudio(): DesktopAudioState | null {
+  const [state, setState] = useState<DesktopAudioState | null>(null);
+  useEffect(() => {
+    let live = true;
+    const off = watchDesktopAudio((_, next) => setState(next));
+    if (off) void readDesktopAudio().then((s) => live && s && setState((cur) => cur ?? s));
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, []);
+  return state;
 }

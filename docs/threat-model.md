@@ -478,8 +478,8 @@ gated on a signature, not on where the bytes came from:
   because the release certificate is self-signed. If the running app is
   unsigned, only the signed sums gate the update. The owner set
   `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` on 8 December 2026. The
-  first release that the job `native-windows` signs starts the signer check
-  for every later update. The job has not run on GitHub yet. A new signing
+  job `native-windows` signed both exes of v0.15.0, and this started the
+  signer check for every later update. A new signing
   certificate means that users install that release by hand once. The overrides
   `CHALK_UPDATE_API`, `CHALK_UPDATE_BASE`, and `CHALK_UPDATE_KEY` exist in
   Debug builds only. A Release build does not contain them, so they cannot

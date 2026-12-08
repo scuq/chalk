@@ -19,6 +19,8 @@ internal sealed class ShellContext : ApplicationContext
     private readonly ShellHooks hooks;
     // One idle clock for the app. Each change pushes the state to the page window.
     private readonly SystemIdle idle = new();
+    // 151-4b: one reader of the sound devices. It needs the UI context, so the constructor creates it.
+    private readonly SystemAudio audio;
     // The claim is kept so the hand-over can release it before the new process starts.
     private readonly SingleInstance? instance;
     // 151-9: the updater. It adds its entries to the tray menu.
@@ -42,8 +44,10 @@ internal sealed class ShellContext : ApplicationContext
         }
         var ui = SynchronizationContext.Current!;
         tray = new Tray(ShowWindow, SwitchServer, Quit);
-        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, idle.Read, ui, Quit);
+        audio = new SystemAudio(ui);
+        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, idle.Read, audio.Read, ui, Quit);
         idle.Changed += () => mainForm?.PushIdle(idle.Read());
+        audio.Changed += () => mainForm?.PushAudio(audio.Read());
         model.Changed += Render;
         Render();
         this.instance = instance;
@@ -188,6 +192,8 @@ internal sealed class ShellContext : ApplicationContext
         overlay.Dispose();
         // The idle clock owns a window and a timer. Dispose them at exit.
         idle.Dispose();
+        // 151-4b: the sound device reader owns a COM notification callback and a timer. Dispose them at exit.
+        audio.Dispose();
         // The updater owns a timer and an HTTP client. Dispose them at exit.
         updates.Dispose();
         base.ExitThreadCore();
@@ -218,7 +224,7 @@ internal sealed class ShellContext : ApplicationContext
 }
 
 /// <summary>
-/// What a page window can ask of the shell: show the window, set the badge count, show or close toasts, and read the idle state.
+/// What a page window can ask of the shell: show the window, set the badge count, show or close toasts, and read the idle state and the sound devices.
 /// Quit does what the tray item Quit does. Ui is the UI synchronization context, for callbacks that come from other threads.
 /// </summary>
-internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, Func<IdleState> ReadIdle, SynchronizationContext Ui, Action Quit);
+internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, Func<IdleState> ReadIdle, Func<AudioState> ReadAudio, SynchronizationContext Ui, Action Quit);

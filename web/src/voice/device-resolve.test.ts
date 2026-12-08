@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { resolveDeviceId } from "./device-resolve";
+import { micSwapNeeded, resolveDeviceId } from "./device-resolve";
 
 const DEVICES = [
   { deviceId: "id-internal", label: "MacBook Pro Microphone" },
@@ -40,4 +40,18 @@ test("duplicate labels resolve to the first match", () => {
 
 test("empty device list (enumeration denied) falls back to default", () => {
   assert.equal(resolveDeviceId("id-airpods", "scuq's AirPods Pro", []), "");
+});
+
+// 151-4b: the device watch's decision, including the moved Windows role.
+test("the swap decision", () => {
+  // The saved device resolves elsewhere.
+  assert.equal(micSwapNeeded("id-airpods", "id-internal", true, false), true);
+  // The saved device is the captured one.
+  assert.equal(micSwapNeeded("id-airpods", "id-airpods", true, false), false);
+  // The system default with the captured device still present: no swap without a moved role.
+  assert.equal(micSwapNeeded("", "id-internal", true, false), false);
+  assert.equal(micSwapNeeded("", "id-internal", true, true), true);
+  // The captured device is gone.
+  assert.equal(micSwapNeeded("", "id-internal", false, false), true);
+  assert.equal(micSwapNeeded("", null, false, false), true);
 });

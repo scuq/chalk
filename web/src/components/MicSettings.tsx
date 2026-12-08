@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { MAX_GAIN, MAX_HOLD_MS, MIN_GAIN, useMicPrefs, type MicPrefs } from "../voice/mic-prefs";
 import { MicChain } from "../voice/mic-chain";
 import { resolveDeviceId } from "../voice/device-resolve";
+import { markedLabel, roleMarks, windowsDefaultHint, type AudioRoles } from "../voice/desktop-audio";
 import { describeMediaError } from "../voice/call";
 import { copyVoiceReport } from "../voice/call-report";
 import { useNativeCalls } from "../voice/native-support";
@@ -31,6 +32,7 @@ import { METER_FLOOR_DB, dbLabel, meterPos, meterRms, rmsToDb } from "../voice/m
 import {
   canChooseOutput,
   useDevicePrefs,
+  useDesktopAudio,
   useMediaDevices,
   type DevicePrefs,
 } from "../voice/device-prefs";
@@ -429,6 +431,7 @@ function DeviceSelect({
   onChange,
   testId,
   alwaysShow,
+  roles,
 }: {
   id: string;
   label: string;
@@ -438,6 +441,8 @@ function DeviceSelect({
   onChange: (deviceId: string) => void;
   testId: string;
   alwaysShow?: boolean;
+  /** 151-4b: the Windows default devices of this flow. The options then name the Windows roles. */
+  roles?: AudioRoles | null;
 }) {
   if (!alwaysShow && devices.length < 2 && !value) return null;
   return (
@@ -455,10 +460,15 @@ function DeviceSelect({
         <option value="">system default</option>
         {devices.map((d, i) => (
           <option value={d.deviceId} key={d.deviceId}>
-            {d.label || `${fallbackName} ${i + 1}`}
+            {markedLabel(d.label || `${fallbackName} ${i + 1}`, roleMarks(d, roles ?? null))}
           </option>
         ))}
       </select>
+      {windowsDefaultHint(roles ?? null) && (
+        <p class="chalk-profile-hint" data-testid={`${testId}-windows-default`}>
+          {windowsDefaultHint(roles ?? null)}
+        </p>
+      )}
     </div>
   );
 }
@@ -686,6 +696,7 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
   useEffect(() => voiceSession.subscribe(() => setInCall(voiceSession.snap().phase !== "idle")), []);
   const [dev, setDev] = useDevicePrefs();
   const devices = useMediaDevices();
+  const windowsAudio = useDesktopAudio();
 
   // Labels are empty until mic permission has been granted at least once, so
   // an un-permitted browser shows a list of anonymous "microphone 2" entries.
@@ -713,6 +724,7 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               })
             }
             testId="mic-device"
+            roles={windowsAudio?.capture}
             // The one picker that shows even with a single microphone: it is the
             // first thing anyone looks for when nobody can hear them, and a browser
             // that has not been given permission yet reports one anonymous entry.
@@ -730,6 +742,7 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               value={dev.outputId}
               onChange={(outputId) => setDev({ outputId })}
               testId="output-device"
+              roles={windowsAudio?.render}
             />
           )}
 

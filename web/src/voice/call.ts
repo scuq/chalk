@@ -147,7 +147,8 @@ import { cameraChanged, cameraConstraints, loadDevicePrefs, type DevicePrefs } f
 import { VoiceDiagRing, describePair } from "./diag";
 export type { VoiceDiagEvent } from "./diag";
 import { SpeakingTracker, SPEAKING_POLL_MS } from "./speaking";
-import { listAudioInputs, resolveDeviceId } from "./device-resolve";
+import { listAudioInputs, micSwapNeeded, resolveDeviceId } from "./device-resolve";
+import { micRoleMoved, watchDesktopAudio } from "./desktop-audio";
 
 // ---- knobs (30-8: video caps are DYNAMIC -- see ./adaptive) ----------------
 //
@@ -462,6 +463,8 @@ export class VoiceCall implements CallEngine {
   private deviceWatchOff: (() => void) | null = null;
   private deviceWatchTimer: number | null = null;
   private micSwitching = false;
+  /** 151-4b: the Windows role that the saved mic follows moved to another device since the last tick. */
+  private micRoleMoved = false;
   /** 103-2: a camera reopen (off -> on) in flight; a second "on" waits for it. */
   private cameraReopening = false;
   /** 63-3: the fallback notice raised at join when the chosen mic was absent,
@@ -1841,9 +1844,17 @@ export class VoiceCall implements CallEngine {
   //
   // The settle delay coalesces the burst of events one device can fire
   // (AirPods register input and output separately).
+  //
+  // 151-4b: the Windows app has a shell that reports each change of the
+  // Windows sound devices. A report runs the same tick, after the same settle delay.
+  // A saved mic of "" or "default" follows the Windows default device.
+  // A saved mic of "communications" follows the Windows communications device.
+  // If the followed device changes during a call, the tick captures the mic again,
+  // although the old device is still present.
+  // On macOS and in browsers, the sentence about the OS default above still holds.
 
   private startDeviceWatch(): void {
-    if (this.deviceWatchOff || !navigator.mediaDevices?.addEventListener) return;
+    if (this.deviceWatchOff) return;
     const onChange = () => {
       if (this.deviceWatchTimer !== null) window.clearTimeout(this.deviceWatchTimer);
       this.deviceWatchTimer = window.setTimeout(() => {
@@ -1851,9 +1862,17 @@ export class VoiceCall implements CallEngine {
         void this.deviceChangeTick();
       }, DEVICE_SETTLE_MS);
     };
-    navigator.mediaDevices.addEventListener("devicechange", onChange);
-    this.deviceWatchOff = () =>
-      navigator.mediaDevices.removeEventListener("devicechange", onChange);
+    const media = typeof navigator.mediaDevices?.addEventListener === "function" ? navigator.mediaDevices : null;
+    media?.addEventListener("devicechange", onChange);
+    const nativeOff = watchDesktopAudio((prev, next) => {
+      if (micRoleMoved(prev, next, this.micPrefs.deviceId)) this.micRoleMoved = true;
+      onChange();
+    });
+    if (!media && !nativeOff) return;
+    this.deviceWatchOff = () => {
+      media?.removeEventListener("devicechange", onChange);
+      nativeOff?.();
+    };
   }
 
   private stopDeviceWatch(): void {
@@ -1861,10 +1880,13 @@ export class VoiceCall implements CallEngine {
     this.deviceWatchOff = null;
     if (this.deviceWatchTimer !== null) window.clearTimeout(this.deviceWatchTimer);
     this.deviceWatchTimer = null;
+    this.micRoleMoved = false;
   }
 
   private async deviceChangeTick(): Promise<void> {
     if (this.closed || !this.joined || !this.micChain || this.micSwitching) return;
+    const roleMoved = this.micRoleMoved;
+    this.micRoleMoved = false;
     const prefs = this.micPrefs;
     const inputs = await listAudioInputs();
     const current = this.micChain.currentDeviceId();
@@ -1873,12 +1895,15 @@ export class VoiceCall implements CallEngine {
     // Switch when the chosen device resolves somewhere new, or when the
     // device being captured is gone (then even target="" helps: recapturing
     // the default restores audio a dead mic silently stopped delivering).
-    if (!((target !== "" && target !== current) || !currentPresent)) return;
+    // A moved Windows role counts too: the default is now another device that is plugged in.
+    if (!micSwapNeeded(target, current, currentPresent, roleMoved)) return;
     this.micSwitching = true;
     try {
       await this.micChain.recapture(prefs);
       const now = this.micChain.currentDeviceId();
-      this.diag(`devicechange: mic recaptured (now=${now ?? "?"}, target=${target || "default"})`);
+      this.diag(
+        `devicechange: mic recaptured (now=${now ?? "?"}, target=${target || "default"}${roleMoved ? ", windows role moved" : ""})`,
+      );
       // The chosen mic is back and captured: the join-time fallback notice
       // would otherwise sit on screen for the rest of the call.
       if (this.micFallbackNotice !== null && target !== "" && now === target) {

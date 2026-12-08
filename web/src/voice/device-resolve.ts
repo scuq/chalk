@@ -38,6 +38,16 @@ export function resolveDeviceId(savedId: string, savedLabel: string, devices: De
 }
 
 /**
+ * micSwapNeeded decides whether the device watch captures the mic again.
+ * It is true when the saved choice resolves to a device other than the captured one,
+ * when the captured device is gone, or when the Windows role that the saved choice follows moved (151-4b).
+ * A target of "" never counts as a new device, because "" means "whatever the default is".
+ */
+export function micSwapNeeded(target: string, current: string | null, currentPresent: boolean, roleMoved: boolean): boolean {
+  return (target !== "" && target !== current) || !currentPresent || roleMoved;
+}
+
+/**
  * resolveMicPrefs returns prefs with deviceId mapped onto the current device
  * list (see resolveDeviceId), ready for micConstraints. Never persisted --
  * the stored pair stays as picked, so the label keeps re-resolving in every

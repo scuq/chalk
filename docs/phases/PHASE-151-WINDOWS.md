@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, and 151-10 are built in code. The rehearsal release from a real tag is open.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10 (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal release from a real tag is open (see "Open: release hold"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-4b, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, 151-10, and 151-11 are built in code. Version v0.15.0 shipped the native app on 8 December 2026. The rehearsal of the update paths is open.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10, and 138 at 151-4b (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. The owner checked slice 151-3 by hand on 8 December 2026, and a probe closed the last open check (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, and the job `native-windows` ran on GitHub for the release v0.15.0 (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal of the update paths is open (see "Open: rehearsal"). Slice 151-4b measured the sound devices in the virtual machine, and the checks on real hardware are open (see "Result of 151-4b"). Slice 151-11 removed the `win32` code from `desktop/` (see "Result of 151-11").
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -151,6 +151,7 @@ The web client gets three changes in slice 151-4b:
 
 If slice 151-1 shows the phase 122 problem in WebView2 (a new mic works only after a restart), the shell sets `--disable-features=AudioServiceSandbox` through `CoreWebView2EnvironmentOptions.AdditionalBrowserArguments`.
 This is the 122-2 fix, and it applies only if the test shows the problem.
+The test did not show the problem, and the shell has no such switch (see "Result of 151-4b").
 The shell has no fix for a capture that Chromium refuses.
 It only gives the page a signal that is more reliable than `devicechange`.
 
@@ -196,21 +197,21 @@ Slices 151-6b, 151-6d, and 151-6e change only the web client, so they have a bul
 | --- | --- | --- |
 | 151-1 | The project, the server screen, a bare WebView2 window, and the measurement. This file, the `#windows` line in `docs/tags.md`, the row in `docs/phase-log.md`, and `windows/.gitignore`. | built, one checklist item open (a redirect) |
 | 151-2 | `bridge.js`, the `chalkDesktop` mark, `chalkShell`, the link rules, permissions, page recovery, downloads, window memory, zoom, and the `ios-shell.ts` prefix. | built, checked by an automated probe on 8 December 2026 |
-| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe and by the owner on 8 December 2026, one check open |
+| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe and by the owner on 8 December 2026, all checks closed |
 | 151-3b | The server screen as an HTML page in WebView2, with the design of the Mac server screen. It replaces the WinForms controls of 151-1 and 151-3. | built, checked by an automated probe on 8 December 2026, accepted by the owner |
 | 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | built, checked by a probe in the virtual machine, three signals open |
-| 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
+| 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. The `AudioServiceSandbox` switch was planned for the case that 151-1 showed the problem, and the measurement showed that it is not needed. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also took three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | built and measured in the virtual machine on 8 December 2026, the checks on real hardware are open |
 | 151-5 | Toasts from the `NotificationReceived` event of WebView2, the Start menu shortcut, and the taskbar badge. | built, checked by an automated probe and by the owner on 8 December 2026, two checks open |
 | 151-6 | Child windows for the call pop-out, `documentPictureInPicture` switched off in WebView2, and a check of the screen share picker and system audio. | built, checked by a probe and by the owner on 8 December 2026 |
 | 151-6b | A web fix found in 151-6. The clock of the camera pump and of the mic gate runs in a worker, because a hidden page throttles window timers. | built, measured, one check open (a peer) |
 | 151-6c | A minimal frame for the child window. It has no title bar, a move strip, resize from all edges, square corners, an edge in the theme color, and a close button. | built, measured, checked by the owner on 8 December 2026 |
 | 151-6d | A web fix found in 151-6. The "pop out all" window opens at the size of its tiles, not at 80% of the screen. | built, checked by the owner on 8 December 2026 |
 | 151-6e | A web change found in 151-6. The camera settings show where the background blur runs. The stop preview button stays inside the voice & video dialog in a narrow window. | built, checked by the owner in the Windows app |
-| 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. The slice also removes the Electron Windows build from the release, which the plan had in 151-10. | built, package script measured in the virtual machine, the job has not run on GitHub |
+| 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. The slice also removes the Electron Windows build from the release, which the plan had in 151-10. | built, package script measured in the virtual machine, the job ran on GitHub for v0.15.0 |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | built, 125 tests pass in the virtual machine |
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | built, checked in the virtual machine with a fake release, the rehearsal is open |
 | 151-10 | The parity review and three closed gaps: the start server, the return to the server screen, and fullscreen with Ctrl+Q and saved window placement. Also the README text, CHANGELOG, and open items. | built in code, measured in the virtual machine. The rehearsal release from a real tag is open. It is the last step before the first native release |
-| 151-11 | Removal of the `win32` code in `desktop/`, after one release cycle. | not started |
+| 151-11 | Removal of the `win32` code in `desktop/`. The plan said to do it after one release cycle. The owner decided to do it right after v0.15.0. | built on 8 December 2026 |
 
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
 
@@ -230,7 +231,7 @@ The Electron app has no native sound-device signal either, because both apps use
 Slice 151-4b therefore adds a new capability, and parity does not need it.
 
 The first release that replaces Electron needs slices 151-3 to 151-9 done. They are done.
-Slice 151-7 broke this order on purpose, and slice 151-9 closed the gap (see "Open: release hold").
+Slice 151-7 broke this order on purpose, and slice 151-9 closed the gap (see "Open: rehearsal").
 The native app must update itself, and it must keep the tray, idle detection, notifications, badge, and call pop-out that the Electron app has.
 
 Commit messages are `phase 151-<slice>: <summary>`. The owner commits.
@@ -281,8 +282,8 @@ Open, by hand with the owner:
 3. Join a call with microphone and camera. Done. An automated probe checked audio and receive on 8 December 2026, and the owner checked the camera of the Windows side by hand. See "Result of 151-2".
 4. Share the screen. Done.
 5. Moved to slice 151-4b: select an output device in the call settings.
-6. Moved to slice 151-4b: record if `devicechange` fires on a hot-plug and on a change of the Windows default device. Record what the `default` and `communications` entries show.
-7. Moved to slice 151-4b: run the mic hot-plug checklist of [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md).
+6. Done in slice 151-4b: `devicechange` fires on a hot-plug (three events for one driver install) and on a change of the Windows default device (two events). The `default` and `communications` entries show the name of the device that holds the role, with the prefix `Default - ` or `Communications - `. See "Result of 151-4b".
+7. Done in slice 151-4b: the mic hot-plug checklist of [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md) passed with a virtual device. The `AudioServiceSandbox` switch is not needed. See "Result of 151-4b".
 
 If item 1 or item 3 fails in WebView2, the stop rule applies. The probe call did not fail.
 
@@ -368,8 +369,8 @@ Checked by hand by the owner on 8 December 2026, in the Debug build on the Windo
 Moved to slice 151-4b, because they concern sound devices:
 
 - The choice of an output device in a call.
-- `devicechange` on a hot-plug and on a change of the Windows default device.
-- The mic hot-plug checklist of phase 122.
+- `devicechange` on a hot-plug and on a change of the Windows default device. Done in slice 151-4b.
+- The mic hot-plug checklist of phase 122. Done in slice 151-4b.
 
 Deferred: the passkey through Windows Hello. The owner skipped it on 8 December 2026. It is not a blocker for the phase. It can run later on real hardware.
 
@@ -379,7 +380,7 @@ Open, because the first probe did not check them:
 
 ## Result of 151-3
 
-Status: built. The tests pass (58 of 58). The owner checked all but one item by hand on 8 December 2026.
+Status: built. The tests pass (58 of 58). The owner checked all but one item by hand on 8 December 2026. A probe closed the last item on the same day.
 
 What the slice added:
 
@@ -405,9 +406,15 @@ Checked by hand with the owner on 8 December 2026:
 - Done: with the check box off, a close of the window quits the app. The check box was the WinForms one at that time.
 - Done: Ctrl+Shift+S on the real keyboard shows the server screen.
 
-Still open:
+Closed on 8 December 2026, with no code change: a second start from the Start menu while another app has the foreground.
+A script in the desktop session put Notepad in the foreground. It then pressed the real keys Win, "chalk", and Enter with `SendInput`, which starts chalk from the Start menu search.
 
-- The second start from the Start menu or Explorer while another app has the foreground. The automated test cannot give the second process the right to take the foreground.
+- Case 1: the chalk window was open behind Notepad. Afterwards the foreground window was chalk. One chalk process ran, and it was the same process.
+- Case 2: the window was hidden to the tray first, with the close button (`WM_SYSCOMMAND` with `SC_CLOSE`). Afterwards the window was visible and in the foreground. One chalk process ran, with the same process id.
+
+The behavior is intended, and the owner confirmed it: a second start never opens a second app. It shows the window of the running app.
+
+Note for tests: a bare `WM_CLOSE` from another process reads as `CloseReason.TaskManagerClosing` in WinForms, and the app quits by design. `TrayRules.OnClose` hides the window only for `UserClosing`. A test must send `SC_CLOSE` to imitate the close button.
 
 ## Result of 151-3b
 
@@ -663,6 +670,87 @@ This is page code, so it affects the native app and the Electron app in the same
 Next step: run `powercfg /requests` on real hardware with chalk open after one notification sound.
 If the entry shows, the fix is in the page: suspend the context after a sound, and resume it before the next one.
 
+## Result of 151-4b
+
+Status: built. The C# runner passes 138 of 138 tests, and 8 of them are new (`windows/chalk.Tests/AudioTests.cs`).
+The measurements ran on 8 December 2026 in the running app (Debug build, over CDP) in the Windows 11 ARM64 virtual machine.
+Two checks are open for real hardware: a USB headset that is plugged in and unplugged, and Bluetooth.
+
+What the slice added in the shell:
+
+- `SystemAudio.cs` has three parts. `AudioState` holds the names of the default devices, for capture and render, each for the default and the communications role. `AudioRules` is pure logic. `SystemAudio` is the COM interop for `IMMDeviceEnumerator`, `IMMDevice`, `IPropertyStore`, and `IMMNotificationClient`, written by hand. No package was added.
+- `AudioRules.Counts` decides which events reach the page:
+  - An added, removed, or changed-state device always counts.
+  - A change of the default counts only for the roles console and communications. A change of the multimedia role does not count.
+  - A change of a property counts only for `PKEY_Device_FriendlyName`.
+- One change of the default raises up to three callbacks. The callbacks only post to the UI thread. A timer of 300 ms (`AudioRules.SettleMs`) waits after the last event, and then `Changed` fires once.
+- `Read` gets the friendly names of the four defaults. If there is no enumerator, the state is empty and no event fires.
+- `ShellBridge.cs` has the handler `chalkAudio`. The request `{op: "get"}` gets the reply `{capture: {default, communications}, render: {...}}`. The push is the message `{audio: ...}` with no id.
+- `MainForm.cs` has `PushAudio`. `PushIdle` and `PushAudio` share `PushToServerPage`, which pushes only to a top document on the server origin.
+- `ShellContext.cs` creates `SystemAudio` in the constructor, because it needs the UI synchronization context. It sends each `Changed` to `PushAudio`, and it disposes the object at exit.
+- `bridge.js` defines `chalkDesktop.audio` with `get` and `subscribe`. The push for idle and the push for audio share one `fanOut` helper.
+
+What the slice added in the web client:
+
+- `web/src/voice/desktop-audio.ts` checks the bridge by its shape, as `presence/desktop-idle.ts` does. `toAudioState` turns any value into a state or `null`. `followedRole` says that `""` and the `default` entry of Chromium follow the default role, `communications` follows the communications role, and any other id follows none. `micRoleMoved` compares two states for the role that the saved mic follows. `roleMarks` and `markedLabel` add `(windows default, communications)` to a picker row. `windowsDefaultHint` gives the line `windows default: <name>`. `watchDesktopAudio` subscribes first and then gets the opening state, so that a push that comes before the reply wins.
+- `micSwapNeeded` in `web/src/voice/device-resolve.ts` is the decision of the device watch. It takes the moved role as a fourth input.
+- `startDeviceWatch` in `web/src/voice/call.ts` also subscribes to the shell. A push uses the same 800 ms settle timer as `devicechange`. A push that names another device for the followed capture role sets a flag, and `deviceChangeTick` takes the flag and captures the mic again. The sentence "on macOS the OS default moving is invisible to us" in the comment stays true for macOS and for browsers.
+- `useMediaDevices` in `web/src/voice/device-prefs.ts` also refreshes on a push. The new hook `useDesktopAudio` gives the state to the pickers.
+- `MicSettings.tsx`: the mic and output pickers mark the rows of the two Windows roles. A line under the select names the Windows default (test id `<testId>-windows-default`).
+
+Rejected: the Windows name inside the closed select. The owner chose the line under the select, because the long name was cut off in the closed select.
+
+How the measurements ran:
+
+- A second microphone and a second speaker came from VB-Audio VB-CABLE (Driver Pack 46, signed). The driver was installed on the virtual machine only, for this test. It is not a dependency of chalk.
+- The Windows default moved with the undocumented interface `IPolicyConfig` (`SetDefaultEndpoint` and `SetEndpointVisibility`). The Sound control panel uses the same calls.
+
+Measured:
+
+- `chalkDesktop.audio.get` answers the four names. They equal the labels of the physical devices of Chromium exactly.
+- A plain capture and an exact `default` capture both report `getSettings().deviceId` as `default` and the label `Default - <name>`. An exact `communications` capture reports `communications`. A saved `default` therefore acts like `""`, and it does not swap at every `devicechange`.
+- The driver install gave one coalesced push and three `devicechange` events of the browser.
+- A move of the Windows default gave a push about 300 ms after the change. Chromium also fires `devicechange` twice on a change of the default. The trigger therefore existed before the slice, and the decision was missing. In a call with the system default mic, the page now captures the mic again on the new default. This happens about 850 ms after the push, because of the 800 ms settle time. Before the slice, nothing happened while the old mic stayed present.
+- The pickers update live while the settings dialog is open.
+
+Phase 122 hot-plug on the Windows app:
+
+- Disabling the in-use default mic endpoint during a call made Windows fall back to the other mic. A push came, and the page captured the mic again onto it.
+- Enabling the endpoint again made Windows restore it as the default, and the page followed.
+- There was no restart and no refused capture. The problem of phase 122 does not occur in WebView2, so the switch `AudioServiceSandbox` (122-2) is not needed in the Windows app. The result is also in [PHASE-122-MICSWAP.md](PHASE-122-MICSWAP.md).
+- To disable the endpoint, use the Sound control panel. Disabling the PnP node of the endpoint with `pnputil` changes nothing in Core Audio: no callback and no `devicechange`.
+
+Still open, on real hardware: a USB headset that is plugged in and unplugged, and Bluetooth.
+
+## Result of 151-11
+
+Status: built on 8 December 2026. The type check of `desktop/` passes, 65 of 65 tests pass, and the build passes.
+
+The plan said to remove the `win32` code of `desktop/` after one release cycle.
+The owner decided to do it right after v0.15.0.
+The option of an emergency Electron build for Windows without a revert is gone with it.
+
+Removed:
+
+- `desktop/src/main.ts`: `setAppUserModelId` for `win32`.
+- `desktop/src/selfupdate/apply.ts`: `retargetShortcuts`, `APP_USER_MODEL_ID`, and the Windows paragraph of the header. The header describes Linux and macOS.
+- `desktop/src/selfupdate/verify.ts`: `win32` leaves the type `Platform`, and `expectedArchive` returns `null` for it.
+- `desktop/src/selfupdate/updater.ts`: `windowsTar`, and `win32` in the guard of `prepareUpdate`. `exeName` returns `chalk` on every platform and keeps its parameter as `_platform`.
+- `desktop/src/screenshare.ts`: the `loopback` system audio branch of Windows.
+- `desktop/src/tray.ts`: the 16 px case for Windows.
+- `desktop/package.mjs`: `win32metadata`.
+- Tests: `verify.test.ts` expects `null` for `win32`, and `updater.test.ts` has no `win32` guard.
+- Comments that named Windows: in `updater.ts` (`hoistSingleDir`), `idle.ts`, `window.ts`, and `tray.ts`.
+
+Kept on purpose:
+
+- `desktop/icons/gen.mjs` and `desktop/icons/icon.ico`. The file `windows/chalk/chalk.ico` is a byte-for-byte copy of `icon.ico`, and `gen.mjs` is the only tool that renders it.
+- `desktop/src/selfupdate/key-windows.test.ts`. It pins the release key of the native app against `key.ts`.
+- The line for a Windows zip in the sums fixture of `verify.test.ts`. The real `SHA256SUMS.desktop` lists the native Windows zips, and the Linux updater must skip them.
+
+Effect for users: none on Linux.
+Electron copies that are already installed on Windows keep their own code, and they still update into the native app.
+
 ## Result of 151-8
 
 Status: built. 125 tests pass in the Windows 11 ARM64 virtual machine, in Release and in Debug, with `-warnaserror`.
@@ -732,7 +820,7 @@ Not tested:
 - A download from GitHub itself.
 - A signed release.
 
-These items belong to the rehearsal release (see "Open: release hold").
+These items belong to the rehearsal release (see "Open: rehearsal").
 
 ## Result of 151-10
 
@@ -780,14 +868,14 @@ Not seen in the app: the start rule. Tests cover it.
 
 ## Result of 151-7
 
-Status: built. The package script ran in the virtual machine on 8 December 2026. The job `native-windows` has not run on GitHub yet. It runs at the next tag.
+Status: built. The package script ran in the virtual machine on 8 December 2026. The job `native-windows` ran on GitHub for the release v0.15.0. It built and tested the app, and it signed both exes.
 
 Decisions from the owner on 8 December 2026:
 
 - The Electron Windows build leaves the release in 151-7. The plan had this in 151-10. The next release ships the native app under the names of the Electron archives.
   Installed Electron Windows apps then update to it through their own updater.
 - The owner sets the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. `tools/make-signing-cert.sh` prints the `gh secret set` lines. The owner did this on 8 December 2026.
-- The owner was told that the native app has no self-update and no import of the Electron server list before slice 151-9. The recommendation was to hold the next release until then. Slice 151-9 built both (see "Open: release hold").
+- The owner was told that the native app has no self-update and no import of the Electron server list before slice 151-9. The recommendation was to hold the next release until then. Slice 151-9 built both (see "Open: rehearsal").
 
 What the slice changed:
 
@@ -806,7 +894,7 @@ What the slice changed:
 - `ci.yml`: the new job `windows` builds with `-warnaserror` and runs the tests. It has `continue-on-error` and runs on manual dispatch, like every job in that file.
 - `tools/desktop-changed.sh` compares `windows/` and `tools/windows-native-package.sh`.
 
-Signing finding: the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` never existed when this slice was built. Every Electron Windows zip up to then was unsigned, because the step Sign skipped itself. `chalk-codesign.cer` was not in those zips, although the README and the release notes said it was. The owner set the secrets on 8 December 2026 (see "Open: release hold").
+Signing finding: the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` never existed when this slice was built. Every Electron Windows zip up to then was unsigned, because the step Sign skipped itself. `chalk-codesign.cer` was not in those zips, although the README and the release notes said it was. The owner set the secrets on 8 December 2026 (see "Open: rehearsal").
 
 Measured in the virtual machine with the version 9.9.9:
 
@@ -819,22 +907,21 @@ Measured in the virtual machine with the version 9.9.9:
   - A bad version string.
   - Wrong usage (exit code 2).
 
-Open: the job `native-windows` has not run on GitHub. The first run is the next tag. The steps Sign and Package are the parts that the virtual machine did not test as a job.
+The job `native-windows` ran on GitHub for the release v0.15.0, and it signed both exes. The first run of the steps Sign and Package therefore happened on that tag.
 
-## Open: release hold
+## Open: rehearsal
 
-The condition for the hold is met. Slice 151-9 built the self-update and the import of the server list of the Electron app.
-The hold now has the status "rehearsal pending".
+The release hold of slice 151-7 is over. Slice 151-9 built the self-update and the import of the server list of the Electron app. Then v0.15.0 shipped the native app on 8 December 2026.
+The rehearsal of the update paths is still open.
 
 Signing: the owner set the GitHub secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` on 8 December 2026. They came from `tools/make-signing-cert.sh`.
-The next release builds signed native zips, with `chalk-codesign.cer` next to `chalk.exe`.
-The signer rule of slice 151-8 then applies to every later update.
+The job `native-windows` signed both exes of v0.15.0.
+The signer rule of slice 151-8 applies to every later update.
 The certificate is self-signed. SmartScreen can still warn, because it checks the reputation of the download.
-The job `native-windows` has not run on GitHub yet.
 
-Open: the rehearsal release from a real tag on GitHub. It is the last step before the first native release. It covers these items:
+Open: the rehearsal of the update paths with a real release on GitHub. The first item below is done. It covers these items:
 
-1. The first run of the job `native-windows` on a tag, with signing.
+1. Done: the first run of the job `native-windows` on a tag, with signing (v0.15.0).
 2. A download from GitHub itself.
 3. The update from the Electron app to the native app.
 4. The update from one native version to another.
@@ -845,11 +932,11 @@ Open: the rehearsal release from a real tag on GitHub. It is the last step befor
 ## Paperwork
 
 - `docs/tags.md` has the line `#windows` for phase 151.
-- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-10 are built.
+- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-11 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added.
-- At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added. Slice 151-4b has two entries: one fixed and one added. Slice 151-11 has none, because users see no change.
+- Slice 151-4b gave `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` the Windows test result.
 
 ## Verification
 
@@ -860,5 +947,5 @@ For each slice:
 - On the Windows machine: `dotnet build -warnaserror`, the test runner with zero failures, and `dotnet publish` for both architectures.
 - By hand with the owner: the checklist of 151-1, and then the behavior of each slice in the running app against the dev server.
 
-The rehearsal release from a real tag on GitHub is still open.
+The rehearsal of the update paths with a real release on GitHub is still open.
 The Electron app updates to the native app, the native app updates to a later build, and a rollback works.

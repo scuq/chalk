@@ -251,19 +251,24 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>Posts the idle state to the page, but only if the top document is on the server origin. A page on another origin never gets it.</summary>
-    public void PushIdle(IdleState state)
+    public void PushIdle(IdleState state) => PushToServerPage(ShellBridge.IdlePush(state));
+
+    /// <summary>Posts the default sound devices to the page, but only if the top document is on the server origin.</summary>
+    public void PushAudio(AudioState state) => PushToServerPage(ShellBridge.AudioPush(state));
+
+    private void PushToServerPage(string json)
     {
         if (view.CoreWebView2 is { } core && core.Source is string source
             && Uri.TryCreate(source, UriKind.Absolute, out var url) && ServerAddress.Origin(url) == serverOrigin)
         {
-            core.PostWebMessageAsJson(ShellBridge.IdlePush(state));
+            core.PostWebMessageAsJson(json);
         }
     }
 
     // The reply goes back through PostWebMessageAsJson. Switch server runs on the UI thread, after the handler returns.
     private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        var outcome = ShellBridge.Handle(args.WebMessageAsJson, args.Source, serverOrigin, hooks.ReadIdle);
+        var outcome = ShellBridge.Handle(args.WebMessageAsJson, args.Source, serverOrigin, hooks.ReadIdle, hooks.ReadAudio);
         if (outcome.ReplyJson is string reply) view.CoreWebView2.PostWebMessageAsJson(reply);
         if (outcome.Action == ShellAction.SwitchServer) BeginInvoke(model.ChooseServer);
         if (outcome.Action == ShellAction.Badge) hooks.SetBadge(outcome.Count);

@@ -1,7 +1,9 @@
 # Phase 122 — a microphone picked during a call takes effect
 
 **Status:** 122-1 built (2026-09-13). 122-2 is conditional on a report from
-the Windows machine, see the end. Unit-tested where the code is pure
+the Windows machine, see the end. The native Windows app (phase 151) does
+not need 122-2: the hot-plug checklist passed there on 2026-12-08, see
+"Result on the native Windows app". Unit-tested where the code is pure
 (`web/src/voice/mic-capture.test.ts` the capture loop against fakes,
 `mic-prefs.test.ts` the constraint shape). The browser half was driven by a
 17-check probe (`.claude/skills/run-chalk/probes/ui.mjs` at the time) in
@@ -103,6 +105,10 @@ for the report.
 
 ### 122-2 — the desktop shell on Windows (conditional)
 
+This section is about the Electron app, which is no longer built for Windows.
+The native Windows app did not need the switch (see "Result on the native
+Windows app").
+
 Only if the 122-1 build on the Windows machine still needs a restart before
 a hot-plugged mic opens, and the diagnostics show `OverconstrainedError` or
 `landed=<old>` on every try for a device the dropdown lists. Then the
@@ -112,13 +118,31 @@ candidate is `app.commandLine.appendSwitch("disable-features",
 win32 only, with a comment citing the observed failure — to be tried on that
 machine, not assumed.
 
+### Result on the native Windows app (2026-12-08)
+
+The Windows app is now a native app around WebView2 (phase 151,
+[PHASE-151-WINDOWS.md](PHASE-151-WINDOWS.md)), so the Electron audio service
+is not there. Slice 151-4b ran the hot-plug check in the Windows 11 ARM64
+virtual machine, with VB-Audio VB-CABLE as a second mic and speaker.
+During a call, the in-use default mic endpoint was disabled in the Sound
+control panel. Windows fell back to the other mic, and the call captured it.
+The endpoint was enabled again, Windows restored it as the default, and the
+call followed. There was no restart and no refused capture.
+
+The problem of this phase does not occur in WebView2. The `AudioServiceSandbox`
+switch (122-2) is not needed in the Windows app. A virtual device is not a
+real one: a USB headset and Bluetooth stay open in 151-4b.
+Electron stays the desktop app for Linux, and the 122-2 text above is about
+the Electron build.
+
 ## Manual checklist
 
 - [ ] macOS app: join, pair the headset, pick it in the dropdown. The audio
       moves within about two seconds, no rejoin. The diagnostics show a
       `mic capture (swap)` line with `landed=` the headset's id.
-- [ ] Windows app: the same. If a restart is still needed, copy the
-      diagnostics report. That report decides 122-2.
+- [x] Windows app: the same. Passed on the native Windows app with a virtual
+      device on 2026-12-08, with no restart. 122-2 is not needed there. A USB
+      headset and Bluetooth are open (phase 151-4b).
 - [ ] Regression: pick a mic, unplug it, join. The "not found — using the
       system default" notice appears and the join succeeds. Plug it back in:
       the notice clears (63-3 path).

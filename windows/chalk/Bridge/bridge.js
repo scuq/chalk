@@ -4,6 +4,7 @@
 // 151-3: it also catches Ctrl+Shift+S.
 // 151-10: it also catches Ctrl+Q and F11, and it leaves page fullscreen on Escape.
 // 151-4: it also defines chalkDesktop.idle.
+// 151-4b: it also defines chalkDesktop.audio.
 (() => {
   const ORIGIN = __CHALK_ORIGIN__;
   // Do nothing in a subframe, or in a document that is not the server page.
@@ -17,18 +18,28 @@
   const pending = new Map();
   let next = 1;
   const idleSubscribers = new Set();
+  const audioSubscribers = new Set();
+  // The shape of web/src/voice/desktop-audio.ts: a name or null for each flow and role.
+  const name = (v) => (typeof v === "string" ? v : null);
+  const roles = (o) => ({ default: name(o && o.default), communications: name(o && o.communications) });
+  const fanOut = (subscribers, state) => {
+    for (const cb of [...subscribers]) {
+      try {
+        cb(state);
+      } catch {}
+    }
+  };
 
   view.addEventListener("message", (event) => {
     const m = event.data;
     // A message with an idle object is a push from the shell, and it has no id.
     // Each subscriber gets the state. A subscriber that throws does not stop the others.
     if (m && typeof m === "object" && m.idle && typeof m.idle === "object") {
-      const state = { idleMs: Number(m.idle.idleMs) || 0, locked: m.idle.locked === true };
-      for (const cb of [...idleSubscribers]) {
-        try {
-          cb(state);
-        } catch {}
-      }
+      fanOut(idleSubscribers, { idleMs: Number(m.idle.idleMs) || 0, locked: m.idle.locked === true });
+      return;
+    }
+    if (m && typeof m === "object" && m.audio && typeof m.audio === "object") {
+      fanOut(audioSubscribers, { capture: roles(m.audio.capture), render: roles(m.audio.render) });
       return;
     }
     if (!m || typeof m !== "object" || typeof m.id !== "number") return;
@@ -112,6 +123,23 @@
     },
   });
 
+  const chalkAudio = handler("chalkAudio");
+  // get returns a promise of {capture, render}, or of null on an error. subscribe works as it does for idle.
+  const audio = Object.freeze({
+    get: () =>
+      chalkAudio.postMessage({ op: "get" }).then(
+        (r) => (r && typeof r === "object" ? { capture: roles(r.capture), render: roles(r.render) } : null),
+        () => null,
+      ),
+    subscribe: (cb) => {
+      if (typeof cb !== "function") return () => {};
+      audioSubscribers.add(cb);
+      return () => {
+        audioSubscribers.delete(cb);
+      };
+    },
+  });
+
   // The mark has the same shape as the mark of the macOS app, plus handlers.
   // The page cannot replace or remove it.
   Object.defineProperty(window, "chalkDesktop", {
@@ -119,6 +147,7 @@
       shell: __CHALK_SHELL__,
       platform: "win32",
       idle,
+      audio,
       handlers: Object.freeze({ chalkShell }),
     }),
     writable: false,
