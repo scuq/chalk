@@ -9,6 +9,8 @@ screen. The first release that carries desktop
 archives closes the phase; one-click self-update is phase 105 (planned).
 Research done 2026-08-24.
 
+Note: phase 151 replaced the Electron build on Windows with a native app (see [PHASE-151-WINDOWS.md](PHASE-151-WINDOWS.md)). The Windows text in this file is history. Electron stays for Linux.
+
 **Tag:** `#desktop` → `tools/where.sh -g desktop` (the 104-* comments live in
 `desktop/src/`; 104-3 will add `web/src/presence/desktop-idle.ts`).
 

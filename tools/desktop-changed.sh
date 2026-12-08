@@ -4,7 +4,7 @@
 # Usage: tools/desktop-changed.sh <tag>
 # Exit codes: 0 with an answer, 2 for a usage error
 #
-# A desktop build is the Electron apps and the native macOS app.
+# A desktop build is the Electron Linux app, the native macOS app, and the native Windows app.
 # The base is the release that GitHub marks as latest. The release workflow
 # gives that mark only to a release with desktop archives.
 # A failed command prints true, because an extra build does no damage.
@@ -26,9 +26,10 @@ grep -qx 'SHA256SUMS.desktop' <<<"$info" || answer true "$base has no desktop ar
 
 # 138-9a: The native macOS app is a desktop build too. The project file is not compared,
 # because each iOS upload changes it. A change of its settings alone needs force_desktop.
-git diff --quiet "refs/tags/$base" "$tag" -- desktop/ ios/chalkMac/ ios/Shared/
+# 151-7: The native Windows app and its package script are compared too.
+git diff --quiet "refs/tags/$base" "$tag" -- desktop/ ios/chalkMac/ ios/Shared/ windows/ tools/windows-native-package.sh
 case $? in
-  0) answer false "desktop/, ios/chalkMac/, and ios/Shared/ are equal to $base" ;;
-  1) answer true "desktop/, ios/chalkMac/, or ios/Shared/ differs from $base" ;;
+  0) answer false "desktop/, ios/chalkMac/, ios/Shared/, and windows/ are equal to $base" ;;
+  1) answer true "desktop/, ios/chalkMac/, ios/Shared/, or windows/ differs from $base" ;;
   *) answer true "git diff failed" ;;
 esac

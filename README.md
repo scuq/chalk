@@ -105,7 +105,7 @@ Everything here is built and released. Features that are off by default say so.
   bar, a call view with a camera flip button, and a screen wake lock. A long
   press on a row opens a sheet. Some checks on a real phone are still open (see
   [docs/open-items.md](docs/open-items.md)).
-- **Desktop app**: an Electron app for Windows and Linux and a native app for
+- **Desktop app**: an Electron app for Linux and a native app for Windows and
   macOS, with a tray or menu bar item, close to tray, a system default browser
   for links, OS-level away detection, and signed self-update. See [Desktop app](#desktop-app).
 - **Look and feel**: fifteen themes (five light, ten dark), four bundled
@@ -289,9 +289,11 @@ rather than putting the site back in front of users mid-repair.
 
 chalk also ships as a desktop app for **Windows, macOS and Linux** (phase
 104, record in [docs/phases/PHASE-104-DESKTOP.md](docs/phases/PHASE-104-DESKTOP.md)).
-On Windows and Linux it is an Electron shell. On macOS it is a native app
+On Linux it is an Electron shell. On macOS it is a native app
 (phase 138, record in [docs/phases/PHASE-138-MACOS.md](docs/phases/PHASE-138-MACOS.md)),
-a SwiftUI shell with a `WKWebView`, like the iOS app. Each one is a shell around
+a SwiftUI shell with a `WKWebView`, like the iOS app. On Windows it is a native app
+(phase 151, record in [docs/phases/PHASE-151-WINDOWS.md](docs/phases/PHASE-151-WINDOWS.md)),
+a C# WinForms shell with WebView2. Each one is a shell around
 your server's own page — nothing of chalk is bundled into it, so it is always
 exactly as current as the server it opens — plus the things a browser tab
 cannot do:
@@ -304,9 +306,11 @@ cannot do:
   the machine, and the screen lock on Windows and macOS), with no browser
   permission prompt;
 - calls, screen sharing (its own picker), passkeys, notifications and the
-  output-device picker work as in Chrome on Windows and Linux, because the
-  Electron shell *is* Chromium. On macOS, calls, screen sharing and
-  notifications work, and passkeys do not (see below).
+  output-device picker work as in Chrome on Linux, because the
+  Electron shell *is* Chromium. On Windows, calls, screen sharing and
+  notifications work. Passkeys through Windows Hello are expected to work,
+  because WebView2 is Chromium, but they are not tested. On macOS, calls,
+  screen sharing and notifications work, and passkeys do not (see below).
 
 **Download.** Every release carries `chalk-desktop-<version>-<os>-<arch>`
 archives — `windows-x64`/`windows-arm64` (zip), `macos-arm64`/`macos-x64`
@@ -314,15 +318,29 @@ archives — `windows-x64`/`windows-arm64` (zip), `macos-arm64`/`macos-x64`
 `SHA256SUMS.desktop`, which is cosign keyless-signed like the other assets.
 Unpack anywhere and run `chalk`; it asks for your server the first time
 (`https://…` only — the session cookie is `Secure`), remembers it, and
-`Ctrl/Cmd+Shift+S` switches. On Windows and Linux, `chalk --server
-https://chat.example.org` skips the picker. The macOS app has no `--server`
-argument.
+`Ctrl/Cmd+Shift+S` switches. On Linux, `chalk --server
+https://chat.example.org` skips the picker. The Windows and macOS apps have no
+`--server` argument.
 
-- **Windows** warns about an unknown publisher: the exe is signed with
-  chalk's own self-signed certificate (`chalk-codesign.cer` is in the zip;
-  import it into *Trusted Publishers* to silence SmartScreen). Toasts are
-  attributed to "chalk" only after an installer exists; until then they say
-  Electron.
+- **Windows** needs Windows 10 version 2004 or later with the WebView2
+  runtime, which Windows 11 has. The zip is about 50 MB. Links open in the
+  default browser. A tray icon has *Open chalk*, *Switch server…*, and
+  *Quit chalk*, and only one instance runs per session. Idle and screen lock
+  come from Windows. Calls and screen sharing work, with the WebView2 picker.
+  Notifications are Windows toasts that say chalk, through a Start menu
+  shortcut that the app creates. The unread count shows on the taskbar icon,
+  and call pop-outs open in chalk windows. `Ctrl+Shift+S` switches the server.
+  The app is signed with chalk's own self-signed certificate when the release
+  has the signing secrets, and `chalk-codesign.cer` is then in the zip.
+  Windows warns about an unknown publisher. Import the certificate into
+  *Trusted Publishers* to silence SmartScreen. These gaps exist today:
+  - The app has no `--server` argument.
+  - The app does not update itself yet. Download the new zip until it does
+    (phase 151, slices 151-8 and 151-9).
+  - When the native app replaces an installed Electron app, you sign in once
+    again with your password and authenticator code. WebView2 does not share
+    the local storage of the Electron app.
+  - The servers of the Electron app do not come along yet (slice 151-9).
 - **macOS** needs macOS 26 or later. The app is signed with a Developer ID
   and notarized, so it opens normally, with no right-click → *Open*. Passkeys
   do not work in the app (the page says so): use a browser for a passkey.
@@ -340,7 +358,7 @@ argument.
   --install-desktop-entry` writes a launcher entry and icon under
   `~/.local/share` pointing at wherever you unpacked it.
 
-**Updates.** The app checks GitHub once a day. On Windows and Linux a newer
+**Updates.** The Windows app has no updater yet. On Linux the app checks GitHub once a day. A newer
 release is downloaded in the background, verified against chalk's release
 key (an Ed25519 signature over the release's checksums — nothing unsigned is
 ever installed) and unpacked *beside* the running version; a dialog, the tray
@@ -360,11 +378,12 @@ The version you came from is kept, and *Roll back to the previous version…*
 in the *chalk* menu takes you back (that release is then never offered
 again; the next one is). On macOS the entry is *Roll Back to the Previous
 Version…*. *Check for updates…* is in the menu and the tray.
-On Windows and Linux, both switches — close-to-tray and the daily check — are
+On Linux, both switches — close-to-tray and the daily check — are
 on the server picker page (`Ctrl/Cmd+Shift+S`) under *Preferences*, or in
 `desktop.json` under the app's config directory (`chalk-desktop/`). The
-macOS app has neither switch: a close always keeps the app running, and the
-daily check always runs.
+Windows app has the close-to-tray switch on the server screen and no
+daily-check switch. The macOS app has neither switch: a close always keeps the
+app running, and the daily check always runs.
 
 ## Architecture
 
