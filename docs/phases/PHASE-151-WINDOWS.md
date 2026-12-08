@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, and 151-5 are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. All five slices build in a Windows 11 ARM64 virtual machine. The 72 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, and 151-5 are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All six slices build in a Windows 11 ARM64 virtual machine. The 80 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -93,7 +93,7 @@ Rules that the port keeps:
 
 ### Bridge to the page
 
-Slice 151-2 built the part with `chalkShell`. Slice 151-5 built `chalkBadge`. The idle handler is design, and a later slice builds it.
+Slice 151-2 built the part with `chalkShell`. Slice 151-5 built `chalkBadge`. Slice 151-4 built `chalkIdle`.
 The Windows app has no `chalkNotify` handler (see "Result of 151-5").
 The page contract stays the same as on the Mac, so the web client changes very little.
 
@@ -101,7 +101,7 @@ The page contract stays the same as on the Mac, so the web client changes very l
 - WebView2 has no message handler that can reply. One script, `bridge.js`, wraps `chrome.webview.postMessage` with request ids. The shell answers with `PostWebMessageAsJson`.
 - The handler names and ops are the same as on the Mac:
   - `chalkShell`: `switchServer` and `print`
-  - `chalkIdle`: `get`, and the push `__chalkIdlePush`
+  - `chalkIdle`: `get`, and the push. The push is the message `{idle: {idleMs, locked}}` with no id, and `bridge.js` hands it to the subscribers of `chalkDesktop.idle`
   - `chalkBadge`: `badge`, with an integer `count`. The value -1 means a dot with no count.
 - The shell refuses a message from a subframe or from a different origin, as `ShellBridge.swift` does.
 - `web/src/ios-shell.ts` gets the `chalk-windows/` prefix. `nativeShellBridge` then also finds the WebView2 bridge, so the page shows the switch-server item.
@@ -132,7 +132,7 @@ The sources are:
 
 Each event pushes a new state at once.
 A lock, a session that is not on the console, or a monitor that is off counts as locked.
-Slice 151-4 records which of these signals fire on the virtual machine and on real hardware.
+"Result of 151-4" records which of these signals fire on the virtual machine and on real hardware.
 
 Sound devices come from Windows Core Audio through `IMMNotificationClient`, with COM interop that the project writes.
 This interface reports these events with the device name:
@@ -197,7 +197,7 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 | 151-2 | `bridge.js`, the `chalkDesktop` mark, `chalkShell`, the link rules, permissions, page recovery, downloads, window memory, zoom, and the `ios-shell.ts` prefix. | built, checked by an automated probe on 8 December 2026 |
 | 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe and by the owner on 8 December 2026, one check open |
 | 151-3b | The server screen as an HTML page in WebView2, with the design of the Mac server screen. It replaces the WinForms controls of 151-1 and 151-3. | built, checked by an automated probe on 8 December 2026, accepted by the owner |
-| 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | not started |
+| 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | built, checked by a probe in the virtual machine, three signals open |
 | 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
 | 151-5 | Toasts from the `NotificationReceived` event of WebView2, the Start menu shortcut, and the taskbar badge. | built, checked by an automated probe and by the owner on 8 December 2026, two checks open |
 | 151-6 | Child windows for the call pop-out, and a check of the screen share picker and system audio. | not started |
@@ -472,6 +472,53 @@ Still open:
 
 - After the window comes back from the tray or from minimized, typing must go into the page without a click. The automated test cannot activate the window.
 - A toast click after the app quit is not handled, because the app has no COM activator. The Electron app has the same limit.
+
+## Result of 151-4
+
+Status: built. The checks ran in the Windows 11 ARM64 virtual machine.
+
+What the slice added:
+
+- `SystemIdle.cs` has `IdleRules`, which holds the idle rule and makes no Windows calls, and `SystemIdle`, which reads the signals. `IdleTests.cs` tests the rule.
+- `SystemIdle` owns a hidden top-level window. It is not message-only, because a message-only window gets no broadcasts. The window receives the session events and the power setting events.
+- The 15 s timer, a lock or unlock, a monitor state change, a user presence change, and a resume each raise `Changed`. The shell then pushes the state to the page window.
+- The page gets the push only if the top document is on the server origin.
+- A user presence change only pushes. It does not count as locked, because the page applies its own idle threshold to `idleMs`.
+- `bridge.js` defines `chalkDesktop.idle` with `get` and `subscribe`, the contract of `web/src/presence/desktop-idle.ts`.
+
+Checked with a DevTools probe:
+
+- `chalkDesktop` had the keys `shell`, `platform`, `idle`, and `handlers`, and `idle` was frozen.
+- `get()` answered.
+- A push came every 15 s, and `idleMs` rose between pushes. After the unsubscribe, the pushes stopped.
+- After Win+L, a push with `locked` true came at once, outside the 15 s rhythm. It came from the session event.
+- During the password entry the pushes stayed locked.
+- After the unlock, a push with `locked` false came at once.
+
+Not measured in the virtual machine, and open for real hardware:
+
+- A monitor that goes off.
+- A change of user presence.
+- A resume from standby.
+
+### Open: standby with chalk open
+
+Users reported early that the Electron Windows app prevented standby.
+The Electron code in `desktop/` has no `powerSaveBlocker`.
+This is not part of slice 151-4.
+
+`powercfg /requests` in the virtual machine showed no request from chalk.
+It showed none with the app idle, and none with a live mic stream and a playing `AudioContext`.
+The only entry was Parallels Tools (DISPLAY).
+The virtual audio driver possibly files no request, so this proves nothing for real hardware.
+
+The likely cause is `web/src/notify/player.ts`.
+It keeps one `AudioContext` running from the first user gesture for the whole session.
+On real hardware, Windows lists a running output stream as "An audio stream is currently in use" under SYSTEM, and this blocks sleep.
+This is page code, so it affects the native app and the Electron app in the same way.
+
+Next step: run `powercfg /requests` on real hardware with chalk open after one notification sound.
+If the entry shows, the fix is in the page: suspend the context after a sound, and resume it before the next one.
 
 ## Paperwork
 

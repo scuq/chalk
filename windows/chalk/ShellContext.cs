@@ -17,6 +17,8 @@ internal sealed class ShellContext : ApplicationContext
     private readonly Toasts toasts = new(AppIdentity.AppId);
     private readonly TaskbarOverlay overlay = new();
     private readonly ShellHooks hooks;
+    // One idle clock for the app. Each change pushes the state to the page window.
+    private readonly SystemIdle idle = new();
     private int badge;
     private ServerForm? serverForm;
     private MainForm? mainForm;
@@ -36,7 +38,8 @@ internal sealed class ShellContext : ApplicationContext
         }
         var ui = SynchronizationContext.Current!;
         tray = new Tray(ShowWindow, SwitchServer, Quit);
-        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, ui);
+        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, idle.Read, ui);
+        idle.Changed += () => mainForm?.PushIdle(idle.Read());
         model.Changed += Render;
         Render();
         instance?.Listen(() => ui.Post(_ => ShowWindow(), null));
@@ -151,6 +154,8 @@ internal sealed class ShellContext : ApplicationContext
         tray.Dispose();
         // The overlay owns an icon handle. Destroy it at exit.
         overlay.Dispose();
+        // The idle clock owns a window and a timer. Dispose them at exit.
+        idle.Dispose();
         base.ExitThreadCore();
     }
 
@@ -179,7 +184,7 @@ internal sealed class ShellContext : ApplicationContext
 }
 
 /// <summary>
-/// What a page window can ask of the shell: show the window, set the badge count, and show or close toasts.
+/// What a page window can ask of the shell: show the window, set the badge count, show or close toasts, and read the idle state.
 /// Ui is the UI synchronization context, for callbacks that come from other threads.
 /// </summary>
-internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, SynchronizationContext Ui);
+internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, Func<IdleState> ReadIdle, SynchronizationContext Ui);

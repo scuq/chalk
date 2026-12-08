@@ -2,6 +2,7 @@
 // It defines window.chalkDesktop and gives the page a reply-capable handler for chalkShell.
 // ShellBridge.Script replaces __CHALK_ORIGIN__ and __CHALK_SHELL__ with JSON strings before the shell injects it.
 // 151-3: it also catches Ctrl+Shift+S.
+// 151-4: it also defines chalkDesktop.idle.
 (() => {
   const ORIGIN = __CHALK_ORIGIN__;
   // Do nothing in a subframe, or in a document that is not the server page.
@@ -14,9 +15,21 @@
   // The shell answers with {id, reply} or {id, error}, and the pending map settles the promise of that id.
   const pending = new Map();
   let next = 1;
+  const idleSubscribers = new Set();
 
   view.addEventListener("message", (event) => {
     const m = event.data;
+    // A message with an idle object is a push from the shell, and it has no id.
+    // Each subscriber gets the state. A subscriber that throws does not stop the others.
+    if (m && typeof m === "object" && m.idle && typeof m.idle === "object") {
+      const state = { idleMs: Number(m.idle.idleMs) || 0, locked: m.idle.locked === true };
+      for (const cb of [...idleSubscribers]) {
+        try {
+          cb(state);
+        } catch {}
+      }
+      return;
+    }
     if (!m || typeof m !== "object" || typeof m.id !== "number") return;
     const waiter = pending.get(m.id);
     if (!waiter) return;
@@ -67,12 +80,27 @@
   });
   fixed("clearAppBadge", () => badge(0));
 
+  const chalkIdle = handler("chalkIdle");
+  // The contract of web/src/presence/desktop-idle.ts: get returns a promise of {idleMs, locked}, or of null on an error.
+  // subscribe returns a function that removes the subscriber.
+  const idle = Object.freeze({
+    get: () => chalkIdle.postMessage({ op: "get" }).catch(() => null),
+    subscribe: (cb) => {
+      if (typeof cb !== "function") return () => {};
+      idleSubscribers.add(cb);
+      return () => {
+        idleSubscribers.delete(cb);
+      };
+    },
+  });
+
   // The mark has the same shape as the mark of the macOS app, plus handlers.
   // The page cannot replace or remove it.
   Object.defineProperty(window, "chalkDesktop", {
     value: Object.freeze({
       shell: __CHALK_SHELL__,
       platform: "win32",
+      idle,
       handlers: Object.freeze({ chalkShell }),
     }),
     writable: false,
