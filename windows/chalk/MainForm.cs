@@ -40,6 +40,8 @@ internal sealed class MainForm : Form
     private Saved? saved;
     // The last window state that OnSizeChanged saw, so that it saves the placement only when the state changes.
     private FormWindowState lastState = FormWindowState.Normal;
+    // 151-12: the colors of the title bar. The window keeps them, so a new handle gets them again.
+    private TitleColors title = TitleColors.Default;
 
     public MainForm(AppModel model, Uri server, ShellHooks hooks)
     {
@@ -91,6 +93,22 @@ internal sealed class MainForm : Form
     private void SyncPageVisibility()
     {
         if (Visible) view.Visible = WindowState != FormWindowState.Minimized;
+    }
+
+    // 151-12: removes the icon and the title text from the title bar. The bar has the theme colors from the start, so it is never white.
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        TitleBar.HideCaption(Handle);
+        TitleBar.Apply(Handle, title);
+    }
+
+    // 151-12: sets the colors of the title bar, and paints all open child windows again.
+    private void ApplyTheme(TitleColors colors)
+    {
+        title = colors;
+        if (IsHandleCreated) TitleBar.Apply(Handle, colors);
+        foreach (var child in children.ToList()) PaintChild(child);
     }
 
     // Windows creates the taskbar button again each time the window is shown again, and the overlay is then gone.
@@ -274,6 +292,7 @@ internal sealed class MainForm : Form
         if (outcome.Action == ShellAction.Badge) hooks.SetBadge(outcome.Count);
         if (outcome.Action == ShellAction.Fullscreen) BeginInvoke(ToggleFullscreen);
         if (outcome.Action == ShellAction.Quit) BeginInvoke(hooks.Quit);
+        if (outcome.Action == ShellAction.Theme && outcome.Colors is TitleColors colors) BeginInvoke(() => ApplyTheme(colors));
     }
 
     // An in-app navigation passes. All others stop here.
@@ -325,7 +344,7 @@ internal sealed class MainForm : Form
         var child = new ChildForm(serverOrigin, args.WindowFeatures, OpenInApp);
         children.Add(child);
         child.FormClosed += (_, _) => children.Remove(child);
-        // A theme change shows at the next click into the pop-out, because the pop-out takes the colors again when it activates.
+        // 151-12: a theme change reaches the pop-out through ApplyTheme. The pop-out also takes the colors again when it activates.
         child.Activated += (_, _) => PaintChild(child);
         PaintChild(child);
         child.Show();

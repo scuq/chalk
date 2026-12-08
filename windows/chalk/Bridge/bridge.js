@@ -5,6 +5,7 @@
 // 151-10: it also catches Ctrl+Q and F11, and it leaves page fullscreen on Escape.
 // 151-4: it also defines chalkDesktop.idle.
 // 151-4b: it also defines chalkDesktop.audio.
+// 151-12: it also sends the theme colors for the title bar.
 (() => {
   const ORIGIN = __CHALK_ORIGIN__;
   // Do nothing in a subframe, or in a document that is not the server page.
@@ -93,6 +94,34 @@
     },
     true,
   );
+
+  // 151-12: the theme colors for the title bar, in the order caption, text, border.
+  // A hidden probe span turns each variable into its computed rgb color.
+  // The script sends the colors at the load event and after each change of data-theme on the root.
+  // It sends nothing if the colors did not change.
+  let lastTheme = "";
+  const sendTheme = () => {
+    const root = document.documentElement;
+    if (!root) return;
+    const probe = document.createElement("span");
+    probe.style.display = "none";
+    root.append(probe);
+    const read = (v) => {
+      probe.style.color = `var(${v})`;
+      return getComputedStyle(probe).color;
+    };
+    const colors = [read("--chalk-bg"), read("--chalk-fg"), read("--chalk-border")];
+    probe.remove();
+    const key = colors.join("|");
+    if (key === lastTheme) return;
+    lastTheme = key;
+    chalkShell.postMessage({ op: "theme", colors }).catch(() => {});
+  };
+  // At document creation the root element does not exist yet, so the observer starts at the load event.
+  window.addEventListener("load", () => {
+    sendTheme();
+    new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  });
 
   // 151-5: the shim of navigator.setAppBadge and navigator.clearAppBadge. The chat page calls these standard APIs and has no branch for native shells.
   // The rules are the rules of the Mac shim in ios/chalkMac/MacBadge.swift.

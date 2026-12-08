@@ -135,7 +135,7 @@ internal readonly record struct FrameColors(Color Edge, Color Button, Color Text
         }
     }
 
-    private static Color? Rgb(string? text)
+    internal static Color? Rgb(string? text)
     {
         var m = System.Text.RegularExpressions.Regex.Match(text ?? "", @"^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([\d.]+)\s*)?\)$");
         if (!m.Success) return null;

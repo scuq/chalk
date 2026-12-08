@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Added
+- In the Windows app, the title bar takes the colors of the chalk theme and changes with it. The bar no longer shows the chalk icon and name again, because the page shows them directly below.
+
 ## v0.15.1 — 8 December 2026 — Audio-only call tiles and a Windows app that follows the default microphone
 
 ### Added

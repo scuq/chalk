@@ -142,6 +142,62 @@ internal sealed class ShellBridgeTests
     }
 
     [Test]
+    public void ThemeColorsAreAccepted()
+    {
+        var outcome = ShellBridge.Handle(
+            """{"handler":"chalkShell","id":4,"body":{"op":"theme","colors":["rgb(5, 8, 5)","rgb(140, 255, 168)","rgba(20, 58, 37, 1)"]}}""", Page, Origin);
+        Check.Equal(ShellAction.Theme, outcome.Action);
+        Check.True(Parse(outcome.ReplyJson).GetProperty("reply").GetBoolean());
+        Check.Equal(new TitleColors(Color.FromArgb(5, 8, 5), Color.FromArgb(140, 255, 168), Color.FromArgb(20, 58, 37)), outcome.Colors);
+    }
+
+    [Test]
+    public void BadThemeColorsGetAnError()
+    {
+        foreach (var colors in new[]
+                 {
+                     "",
+                     ""","colors":"rgb(1, 2, 3)" """,
+                     ""","colors":["rgb(1, 2, 3)","rgb(1, 2, 3)"]""",
+                     ""","colors":["rgb(1, 2, 3)","rgb(1, 2, 3)","rgba(1, 2, 3, 0.5)"]""",
+                     ""","colors":["rgb(1, 2, 3)","rgb(1, 2, 3)","#010203"]""",
+                     ""","colors":["rgb(1, 2, 3)","rgb(1, 2, 3)","rgb(1, 2, 300)"]""",
+                     ""","colors":["rgb(1, 2, 3)","rgb(1, 2, 3)",7]""",
+                 })
+        {
+            var outcome = ShellBridge.Handle("""{"handler":"chalkShell","id":5,"body":{"op":"theme" """ + colors + "}}", Page, Origin);
+            Check.Equal(ShellAction.None, outcome.Action);
+            Check.Equal(null, outcome.Colors);
+            Check.Equal("bad colors", Parse(outcome.ReplyJson).GetProperty("error").GetString());
+        }
+    }
+
+    [Test]
+    public void ThemeFromAnotherOriginIsRefused()
+    {
+        var outcome = ShellBridge.Handle(
+            """{"handler":"chalkShell","id":6,"body":{"op":"theme","colors":["rgb(5, 8, 5)","rgb(1, 2, 3)","rgb(1, 2, 3)"]}}""", "https://evil.example.org/", Origin);
+        Check.Equal(ShellAction.None, outcome.Action);
+        Check.Equal("refused", Parse(outcome.ReplyJson).GetProperty("error").GetString());
+    }
+
+    [Test]
+    public void DarkFollowsTheCaption()
+    {
+        Check.True(TitleColors.Default.Dark);
+        // The --chalk-bg of each theme in web/src/theme.css, and the color-scheme of the theme.
+        foreach (var (bg, dark) in new[]
+                 {
+                     (0xf7f5ee, false), (0xfafbfc, false), (0xffffff, false), (0xeff1f5, false),
+                     (0x0a0420, true), (0x002b36, true), (0x1a1b26, true), (0x000000, true), (0x0a0607, true),
+                     (0x0b0e08, true), (0x111214, true), (0x0b0d10, true), (0x1e1e2e, true),
+                 })
+        {
+            Check.Equal(dark, new TitleColors(Color.FromArgb(bg >> 16, (bg >> 8) & 0xff, bg & 0xff), Color.Gray, Color.Gray).Dark);
+        }
+    }
+
+    [Test]
     public void MessagesWithoutAnIdGetNoReply()
     {
         foreach (var json in new[] { "not json", "[]", "\"switchServer\"", """{"handler":"chalkShell","body":{"op":"switchServer"}}""",

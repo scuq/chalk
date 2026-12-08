@@ -8,10 +8,10 @@ using System.Text.RegularExpressions;
 namespace Chalk;
 
 /// <summary>What the shell does after a request, besides the reply.</summary>
-internal enum ShellAction { None, SwitchServer, Badge, Fullscreen, Quit }
+internal enum ShellAction { None, SwitchServer, Badge, Fullscreen, Quit, Theme }
 
-/// <summary>The result of one request: the JSON reply, or null for no reply, the action, and the badge count for the action Badge.</summary>
-internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action, int Count = 0);
+/// <summary>The result of one request: the JSON reply, or null for no reply, the action, the badge count for the action Badge, and the colors for the action Theme.</summary>
+internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action, int Count = 0, TitleColors? Colors = null);
 
 /// <summary>Builds the page script and answers the requests that the script sends.</summary>
 internal static partial class ShellBridge
@@ -61,6 +61,8 @@ internal static partial class ShellBridge
     /// A source whose origin is not serverOrigin gets the error "refused".
     /// The request {handler: "chalkShell", body: {op: "switchServer"}} gets the reply true and the action SwitchServer.
     /// The requests {handler: "chalkShell", body: {op: "fullscreen"}} and {handler: "chalkShell", body: {op: "quit"}} get the reply true and the action Fullscreen or Quit.
+    /// The request {handler: "chalkShell", body: {op: "theme", colors: [caption, text, border]}} gets the reply true and the action Theme, with the colors in Colors.
+    /// If the colors are not three opaque rgb colors, the request gets the error "bad colors".
     /// The request {handler: "chalkBadge", body: {op: "badge", count: n}}, with an integer n, gets the reply true and the action Badge.
     /// The outcome then holds n limited by Badge.Clamp in Count.
     /// The request {handler: "chalkIdle", body: {op: "get"}} gets the reply {idleMs, locked} from readIdle.
@@ -106,6 +108,12 @@ internal static partial class ShellBridge
         if (handler == ShellHandler && operation == "quit")
         {
             return new(Reply(id, true), ShellAction.Quit);
+        }
+        if (handler == ShellHandler && operation == "theme")
+        {
+            return body.TryGetProperty("colors", out var colors) && TitleColors.Parse(colors) is TitleColors title
+                ? new(Reply(id, true), ShellAction.Theme, Colors: title)
+                : new(Error(id, "bad colors"), ShellAction.None);
         }
         if (handler == BadgeHandler && operation == "badge"
             && body.TryGetProperty("count", out var count) && count.ValueKind == JsonValueKind.Number

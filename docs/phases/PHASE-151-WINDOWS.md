@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-4b, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, 151-10, and 151-11 are built in code. Version v0.15.0 shipped the native app on 8 December 2026. The rehearsal of the update paths is open.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10, and 138 at 151-4b (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. The owner checked slice 151-3 by hand on 8 December 2026, and a probe closed the last open check (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, and the job `native-windows` ran on GitHub for the release v0.15.0 (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal of the update paths is open (see "Open: rehearsal"). Slice 151-4b measured the sound devices in the virtual machine, and the checks on real hardware are open (see "Result of 151-4b"). Slice 151-11 removed the `win32` code from `desktop/` (see "Result of 151-11").
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-4b, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, 151-10, 151-11, and 151-12 are built in code. Version v0.15.0 shipped the native app on 8 December 2026. The rehearsal of the update paths is open.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10, and 138 at 151-4b (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. The owner checked slice 151-3 by hand on 8 December 2026, and a probe closed the last open check (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, and the job `native-windows` ran on GitHub for the release v0.15.0 (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal of the update paths is open (see "Open: rehearsal"). Slice 151-4b measured the sound devices in the virtual machine, and the checks on real hardware are open (see "Result of 151-4b"). Slice 151-11 removed the `win32` code from `desktop/` (see "Result of 151-11"). Slice 151-12 gave the title bar the colors of the theme, and it is not measured on Windows 10 or on real hardware (see "Result of 151-12").
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -212,6 +212,7 @@ Slices 151-6b, 151-6d, and 151-6e change only the web client, so they have a bul
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | built, checked in the virtual machine with a fake release, the rehearsal is open |
 | 151-10 | The parity review and three closed gaps: the start server, the return to the server screen, and fullscreen with Ctrl+Q and saved window placement. Also the README text, CHANGELOG, and open items. | built in code, measured in the virtual machine. The rehearsal release from a real tag is open. It is the last step before the first native release |
 | 151-11 | Removal of the `win32` code in `desktop/`. The plan said to do it after one release cycle. The owner decided to do it right after v0.15.0. | built on 8 December 2026 |
+| 151-12 | The title bar of the main window takes the colors of the chalk theme, and shows no icon and no title text. | built and measured in the virtual machine, Windows 10 and real hardware open |
 
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
 
@@ -226,6 +227,7 @@ The owner approved this build order on 8 December 2026. The slice numbers do not
 9. 151-10
 10. 151-4b, after the first release
 11. 151-11
+12. 151-12
 
 The Electron app has no native sound-device signal either, because both apps use the `devicechange` event of Chromium.
 Slice 151-4b therefore adds a new capability, and parity does not need it.
@@ -751,6 +753,45 @@ Kept on purpose:
 Effect for users: none on Linux.
 Electron copies that are already installed on Windows keep their own code, and they still update into the native app.
 
+## Result of 151-12
+
+Status: built and measured in the Windows 11 ARM64 virtual machine. The test runner passes 142 of 142 tests.
+
+The title bar of the main window takes the colors of the active chalk theme.
+It shows no icon and no title text.
+The change has no code in `web/`.
+
+Design:
+
+- `windows/chalk/Bridge/bridge.js` reads `--chalk-bg`, `--chalk-fg`, and `--chalk-border` through a hidden probe span.
+- The script sends the three colors as the request `{op: "theme", colors: [caption, text, border]}`. It sends only when the colors change.
+- The script sends at the load event and after each change of `data-theme` on the root element. The observer starts at the load event, because the root element does not exist at document creation. An observer that started at document creation never fired.
+- `ShellBridge` accepts three opaque `rgb` or `rgba` strings and replies true. Other input gets the error "bad colors". A request from another origin gets "refused".
+- `TitleBar.Apply` sets four DWM attributes: 20 (dark mode, from the relative luminance of the caption), 35 (caption color), 36 (text color), and 34 (border color). Windows 10 knows only attribute 20 and ignores the colors.
+- `TitleBar.HideCaption` calls `SetWindowThemeAttribute` with `WTNCA_NODRAWCAPTION` and `WTNCA_NODRAWICON`. The bar then draws no icon and no title. The taskbar and Alt+Tab keep both, and the taskbar icon stays.
+- `MainForm` keeps the colors and applies them when the handle is created. The colors are the green theme until the page sends others, so the bar is never white at the start.
+- `MainForm.ApplyTheme` also paints all open child windows at once. Before, a pop-out took a theme change at its next activation. The repaint on activation stays.
+
+Decisions from the owner:
+
+1. A tinted native title bar. The alternative was a frameless title bar that the page draws. The owner rejected it. It needs these parts: new resize edges, the snap layout on the maximize button, maximize on double-click, keyboard access, and code in `web/`.
+2. The icon and the text "chalk" are removed from the bar, because they repeat the logo row of the page below the bar.
+3. A lower bar than the native height. The idea was a strip that the shell draws, with its own minimize, maximize, and close buttons, as the child window of 151-6c does. The owner declined it. The native height stays.
+
+Measured in the virtual machine:
+
+- The bar has the right colors for the green, tokyo-night, light, and catppuccin-latte themes.
+- The bar follows a change of `data-theme`.
+- A light caption gives dark caption buttons.
+- The bar shows no icon and no title. The taskbar icon stays.
+
+Tests: `ThemeColorsAreAccepted`, `BadThemeColorsGetAnError`, `ThemeFromAnotherOriginIsRefused`, and `DarkFollowsTheCaption`. The last test checks `--chalk-bg` of each theme against its color scheme.
+
+Open:
+
+- A check on Windows 10. The API documentation says that Windows 10 does not know the attributes 34, 35, and 36, but it knows the attribute 20 (dark mode). The result on Windows 10 is unknown until the check runs.
+- A check on a real-hardware Windows 11 machine.
+
 ## Result of 151-8
 
 Status: built. 125 tests pass in the Windows 11 ARM64 virtual machine, in Release and in Debug, with `-warnaserror`.
@@ -932,10 +973,10 @@ Open: the rehearsal of the update paths with a real release on GitHub. The first
 ## Paperwork
 
 - `docs/tags.md` has the line `#windows` for phase 151.
-- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-11 are built.
+- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-12 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added. Slice 151-4b has two entries: one fixed and one added. Slice 151-11 has none, because users see no change.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added. Slice 151-4b has two entries: one fixed and one added. Slice 151-11 has none, because users see no change. Slice 151-12 has one entry under Added.
 - Slice 151-4b gave `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` the Windows test result.
 
 ## Verification
