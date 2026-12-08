@@ -13,6 +13,7 @@ The engineering-level history (which slice shipped what) lives in
 ## Unreleased
 
 ### Fixed
+- The window that "pop out all" opens now has the size of its tiles. Before, it could leave black bands above and below them.
 - Your own camera video in a popped-out window dropped to about one frame per second while chalk was hidden. It now keeps its full rate. The video that the call sends comes from the same source, so the others in the call probably saw the same drop.
   With voice detection on, the start of what you say could also be cut off in that state.
 

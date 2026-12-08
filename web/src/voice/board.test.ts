@@ -35,9 +35,27 @@ test("boardLayout: three tiles take a 2x2 grid with a gap, five a 3x2", () => {
 });
 
 test("boardWindowSize is most of the screen, capped and floored", () => {
-  assert.deepEqual(boardWindowSize(1920, 1080), { width: 1280, height: 800 });
-  assert.deepEqual(boardWindowSize(1000, 700), { width: 800, height: 560 });
-  assert.deepEqual(boardWindowSize(400, 300), { width: 480, height: 320 });
+  assert.deepEqual(boardWindowSize(1920, 1080, 1), { width: 1280, height: 749 });
+  assert.deepEqual(boardWindowSize(1000, 700, 1), { width: 800, height: 479 });
+  assert.deepEqual(boardWindowSize(400, 300, 1), { width: 480, height: 320 });
+});
+
+test("boardWindowSize fits the grid, so the tiles leave no black band", () => {
+  // Two tiles side by side: the window is as tall as one row, not 800.
+  const two = boardWindowSize(1920, 1080, 2);
+  assert.deepEqual(two, { width: 1280, height: 391 });
+  const rects = boardLayout(2, two.width, two.height);
+  for (const r of rects) {
+    assert.equal(r.top, 8);
+    assert.equal(r.top + r.height, two.height - 8);
+  }
+  // Four tiles make two rows, still within the height cap.
+  assert.deepEqual(boardWindowSize(1920, 1080, 4), { width: 1280, height: 774 });
+  // Sixteen tiles would be taller than the cap: the height stays capped and the width shrinks to fit.
+  const many = boardWindowSize(1920, 1080, 16);
+  assert.deepEqual(many, { width: 1236, height: 800 });
+  const fit = boardLayout(16, many.width, many.height);
+  assert.ok(fit.every((r) => r.left >= 0 && r.left + r.width <= many.width && r.top + r.height <= many.height));
 });
 
 // ---- the window ------------------------------------------------------------

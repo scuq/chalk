@@ -78,16 +78,32 @@ export function boardLayout(n: number, w: number, h: number): Rect[] {
   return out;
 }
 
-/** boardWindowSize: most of the screen, capped -- the tiles are resizable,
- * the window is the browser's to resize. */
-export function boardWindowSize(availWidth: number, availHeight: number): {
+/** 151-6d: boardWindowSize returns the size of the board window for n tiles.
+ * The upper bound is 80% of the screen, 480 to 1280 wide and 320 to 800 high.
+ * The grid is the one of boardLayout: 16:9 pictures, a name strip, and a gap.
+ * The window gets the full width and the height of that grid. If the grid is
+ * taller than the bound, the height stays at the bound and the width shrinks
+ * to fit the grid. The size is set only when the board opens. */
+export function boardWindowSize(
+  availWidth: number,
+  availHeight: number,
+  n = 1,
+): {
   width: number;
   height: number;
 } {
-  return {
-    width: Math.max(480, Math.min(1280, Math.round(availWidth * 0.8))),
-    height: Math.max(320, Math.min(800, Math.round(availHeight * 0.8))),
-  };
+  const maxW = Math.max(480, Math.min(1280, Math.round(availWidth * 0.8)));
+  const maxH = Math.max(320, Math.min(800, Math.round(availHeight * 0.8)));
+  const count = Math.max(1, n);
+  const cols = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / cols);
+  const cellW = Math.floor((maxW - GAP * (cols + 1)) / cols);
+  const tileH = Math.round((cellW * 9) / 16) + STRIP;
+  const height = rows * tileH + GAP * (rows + 1);
+  if (height <= maxH) return { width: maxW, height: Math.max(320, height) };
+  const fitH = Math.floor((maxH - GAP * (rows + 1)) / rows);
+  const fitW = Math.round(((fitH - STRIP) * 16) / 9);
+  return { width: Math.max(480, cols * fitW + GAP * (cols + 1)), height: maxH };
 }
 
 interface Placed {
@@ -148,7 +164,7 @@ export async function openBoard(
   }
   if (board) forget();
   if (tiles.length === 0) return false;
-  const size = boardWindowSize(host.screen.availWidth, host.screen.availHeight);
+  const size = boardWindowSize(host.screen.availWidth, host.screen.availHeight, tiles.length);
 
   let win: Window | null = null;
   const pip = opts.onTop
