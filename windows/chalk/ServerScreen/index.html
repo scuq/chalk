@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- 151-3b: the server screen. The app serves this page from an embedded resource (see ServerScreenBridge.cs). server.js fills the list and the texts. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>chalk</title>
+    <link rel="stylesheet" href="server.css" />
+  </head>
+  <body>
+    <main class="card">
+      <h1>chalk</h1>
+      <section id="list" hidden>
+        <p class="label">servers</p>
+        <ul id="servers"></ul>
+      </section>
+      <form id="form">
+        <label class="label" for="address" id="prompt">server address</label>
+        <input id="address" type="text" autocomplete="off" spellcheck="false" placeholder="chat.example.org" />
+        <p id="message" class="message" role="alert" hidden></p>
+        <button id="connect" type="submit" disabled>connect</button>
+      </form>
+    </main>
+    <footer>
+      <label class="pref"><input id="tray" type="checkbox" /> <span>keep chalk running in the tray when the window is closed</span></label>
+      <p id="version" class="version"></p>
+    </footer>
+    <script src="server.js"></script>
+  </body>
+</html>

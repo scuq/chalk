@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, and 151-3 are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. All three slices build in a Windows 11 ARM64 virtual machine. The 58 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, and 151-3b are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All four slices build in a Windows 11 ARM64 virtual machine. The 62 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -194,7 +194,8 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 | --- | --- | --- |
 | 151-1 | The project, the server screen, a bare WebView2 window, and the measurement. This file, the `#windows` line in `docs/tags.md`, the row in `docs/phase-log.md`, and `windows/.gitignore`. | built, one checklist item open (a redirect) |
 | 151-2 | `bridge.js`, the `chalkDesktop` mark, `chalkShell`, the link rules, permissions, page recovery, downloads, window memory, zoom, and the `ios-shell.ts` prefix. | built, checked by an automated probe on 8 December 2026 |
-| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe on 8 December 2026, checks by hand open |
+| 151-3 | Tray icon, hide on close, single instance, and the Ctrl+Shift+S shortcut for switch server. | built, checked by an automated probe and by the owner on 8 December 2026, one check open |
+| 151-3b | The server screen as an HTML page in WebView2, with the design of the Mac server screen. It replaces the WinForms controls of 151-1 and 151-3. | built, checked by an automated probe on 8 December 2026, accepted by the owner |
 | 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | not started |
 | 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
 | 151-5 | Toasts through the `Notification` shim, the Start menu shortcut, and the taskbar badge. | not started |
@@ -208,15 +209,16 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
 
 1. 151-3
-2. 151-5
-3. 151-4
-4. 151-6
-5. 151-7
-6. 151-8
-7. 151-9
-8. 151-10
-9. 151-4b, after the first release
-10. 151-11
+2. 151-3b
+3. 151-5
+4. 151-4
+5. 151-6
+6. 151-7
+7. 151-8
+8. 151-9
+9. 151-10
+10. 151-4b, after the first release
+11. 151-11
 
 The Electron app has no native sound-device signal either, because both apps use the `devicechange` event of Chromium.
 Slice 151-4b therefore adds a new capability, and parity does not need it.
@@ -370,7 +372,7 @@ Open, because the first probe did not check them:
 
 ## Result of 151-3
 
-Status: built. The tests pass (58 of 58). The checks by hand are open.
+Status: built. The tests pass (58 of 58). The owner checked all but one item by hand on 8 December 2026.
 
 What the slice added:
 
@@ -390,12 +392,46 @@ Measured on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual 
 - A `WM_CLOSE` from another process (`Process.CloseMainWindow`) arrives as `TaskManagerClosing`, and the app quits, as the End task command of Task Manager needs.
 - Ctrl+Shift+S, sent through the DevTools protocol, closed the page window and showed the server screen. `SendKeys` does not work as a test for it, because it sends no scan code and the page sees an empty `e.code`.
 
-Open, by hand with the owner:
+Checked by hand with the owner on 8 December 2026:
 
-- The tray menu (**Open chalk**, **Switch server…**, **Quit chalk**) and a left click.
-- The check box.
-- Ctrl+Shift+S on the real keyboard.
+- Done: the tray menu (**Open chalk**, **Switch server…**, **Quit chalk**) and a left click bring the window back.
+- Done: with the check box off, a close of the window quits the app. The check box was the WinForms one at that time.
+- Done: Ctrl+Shift+S on the real keyboard shows the server screen.
+
+Still open:
+
 - The second start from the Start menu or Explorer while another app has the foreground. The automated test cannot give the second process the right to take the foreground.
+
+## Result of 151-3b
+
+Status: built. The tests pass (62 of 62). The owner checked the screen on 8 December 2026 and accepted it ("looks good").
+
+The owner asked for this slice on 8 December 2026. The WinForms server screen did not look like chalk, and the connect button and the label of the check box were cut off.
+
+What the slice added:
+
+- `ServerScreen/index.html`, `server.css`, and `server.js` are the server screen as a page. They are embedded resources. The colors are the palette of the Mac server screen. The font is Cascadia Mono, because the Hack web font of the chalk page is not available offline.
+- `ServerScreenBridge.cs` serves the three files from the origin `https://shell.chalk.invalid`. The top-level domain `.invalid` never resolves (RFC 2606), so the page cannot come from the network. It sets a `Content-Security-Policy` header that lets the page load only its own script and style. It parses the messages of the page (`ready`, `connect`, `open`, `forget`, and `closeToTray`) and refuses a message from another source. It writes the state that the shell pushes to the page.
+- `ServerForm.cs` hosts the page in WebView2 in the shared environment. The page has no context menu, no accelerator keys, no zoom, and no status bar. DevTools stay on in a Debug build only. The page can go only to the shell origin, and new windows are refused. The shell opens only a server of the saved list.
+
+Rejected:
+
+- Restyle the WinForms controls. WinForms cannot draw the fonts, the rounded fields, and the focus rings of chalk.
+- The gray design of the Electron picker. It is not the chalk look.
+
+Measured on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual machine. An automated probe over the DevTools protocol checked 10 things:
+
+- The page loads from the shell origin.
+- The list shows the saved server.
+- The prompt says "add a server".
+- Connect is off while the field is empty.
+- The tray check box shows the setting.
+- The version line shows "chalk for Windows" and the version.
+- The page gets no `chalkDesktop` mark.
+- A bad address shows the error message in the page.
+- Opening the saved server shows the chat page again.
+
+Checked by hand on 8 December 2026: the owner looked at the new server screen and accepted it.
 
 ## Paperwork
 

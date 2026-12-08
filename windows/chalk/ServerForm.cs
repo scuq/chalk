@@ -1,29 +1,21 @@
 // 151-1: the server screen. The texts are the same as in the Mac app (ios/Shared/ServerScreen.swift).
+// 151-3b: the screen is a page of the app in WebView2, with the design of the Mac server screen.
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
 namespace Chalk;
 
 /// <summary>The window where the user types a server address and picks a saved server.</summary>
 internal sealed class ServerForm : Form
 {
+    // The page background color. It is also the color of the form and of the WebView2 control, so that no white flash shows before the page draws.
+    private static readonly Color Ground = Color.FromArgb(0x05, 0x08, 0x05);
+
     private readonly AppModel model;
-    private readonly Label prompt = new() { AutoSize = true };
-    private readonly TextBox address = new() { PlaceholderText = "chat.example.org", Dock = DockStyle.Fill };
-    private readonly Button connect = new() { AutoSize = true, Text = "connect" };
-    private readonly Label message = new() { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(420, 0) };
-    private readonly Label listTitle = new() { AutoSize = true, Text = "servers" };
-    // The label is the label of the Electron picker page.
-    private readonly CheckBox closeToTray = new()
-    {
-        AutoSize = true,
-        Text = "keep chalk running in the tray when the window is closed",
-        Margin = new Padding(0, 12, 0, 0),
-    };
-    private readonly FlowLayoutPanel list = new()
-    {
-        FlowDirection = FlowDirection.TopDown,
-        WrapContents = false,
-        AutoScroll = true,
-        Dock = DockStyle.Fill,
-    };
+    private readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Ground };
+    // True after the page sent ready. Before that, Render pushes nothing.
+    private bool ready;
 
     public ServerForm(AppModel model)
     {
@@ -33,88 +25,93 @@ internal sealed class ServerForm : Form
         Text = "chalk";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(460, 440);
-        MinimumSize = new Size(360, 320);
-        Font = new Font("Segoe UI", 10f);
-        AcceptButton = connect;
-
-        var title = new Label { AutoSize = true, Text = "chalk", Font = new Font("Segoe UI", 20f, FontStyle.Bold) };
-        var row = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        row.Controls.Add(address, 0, 0);
-        row.Controls.Add(connect, 1, 0);
-
-        var layout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(20),
-            ColumnCount = 1,
-            RowCount = 7,
-        };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(title, 0, 0);
-        layout.Controls.Add(prompt, 0, 1);
-        layout.Controls.Add(row, 0, 2);
-        layout.Controls.Add(message, 0, 3);
-        layout.Controls.Add(listTitle, 0, 4);
-        layout.Controls.Add(list, 0, 5);
-        layout.Controls.Add(closeToTray, 0, 6);
-        Controls.Add(layout);
-
-        connect.Click += async (_, _) => await model.ConnectAsync(address.Text);
-        // Render sets the box from the model. Write only a real change, so that Render does not write back.
-        closeToTray.CheckedChanged += (_, _) =>
-        {
-            if (closeToTray.Checked != model.CloseToTray) model.CloseToTray = closeToTray.Checked;
-        };
+        ClientSize = new Size(520, 720);
+        MinimumSize = new Size(380, 460);
+        BackColor = Ground;
+        Controls.Add(view);
     }
 
-    /// <summary>Draws the state of the model: the prompt, the message, and the list of servers.</summary>
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        // Attribute 20 is DWMWA_USE_IMMERSIVE_DARK_MODE: a dark title bar.
+        var on = 1;
+        _ = DwmSetWindowAttribute(Handle, DwmUseImmersiveDarkMode, ref on, sizeof(int));
+    }
+
+    protected override async void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        try
+        {
+            await view.EnsureCoreWebView2Async(await MainForm.Environment());
+        }
+        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
+        {
+            return;
+        }
+        // The page is not a browser: no context menu, no accelerator keys, no zoom, no status bar. DevTools stay on only in a Debug build.
+        var core = view.CoreWebView2;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+#if !DEBUG
+        core.Settings.AreDevToolsEnabled = false;
+#endif
+        core.AddWebResourceRequestedFilter(ServerScreenBridge.Origin + "/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += OnResource;
+        core.WebMessageReceived += OnMessage;
+        // The page can go only to the shell origin. New windows are refused.
+        core.NavigationStarting += (_, args) =>
+        {
+            if (!args.Uri.StartsWith(ServerScreenBridge.Origin + "/", StringComparison.Ordinal)) args.Cancel = true;
+        };
+        core.NewWindowRequested += (_, args) => args.Handled = true;
+        core.Navigate(ServerScreenBridge.Origin + "/");
+    }
+
+    /// <summary>Draws the state of the model: the prompt, the message, and the list of servers. It pushes the state only after the page sent ready.</summary>
     public void Render()
     {
-        prompt.Text = model.Servers.Servers.Count == 0 ? "server address" : "add a server";
-        connect.Text = model.Checking ? "checking…" : "connect";
-        connect.Enabled = !model.Checking;
-        address.Enabled = !model.Checking;
-        message.Text = model.Message ?? "";
-        message.Visible = model.Message is not null;
-        listTitle.Visible = model.Servers.Servers.Count > 0;
-        closeToTray.Checked = model.CloseToTray;
-
-        list.SuspendLayout();
-        list.Controls.Clear();
-        foreach (var url in model.Servers.Servers)
-        {
-            list.Controls.Add(Entry(url));
-        }
-        list.ResumeLayout();
+        if (ready) view.CoreWebView2.PostWebMessageAsJson(ServerScreenBridge.StateJson(model, Program.Version));
     }
 
-    /// <summary>Builds one row of the list, with a link that opens the server and a button that forgets it.</summary>
-    private Control Entry(Uri url)
+    private void OnResource(object? sender, CoreWebView2WebResourceRequestedEventArgs args)
     {
-        var label = ServerAddress.Label(url);
-        var open = new LinkLabel { AutoSize = true, Text = label, Margin = new Padding(0, 6, 12, 6) };
-        open.LinkClicked += (_, _) => model.Open(url);
-        var forget = new Button
-        {
-            Text = "×",
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            MinimumSize = new Size(28, 0),
-            AccessibleName = $"Forget {label}",
-        };
-        forget.Click += (_, _) => model.Forget(url);
-        var entry = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        entry.Controls.Add(open);
-        entry.Controls.Add(forget);
-        return entry;
+        var environment = view.CoreWebView2.Environment;
+        args.Response = ServerScreenBridge.Resource(args.Request.Uri) is var (body, type)
+            ? environment.CreateWebResourceResponse(new MemoryStream(body), 200, "OK",
+                $"Content-Type: {type}\r\nContent-Security-Policy: {ServerScreenBridge.Csp}\r\nCache-Control: no-store")
+            : environment.CreateWebResourceResponse(null, 404, "Not Found", "");
     }
+
+    private void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        // Open needs a server of the saved list. CloseToTray writes only a real change.
+        switch (ServerScreenBridge.Parse(args.WebMessageAsJson, args.Source))
+        {
+            case ScreenCommand.Ready:
+                ready = true;
+                Render();
+                break;
+            case ScreenCommand.Connect connect:
+                _ = model.ConnectAsync(connect.Address);
+                break;
+            case ScreenCommand.Open open when model.Servers.Servers.Contains(open.Url):
+                model.Open(open.Url);
+                break;
+            case ScreenCommand.Forget forget:
+                model.Forget(forget.Url);
+                break;
+            case ScreenCommand.CloseToTray tray when tray.On != model.CloseToTray:
+                model.CloseToTray = tray.On;
+                break;
+        }
+    }
+
+    private const int DwmUseImmersiveDarkMode = 20;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 }
