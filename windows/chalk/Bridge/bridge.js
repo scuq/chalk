@@ -52,6 +52,21 @@
     true,
   );
 
+  // 151-5: the shim of navigator.setAppBadge and navigator.clearAppBadge. The chat page calls these standard APIs and has no branch for native shells.
+  // The rules are the rules of the Mac shim in ios/chalkMac/MacBadge.swift.
+  // No argument means a dot (-1). A positive number is floored and capped at 999999. All other values clear the badge.
+  // The properties are fixed, so the page cannot replace them.
+  const chalkBadge = handler("chalkBadge");
+  const badge = (count) => chalkBadge.postMessage({ op: "badge", count }).then(() => undefined, () => undefined);
+  const fixed = (name, value) =>
+    Object.defineProperty(navigator, name, { value, writable: false, configurable: false, enumerable: false });
+  fixed("setAppBadge", (contents) => {
+    if (contents === undefined) return badge(-1);
+    const n = Number(contents);
+    return badge(Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 999999) : 0);
+  });
+  fixed("clearAppBadge", () => badge(0));
+
   // The mark has the same shape as the mark of the macOS app, plus handlers.
   // The page cannot replace or remove it.
   Object.defineProperty(window, "chalkDesktop", {

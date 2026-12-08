@@ -13,6 +13,11 @@ internal sealed class ShellContext : ApplicationContext
 {
     private readonly AppModel model;
     private readonly Tray tray;
+    // 151-5: the toasts and the taskbar overlay. badge is the last count that a page window set.
+    private readonly Toasts toasts = new(AppIdentity.AppId);
+    private readonly TaskbarOverlay overlay = new();
+    private readonly ShellHooks hooks;
+    private int badge;
     private ServerForm? serverForm;
     private MainForm? mainForm;
     // True while Render swaps windows.
@@ -24,11 +29,16 @@ internal sealed class ShellContext : ApplicationContext
     public ShellContext(AppModel model, SingleInstance? instance)
     {
         this.model = model;
+        // The hooks need the UI context before the first form exists, so the context is set here and not after Render.
+        if (SynchronizationContext.Current is not WindowsFormsSynchronizationContext)
+        {
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        }
+        var ui = SynchronizationContext.Current!;
         tray = new Tray(ShowWindow, SwitchServer, Quit);
+        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, ui);
         model.Changed += Render;
         Render();
-        // The UI synchronization context exists only after Render created the first form.
-        var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("no UI synchronization context");
         instance?.Listen(() => ui.Post(_ => ShowWindow(), null));
     }
 
@@ -44,7 +54,8 @@ internal sealed class ShellContext : ApplicationContext
                 if (mainForm is null || mainForm.Server != server)
                 {
                     CloseMainForm();
-                    mainForm = new MainForm(model, server);
+                    mainForm = new MainForm(model, server, hooks);
+                    mainForm.TaskbarButton += ApplyBadge;
                     mainForm.FormClosing += OnFormClosing;
                     mainForm.FormClosed += (_, _) => Closed(mainForm);
                     mainForm.Show();
@@ -53,6 +64,7 @@ internal sealed class ShellContext : ApplicationContext
             else
             {
                 CloseMainForm();
+                SetBadge(0);
                 if (serverForm is null)
                 {
                     serverForm = new ServerForm(model);
@@ -90,6 +102,21 @@ internal sealed class ShellContext : ApplicationContext
         SetForegroundWindow(form.Handle);
     }
 
+    // Keeps count, shows it in the tray tooltip and on the taskbar button.
+    // The server screen clears it, because that screen has no unread messages.
+    private void SetBadge(int count)
+    {
+        badge = count;
+        tray.SetTooltip(Badge.Tooltip(Program.Version, count));
+        ApplyBadge();
+    }
+
+    // Sets the overlay of the page window again. It runs after a count change and after the taskbar button is created.
+    private void ApplyBadge()
+    {
+        if (mainForm is { IsHandleCreated: true, IsDisposed: false }) overlay.Set(mainForm.Handle, badge);
+    }
+
     /// <summary>Shows the server screen and brings its window to the foreground.</summary>
     private void SwitchServer()
     {
@@ -122,6 +149,8 @@ internal sealed class ShellContext : ApplicationContext
     protected override void ExitThreadCore()
     {
         tray.Dispose();
+        // The overlay owns an icon handle. Destroy it at exit.
+        overlay.Dispose();
         base.ExitThreadCore();
     }
 
@@ -148,3 +177,9 @@ internal sealed class ShellContext : ApplicationContext
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);
 }
+
+/// <summary>
+/// What a page window can ask of the shell: show the window, set the badge count, and show or close toasts.
+/// Ui is the UI synchronization context, for callbacks that come from other threads.
+/// </summary>
+internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, SynchronizationContext Ui);

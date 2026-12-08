@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, and 151-3b are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. All four slices build in a Windows 11 ARM64 virtual machine. The 62 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, and 151-5 are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All five slices build in a Windows 11 ARM64 virtual machine. The 72 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -93,7 +93,8 @@ Rules that the port keeps:
 
 ### Bridge to the page
 
-Slice 151-2 built the part with `chalkShell`. The idle, notify, and badge handlers are design, and later slices build them.
+Slice 151-2 built the part with `chalkShell`. Slice 151-5 built `chalkBadge`. The idle handler is design, and a later slice builds it.
+The Windows app has no `chalkNotify` handler (see "Result of 151-5").
 The page contract stays the same as on the Mac, so the web client changes very little.
 
 - The shell injects `window.chalkDesktop` at document creation, in the main frame only: `{shell: "chalk-windows/<version>", platform: "win32", idle: {get, subscribe}}`.
@@ -101,8 +102,7 @@ The page contract stays the same as on the Mac, so the web client changes very l
 - The handler names and ops are the same as on the Mac:
   - `chalkShell`: `switchServer` and `print`
   - `chalkIdle`: `get`, and the push `__chalkIdlePush`
-  - `chalkNotify`: `permission`, `request`, `show`, and `close`, and the pushes `__chalkNotifyClick` and `__chalkNotifyPermission`
-  - `chalkBadge`: `badge`
+  - `chalkBadge`: `badge`, with an integer `count`. The value -1 means a dot with no count.
 - The shell refuses a message from a subframe or from a different origin, as `ShellBridge.swift` does.
 - `web/src/ios-shell.ts` gets the `chalk-windows/` prefix. `nativeShellBridge` then also finds the WebView2 bridge, so the page shows the switch-server item.
 - `nativeAppPresent` stays false for Windows, because WebView2 can use passkeys through Windows Hello. Slice 151-1 checks this assumption.
@@ -157,7 +157,8 @@ It only gives the page a signal that is more reliable than `devicechange`.
 Toasts use `ToastNotificationManager` with the app user model ID `org.chalk.desktop`.
 An unpackaged app gets toasts only through a Start menu shortcut with that ID.
 The app creates `chalk.lnk` at the first start, with the same code that the updater uses to retarget it.
-A toast click shows the window and calls `__chalkNotifyClick`.
+The page notification comes from the `NotificationReceived` event of WebView2, and not from a script shim.
+A toast click shows the window and reports the click to the page, so the `onclick` of the page opens the right chat.
 
 `BadgeUpdateManager` needs package identity, which an unpackaged app does not have.
 The shell uses `ITaskbarList3.SetOverlayIcon` with a drawn count, and it shows the count in the tray tooltip.
@@ -198,7 +199,7 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 | 151-3b | The server screen as an HTML page in WebView2, with the design of the Mac server screen. It replaces the WinForms controls of 151-1 and 151-3. | built, checked by an automated probe on 8 December 2026, accepted by the owner |
 | 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | not started |
 | 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
-| 151-5 | Toasts through the `Notification` shim, the Start menu shortcut, and the taskbar badge. | not started |
+| 151-5 | Toasts from the `NotificationReceived` event of WebView2, the Start menu shortcut, and the taskbar badge. | built, checked by an automated probe and by the owner on 8 December 2026, two checks open |
 | 151-6 | Child windows for the call pop-out, and a check of the screen share picker and system audio. | not started |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. | not started |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | not started |
@@ -432,6 +433,45 @@ Measured on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual 
 - Opening the saved server shows the chat page again.
 
 Checked by hand on 8 December 2026: the owner looked at the new server screen and accepted it.
+
+## Result of 151-5
+
+Status: built. The 72 C# tests pass. The checks ran on 8 December 2026 in the Debug build, in the virtual machine.
+
+What the slice added:
+
+- `Toasts.cs` builds the toast XML and the toast tag, and it shows and closes toasts. The text goes in through `XElement`, so it is escaped. The toast is always silent, because the page plays its own sound. The page tag becomes the toast tag, so a new notification with the same tag replaces the old one. A tag longer than 64 characters becomes the first 64 hex characters of its SHA-256.
+- `AppIdentity.cs` sets the app user model ID and creates the Start menu shortcut if it is missing. Release uses `org.chalk.desktop` and `chalk.lnk`, the values of the Electron app, so an existing Electron shortcut already serves. Debug uses `org.chalk.desktop.dev` and `chalk dev.lnk`. The code never retargets a shortcut. Slice 151-9 does that on update.
+- `Badge.cs` draws the red badge and sets it as the overlay icon of the taskbar button. The tray tooltip shows the count too.
+- `bridge.js` defines `navigator.setAppBadge` and `navigator.clearAppBadge`, with the rules of the Mac shim. The chat page has no branch for native shells.
+- `MainForm` hides the WebView2 control when the window is in the tray or minimized, so the page sees `visibilityState` "hidden".
+
+Design differences to the plan:
+
+- The plan said "toasts through the `Notification` shim". The build uses the `NotificationReceived` event of WebView2. No script shim for notifications exists. Only the badge has a shim.
+- The plan named a `chalkNotify` handler and the pushes `__chalkNotifyClick` and `__chalkNotifyPermission`. The Windows app has none of them. The design section now matches the build.
+
+Found and fixed:
+
+- `ToastNotifier.Setting` throws for an unpackaged app, and this made every toast fail. The code does not read it now. Windows applies the setting of the user.
+- The hidden page reported "visible" and focus true, so chalk sent no banner. Fix: the control hides before the form hides. Measured after the fix: "visible" when shown, "hidden" in the tray and when minimized, and "visible" after a restore.
+
+Checked by an automated probe:
+
+- A page notification shows as a Windows toast with the title "chalk dev", the chalk icon, and escaped text.
+- The page gets its `show` event.
+- `navigator.setAppBadge` is the shell shim, and it resolves.
+- `setAppBadge(3)` shows a red 3 on the taskbar button.
+- The app created `chalk dev.lnk` in the Start menu programs folder at the first start.
+
+Checked by hand: the owner sent a direct message from another account while chalk was in the tray. A toast showed, and a click on it opened the chalk window in the right chat.
+
+Note for testers: a parked page (Parking Lot) sends no banners by design (phase 53). It plays only the sound.
+
+Still open:
+
+- After the window comes back from the tray or from minimized, typing must go into the page without a click. The automated test cannot activate the window.
+- A toast click after the app quit is not handled, because the app has no COM activator. The Electron app has the same limit.
 
 ## Paperwork
 

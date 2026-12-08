@@ -8,16 +8,19 @@ using System.Text.RegularExpressions;
 namespace Chalk;
 
 /// <summary>What the shell does after a request, besides the reply.</summary>
-internal enum ShellAction { None, SwitchServer }
+internal enum ShellAction { None, SwitchServer, Badge }
 
-/// <summary>The result of one request: the JSON reply, or null for no reply, and the action.</summary>
-internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action);
+/// <summary>The result of one request: the JSON reply, or null for no reply, the action, and the badge count for the action Badge.</summary>
+internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action, int Count = 0);
 
 /// <summary>Builds the page script and answers the requests that the script sends.</summary>
 internal static partial class ShellBridge
 {
-    /// <summary>The name of the only handler that the shell knows.</summary>
+    /// <summary>The name of the handler for the requests of the shell.</summary>
     public const string ShellHandler = "chalkShell";
+
+    /// <summary>The name of the handler for the badge. The shim of navigator.setAppBadge uses it.</summary>
+    public const string BadgeHandler = "chalkBadge";
 
     [GeneratedRegex("[^A-Za-z0-9.]")]
     private static partial Regex NotVersionChar();
@@ -45,6 +48,8 @@ internal static partial class ShellBridge
     /// A message with no numeric id gets no reply.
     /// A source whose origin is not serverOrigin gets the error "refused".
     /// The request {handler: "chalkShell", body: {op: "switchServer"}} gets the reply true and the action SwitchServer.
+    /// The request {handler: "chalkBadge", body: {op: "badge", count: n}}, with an integer n, gets the reply true and the action Badge.
+    /// The outcome then holds n limited by Badge.Clamp in Count.
     /// All other requests get the error "unknown request".
     /// </summary>
     public static BridgeOutcome Handle(string json, string? source, string serverOrigin)
@@ -71,12 +76,17 @@ internal static partial class ShellBridge
         var origin = Uri.TryCreate(source, UriKind.Absolute, out var url) ? ServerAddress.Origin(url) : null;
         if (origin is null || origin != serverOrigin) return new(Error(id, "refused"), ShellAction.None);
 
-        if (handler == ShellHandler
-            && body.ValueKind == JsonValueKind.Object
-            && body.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String
-            && op.GetString() == "switchServer")
+        var operation = body.ValueKind == JsonValueKind.Object
+            && body.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String ? op.GetString() : null;
+        if (handler == ShellHandler && operation == "switchServer")
         {
             return new(Reply(id, true), ShellAction.SwitchServer);
+        }
+        if (handler == BadgeHandler && operation == "badge"
+            && body.TryGetProperty("count", out var count) && count.ValueKind == JsonValueKind.Number
+            && count.TryGetInt64(out var n))
+        {
+            return new(Reply(id, true), ShellAction.Badge, Badge.Clamp(n));
         }
         return new(Error(id, "unknown request"), ShellAction.None);
     }

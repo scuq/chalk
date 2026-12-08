@@ -27,6 +27,9 @@ internal sealed class Tray : IDisposable
         };
     }
 
+    /// <summary>Sets the tooltip of the tray icon. NotifyIcon limits the text to 127 characters, so a longer text is cut.</summary>
+    public void SetTooltip(string text) => icon.Text = text.Length > 127 ? text[..127] : text;
+
     /// <summary>
     /// Returns the embedded chalk.ico at the given size.
     /// The icon comes from the resource because a scaled ExtractAssociatedIcon is blurry.

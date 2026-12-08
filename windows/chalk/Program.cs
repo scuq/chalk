@@ -22,6 +22,8 @@ internal static class Program
             SingleInstance.SignalRunning();
             return;
         }
+        // 151-5: set the app user model ID before any window, so that the windows and the toasts use it.
+        AppIdentity.Claim();
         if (!RuntimePresent())
         {
             var choice = MessageBox.Show(

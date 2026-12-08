@@ -17,7 +17,13 @@ internal sealed class MainForm : Form
     // One environment for all windows, so that they share the user data and the session.
     private static Task<CoreWebView2Environment>? environment;
 
+    // 151-5: the serial for toasts of notifications that have no tag.
+    private static long toastSerial;
+    // Windows sends this message when it creates the taskbar button.
+    private static readonly int TaskbarButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
+
     private readonly AppModel model;
+    private readonly ShellHooks hooks;
     private readonly string serverOrigin;
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
     private readonly PageRecovery recovery = new();
@@ -26,9 +32,10 @@ internal sealed class MainForm : Form
     // A page problem that NavigationCompleted finds first (see PageProblem) does return to it.
     private bool loaded;
 
-    public MainForm(AppModel model, Uri server)
+    public MainForm(AppModel model, Uri server, ShellHooks hooks)
     {
         this.model = model;
+        this.hooks = hooks;
         Server = server;
         serverOrigin = ServerAddress.Origin(server)!;
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -44,6 +51,45 @@ internal sealed class MainForm : Form
 
     /// <summary>The server that this window shows.</summary>
     public Uri Server { get; }
+
+    /// <summary>Occurs when Windows creates the taskbar button of this window. The overlay icon must then be set again.</summary>
+    public event Action? TaskbarButton;
+
+    // The page must see visibilityState "hidden" in the tray and when minimized.
+    // Otherwise chalk thinks the user watches an open chat and sends no banner. Measured: a hidden window reported "visible" and focus true.
+    // The control must hide BEFORE the form hides. WinForms compares the effective visibility and does not pass a change to a child of a hidden form. Measured: IsVisible of the controller stayed True.
+    protected override void SetVisibleCore(bool value)
+    {
+        if (!value) view.Visible = false;
+        base.SetVisibleCore(value);
+        if (value) SyncPageVisibility();
+    }
+
+    // The page gets keyboard focus again when the window is activated.
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        if (view.Visible) view.Focus();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        SyncPageVisibility();
+    }
+
+    // Shows the control in a visible window that is not minimized, and hides it in all other cases.
+    private void SyncPageVisibility()
+    {
+        if (Visible) view.Visible = WindowState != FormWindowState.Minimized;
+    }
+
+    // Windows creates the taskbar button again each time the window is shown again, and the overlay is then gone.
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg == TaskbarButtonCreated) TaskbarButton?.Invoke();
+    }
 
     /// <summary>Returns the shared WebView2 environment. The first call creates it, with the user data in AppPaths.WebViewData.</summary>
     public static Task<CoreWebView2Environment> Environment() =>
@@ -82,6 +128,7 @@ internal sealed class MainForm : Form
         core.ProcessFailed += OnProcessFailed;
         core.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "chalk" : core.DocumentTitle;
         core.NavigationCompleted += OnNavigationCompleted;
+        core.NotificationReceived += OnNotification;
         core.Navigate(Server.AbsoluteUri);
         _ = model.VerifyAsync(Server);
     }
@@ -111,6 +158,7 @@ internal sealed class MainForm : Form
         var outcome = ShellBridge.Handle(args.WebMessageAsJson, args.Source, serverOrigin);
         if (outcome.ReplyJson is string reply) view.CoreWebView2.PostWebMessageAsJson(reply);
         if (outcome.Action == ShellAction.SwitchServer) BeginInvoke(model.ChooseServer);
+        if (outcome.Action == ShellAction.Badge) hooks.SetBadge(outcome.Count);
     }
 
     // An in-app navigation passes. All others stop here.
@@ -197,6 +245,45 @@ internal sealed class MainForm : Form
             model.LoadFailed(args.WebErrorStatus.ToString());
         }
     }
+
+    // WebView2 gives each page notification to the app. Handled = true stops the toast of WebView2.
+    // A notification from an origin that is not the server is refused.
+    // A close request of the page closes the toast.
+    // A click shows the window and reports the click, so the onclick of the page opens the right chat.
+    // If the user dismisses the toast, the page gets a close report.
+    // The page gets a show report only if Windows took the toast.
+    private void OnNotification(object? sender, CoreWebView2NotificationReceivedEventArgs args)
+    {
+        args.Handled = true;
+        if (!Uri.TryCreate(args.SenderOrigin, UriKind.Absolute, out var from) || ServerAddress.Origin(from) != serverOrigin) return;
+        var notification = args.Notification;
+        var tag = ToastRules.Tag(notification.Tag, Interlocked.Increment(ref toastSerial));
+        var ui = hooks.Ui;
+        notification.CloseRequested += (_, _) => hooks.Toasts.Close(tag);
+        var shown = hooks.Toasts.Show(tag, notification.Title, notification.Body, notification.IsSilent,
+            clicked: () => ui.Post(_ =>
+            {
+                hooks.ShowWindow();
+                Report(notification.ReportClicked);
+            }, null),
+            dismissed: () => ui.Post(_ => Report(notification.ReportClosed), null));
+        if (shown) Report(notification.ReportShown);
+    }
+
+    // Calls a report to the page. The page can be gone, so the errors are not passed on.
+    private static void Report(Action report)
+    {
+        try
+        {
+            report();
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or ObjectDisposedException)
+        {
+        }
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int RegisterWindowMessage(string name);
 
     private static void OpenExternal(string uri)
     {
