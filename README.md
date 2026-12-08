@@ -366,8 +366,29 @@ https://chat.example.org` skips the picker. The Windows and macOS apps have no
   ```
 
   Trusting the certificate is optional and does not stop SmartScreen.
-  Without it, Windows shows an unknown publisher. To trust it, run these
-  commands from an administrator prompt:
+  Without it, Windows shows an unknown publisher. There are two ways to trust
+  it. Both ways add the certificate to the Root store and to the
+  TrustedPublisher store. You need both stores. TrustedPublisher alone does
+  not make a self-signed signature valid, because its root is then not
+  trusted.
+
+  First way: run this command in PowerShell as administrator.
+
+  ```powershell
+  $c = "$env:TEMP\chalk-codesign.cer"; Invoke-WebRequest https://raw.githubusercontent.com/scuq/chalk/main/windows/chalk-codesign.cer -OutFile $c; if ((Get-FileHash $c -Algorithm SHA256).Hash -ne 'D4E6DF983EBF962ADDA43E11E4C73082B98A4663D990E6D678B27F0D6B8C725F') { throw 'chalk-codesign.cer does not match the fingerprint' }; certutil -addstore Root $c; certutil -addstore TrustedPublisher $c
+  ```
+
+  The command downloads the public certificate from the repository
+  (`windows/chalk-codesign.cer`). It compares the SHA-256 fingerprint of the
+  file with the value in the command. If the values differ, it stops with an
+  error. Only then does it add the certificate to the two stores. The
+  fingerprint is
+  `D4:E6:DF:98:3E:BF:96:2A:DD:A4:3E:11:E4:C7:30:82:B9:8A:46:63:D9:90:E6:D6:78:B2:7F:0D:6B:8C:72:5F`.
+  The log of the release job, step Sign, also prints it. To check by hand,
+  compare it there.
+
+  Second way: if you have the zip, run these commands from an administrator
+  prompt in the folder that holds `chalk-codesign.cer`:
 
   ```
   certutil -addstore Root chalk-codesign.cer

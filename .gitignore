@@ -83,5 +83,7 @@ desktop/out/
 *.p12
 *.pfx
 *.cer
+# The public half of the Windows signing certificate. The README pins its fingerprint.
+!/windows/chalk-codesign.cer
 *.mobileprovision
 *.provisionprofile
