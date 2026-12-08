@@ -100,6 +100,12 @@ test("133-17: audio-only people get a full-size black grid tile with their name 
   const face = block(".chalk-voice-audio-only");
   assert.match(face, /background:\s*#000/);
   assert.match(face, /color:\s*#fff/);
+  // The name of a grid tile scales with the tile.
+  // The rule must come after the monogram rule, so the 44px of that rule does not push the name under the label.
+  const gridFace = block(".chalk-voice-peer--grid .chalk-voice-audio-only");
+  assert.match(gridFace, /font-size:\s*clamp\([^;]*cqi[^;]*\)/);
+  assert.match(gridFace, /padding-bottom:/);
+  assert.ok(css.indexOf(".chalk-voice-peer--grid .chalk-voice-audio-only {") > css.indexOf(".chalk-voice-peer--grid .chalk-voice-avatar {"), "the grid face rule comes after the monogram rule");
   assert.match(block(".chalk-voice-peer--grid"), /aspect-ratio:\s*16 \/ 9/);
   assert.match(block(".chalk-voice-videos"), /grid-template-columns:\s*repeat\(var\(--voice-video-cols/);
   const panel = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceCallPanel.tsx"), "utf8");

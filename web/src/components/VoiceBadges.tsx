@@ -92,8 +92,9 @@ export function ScreenIcon() {
   );
 }
 
-// 133-17: audio only. A ninja head with a headband across the eyes and two
-// knot tails. The call tile of a person without video shows it.
+// 133-17: audio only. A blindfolded ninja: a head, a blindfold band across
+// the eyes, two knot tails on the right, and a mouth. The call tile of a
+// person without video shows it.
 export function AudioOnlyIcon() {
   return (
     <svg
@@ -107,9 +108,10 @@ export function AudioOnlyIcon() {
       aria-label="audio only"
       role="img"
     >
-      <circle cx="11" cy="12" r="8" />
-      <path d="M3.3 10.3h15.4v3H3.3z" fill="currentColor" />
-      <path d="M18.7 11.2l3.3-2.7M18.7 12.4l3.1 2.4" />
+      <circle cx="12" cy="12" r="8.5" />
+      <rect x="3" y="8" width="18" height="6" rx="1.5" fill="currentColor" stroke="none" />
+      <path d="M20 9.5 L23 7.5 M20 12.5 L23 15" />
+      <path d="M10 17 Q12 18 14 17" />
     </svg>
   );
 }

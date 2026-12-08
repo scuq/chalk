@@ -1049,8 +1049,9 @@ Rejected:
   modes, every person sits in one `.chalk-voice-videos` grid as a 16:9
   `StagePeer grid` tile. Cameras come first, then the people without video
   (`mediaTiles`). A tile without live video shows `AudioOnlyFace`. It has a
-  black background, the white `AudioOnlyIcon` (a ninja head with a headband
-  across the eyes), and the name under it. The self tile reads "<handle>
+  black background, the white `AudioOnlyIcon` (a blindfolded ninja: a head,
+  a blindfold band across the eyes, two knot tails, and a mouth, drawn by
+  the owner), and the name under it. The self tile reads "<handle>
   (you)". The strip tile hides the name, because its label carries it. The
   face replaces the profile picture (112-4) and the monogram on call tiles,
   so `VoiceCallPanel` no longer takes `avatars` or `attachmentController`.
@@ -1060,8 +1061,18 @@ Rejected:
   133-9, because it was not full size. The `card` prop of `StagePeer`,
   `.chalk-voice-cards`, and `.chalk-voice-peer--card` are gone.
   `resolveStageMode` and the mode names are unchanged. `VoiceCallPanel.tsx`,
-  `VoiceBadges.tsx`, `theme.css`, and `theme-voice-pane.test.ts`. The visual
-  check by the user is open.
+  `VoiceBadges.tsx`, `theme.css`, and `theme-voice-pane.test.ts`.
+  Follow-up before release: the name of a grid tile scales with the tile
+  (`clamp` with `7cqi`), and so does the icon. The face has the classes
+  `chalk-voice-avatar` and `chalk-voice-audio-only`. The older rule
+  `.chalk-voice-peer--grid .chalk-voice-avatar` is more specific than
+  `.chalk-voice-audio-only`, so the name had 44px. In a window of normal
+  size the name was cut off and ran under the label and the volume slider.
+  Every browser had the fault, because it is plain CSS. The new rules come
+  after the old rule and have the same specificity. The test checks their
+  order. Measured in the Windows app (WebView2) at a normal window size and
+  in fullscreen: both tiles are readable, and nothing is under the label or
+  the volume slider. The owner approved the result visually.
 
 ### The exchalk palette (133-16)
 
