@@ -4,7 +4,7 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-7, 151-8, and 151-9 are built.**
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, and 151-9 are built.**
 One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d and 125 at 151-8 (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). The rehearsal of slice 151-10 is open (see "Open: release hold"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
@@ -190,7 +190,7 @@ The shell uses `ITaskbarList3.SetOverlayIcon` with a drawn count, and it shows t
 
 Each slice can be checked on its own.
 The CHANGELOG bullet for the native app came with 151-7, because the next release ships the native app (see "Result of 151-7").
-Slices 151-6b and 151-6d change only the web client, so they have a bullet now.
+Slices 151-6b, 151-6d, and 151-6e change only the web client, so they have a bullet now.
 
 | Slice | Content | Status |
 | --- | --- | --- |
@@ -205,6 +205,7 @@ Slices 151-6b and 151-6d change only the web client, so they have a bullet now.
 | 151-6b | A web fix found in 151-6. The clock of the camera pump and of the mic gate runs in a worker, because a hidden page throttles window timers. | built, measured, one check open (a peer) |
 | 151-6c | A minimal frame for the child window. It has no title bar, a move strip, resize from all edges, square corners, an edge in the theme color, and a close button. | built, measured, checked by the owner on 8 December 2026 |
 | 151-6d | A web fix found in 151-6. The "pop out all" window opens at the size of its tiles, not at 80% of the screen. | built, checked by the owner on 8 December 2026 |
+| 151-6e | A web change found in 151-6. The camera settings show where the background blur runs. The stop preview button stays inside the voice & video dialog in a narrow window. | built, checked by the owner in the Windows app |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. The slice also removes the Electron Windows build from the release, which the plan had in 151-10. | built, package script measured in the virtual machine, the job has not run on GitHub |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | built, 125 tests pass in the virtual machine |
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | built, checked in the virtual machine with a fake release, the rehearsal is open |
@@ -556,6 +557,26 @@ Tested sizes: one tile on 1920 by 1080 gives 1280 by 749. Two tiles give 1280 by
 
 The board sets the window size only when it opens. Tiles that join or leave later keep the window size. The user can resize the window.
 
+## Result of 151-6e
+
+Status: built. The tests pass: tsc, 2235 of 2235 web tests, and the build. The owner checked it in the Windows app.
+
+The owner asked if Windows has a native background blur. Chrome has the `backgroundBlur` constraint. On Windows it maps to Windows Studio Effects, on hardware that has a neural processing unit (NPU). chalk already prefers it (phase 52) and falls back to its own MediaPipe WASM blur. The camera settings did not say which one ran.
+
+What the slice changed:
+
+- `blurSourceLabel(plan, windows)` in `web/src/voice/camera-effects.ts` returns the line under the preview. The plan "native" names Windows Studio Effects on Windows and "your system's camera effects" elsewhere. The plan "processor" says that chalk does the blur on this computer, because the camera has no blur of its own. The plan "off" gives no line.
+- `onWindows()` is true in the Windows app (`chalkDesktop.platform` is "win32") or when the user agent names Windows.
+- `onBlurPlan(plan)` is a new optional callback of `VoiceCallCallbacks`. The call sends the plan after `applyBlurTo` if the camera chain is still the same one. It sends "off" when blur gives up, when the call parks, and when the call ends.
+- The session snapshot has `blurPlan`, "off" by default.
+- `CameraPreview` in `web/src/components/MicSettings.tsx` tracks the plan of its own preview chain. While a stream shows, it renders the label (test id `camera-blur-source`). It uses the plan of the call if the preview shows the picture of the call, and its own plan if not.
+
+The preview resets its plan to "off" when blur gives up and at cleanup, so the label never names a blur that does not run.
+
+Second fix: the stop preview button ran out of the voice & video dialog in a narrow window. The rule `.chalk-profile-camera-preview` in `web/src/theme.css` now has `flex-direction: column` and `min-width: 0`.
+
+One new test in `web/src/voice/camera-effects.test.ts` covers the three plans on and off Windows.
+
 ## Result of 151-5
 
 Status: built. The 72 C# tests pass. The checks ran on 8 December 2026 in the Debug build, in the virtual machine.
@@ -772,7 +793,7 @@ Slice 151-9 tested neither of these on GitHub: a download from GitHub itself and
 - `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-9 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed.
 - At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
 
 ## Verification

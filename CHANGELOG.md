@@ -12,10 +12,14 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- The camera settings now show where the background blur runs. The line under the preview says if the camera does the blur (Windows Studio Effects on Windows) or if chalk does it on this computer.
+
 ### Changed
 - On Windows, chalk is now a native app and no longer an Electron app. The zip is about 50 MB, not about 220 MB, and toasts say chalk. The app now updates itself as the Electron app did. It checks for a new version, verifies it against the release key, and lets you restart from the tray to install it. You can also roll back to the previous version from the tray. The app takes over the server list of the Electron app. After the update you sign in once again, because the browser storage is different.
 
 ### Fixed
+- In a narrow window, the stop preview button in the voice & video settings no longer runs out of the dialog.
 - The window that "pop out all" opens now has the size of its tiles. Before, it could leave black bands above and below them.
 - Your own camera video in a popped-out window dropped to about one frame per second while chalk was hidden. It now keeps its full rate. The video that the call sends comes from the same source, so the others in the call probably saw the same drop.
   With voice detection on, the start of what you say could also be cut off in that state.

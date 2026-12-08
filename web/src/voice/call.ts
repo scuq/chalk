@@ -132,6 +132,7 @@ import { canAdopt, closeParked, type ParkedMedia } from "./parked-media";
 // Static import, but NOT of MediaPipe: camera-blur is a small module that
 // import()s the ~12 MB runtime itself, so nothing heavy reaches this bundle.
 import { applyBlurTo, type BlurStats } from "./camera-blur";
+import type { BlurPlan } from "./camera-effects";
 import { mediaLines, type StatsLike } from "./media-stats";
 import { DEFAULT_MIC_PREFS, loadMicPrefs, needsRecapture, type MicPrefs } from "./mic-prefs";
 import { browserCaptureDeps, captureMic, type CaptureOutcome } from "./mic-capture";
@@ -198,6 +199,11 @@ export interface VoiceCallCallbacks {
   onPeerState(key: string, state: string): void;
   /** Local capture stream ready (or null after leave) -- for self-preview. */
   onLocalStream(stream: MediaStream | null): void;
+  /**
+   * The blur plan now in use on the camera chain. Called with "off" when blur
+   * gives up and when the call parks or ends.
+   */
+  onBlurPlan?(plan: BlurPlan): void;
   /** Local screen-share stream started (or null after stop) -- self-preview
    * tile + the panel's share-button state. */
   onLocalScreenStream(stream: MediaStream | null): void;
@@ -724,6 +730,7 @@ export class VoiceCall implements CallEngine {
     this.blurStats = null;
     this.localStream = null;
     this.o.callbacks.onLocalStream(null);
+    this.o.callbacks.onBlurPlan?.("off");
     return { micChain: mic, cameraChain: camera, parkedAt: Date.now() };
   }
 
@@ -992,12 +999,16 @@ export class VoiceCall implements CallEngine {
           // no-op when it is already gone, so the two need no telling apart.
           this.cameraChain?.setProcessor(null);
           this.blurStats = null;
+          this.o.callbacks.onBlurPlan?.("off");
           this.o.callbacks.onError("background blur stopped — your camera is unblurred");
           this.diag(`background blur dropped: ${String(err)}`);
         },
       });
       if (stats) this.blurStats = stats;
       else if (plan !== "processor") this.blurStats = null;
+      // 151-6e: report only if the chain is still the one this call started
+      // on, so a late result cannot overwrite the plan of a newer chain.
+      if (this.cameraChain === chain) this.o.callbacks.onBlurPlan?.(plan);
       this.diag(
         plan === "processor"
           ? "background blur on: local segmentation"
@@ -2119,6 +2130,7 @@ export class VoiceCall implements CallEngine {
     this.blurStats = null;
     this.localStream = null;
     this.o.callbacks.onLocalStream(null);
+    this.o.callbacks.onBlurPlan?.("off");
     if (this.screenStream) {
       for (const t of this.screenStream.getTracks()) t.stop();
       this.screenStream = null;

@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nativeBlurCapable, planBackgroundBlur, previewSource } from "./camera-effects.ts";
+import { blurSourceLabel, nativeBlurCapable, planBackgroundBlur, previewSource } from "./camera-effects.ts";
 
 test("a camera offering the choice is capable", () => {
   assert.equal(nativeBlurCapable({ backgroundBlur: [false, true] }), true);
@@ -65,4 +65,12 @@ test("camOn with no stream yet is not a preview source", () => {
   // The window between toggling the camera on and the track existing. Showing
   // "call" here would attach null and leave a dead black rectangle.
   assert.equal(previewSource({ camOn: true, localStream: null }), "own");
+});
+
+test("blurSourceLabel names Windows Studio Effects only on Windows, and says nothing when blur is off", () => {
+  assert.match(blurSourceLabel("native", true) ?? "", /Windows Studio Effects/);
+  assert.doesNotMatch(blurSourceLabel("native", false) ?? "", /Windows/);
+  assert.match(blurSourceLabel("native", false) ?? "", /system's camera effects/);
+  assert.match(blurSourceLabel("processor", true) ?? "", /^blur by chalk/);
+  assert.equal(blurSourceLabel("off", true), null);
 });

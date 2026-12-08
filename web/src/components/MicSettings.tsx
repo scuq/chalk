@@ -37,7 +37,7 @@ import {
 import type { VoicePrefs } from "../state/types";
 import { CameraChain } from "../voice/camera-chain";
 import { applyBlurTo } from "../voice/camera-blur";
-import { previewSource } from "../voice/camera-effects";
+import { blurSourceLabel, onWindows, previewSource, type BlurPlan } from "../voice/camera-effects";
 
 // Above this the signal is too hot to leave alone: clipping is unrecoverable at
 // the far end, where a quiet signal is merely quiet. The bar turns red here.
@@ -484,6 +484,7 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [plan, setPlan] = useState<BlurPlan>("off");
   // The chain is ours only when we opened it; when the preview is showing the
   // call's own picture there is nothing here to close.
   const chain = useRef<CameraChain | null>(null);
@@ -496,11 +497,13 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
     const s = voiceSession.snap();
     return previewSource(s) === "call" ? s.localStream : null;
   });
+  const [callPlan, setCallPlan] = useState<BlurPlan>(() => voiceSession.snap().blurPlan);
   useEffect(
     () =>
       voiceSession.subscribe(() => {
         const s = voiceSession.snap();
         setCallVideo(previewSource(s) === "call" ? s.localStream : null);
+        setCallPlan(s.blurPlan);
       }),
     [],
   );
@@ -523,12 +526,17 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
         chain.current = opened;
         setStream(new MediaStream([opened.track]));
         setError(null);
-        await applyBlurTo(opened, dev.backgroundBlur, {
+        const applied = await applyBlurTo(opened, dev.backgroundBlur, {
           stillWanted: () => !stopped,
           onGiveUp: () => {
-            if (!stopped) setError("blur is too slow on this machine — it turned itself off");
+            if (!stopped) {
+              // 151-6e: after a give-up no blur runs, so the label must go.
+              setPlan("off");
+              setError("blur is too slow on this machine — it turned itself off");
+            }
           },
         });
+        if (!stopped) setPlan(applied.plan);
       } catch (err) {
         if (stopped) return;
         setError(describeMediaError("camera", err));
@@ -543,6 +551,7 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
       chain.current = null;
       opened?.close();
       setStream(null);
+      setPlan("off");
     };
     // dev is read once to open the capture; later changes are pushed into the
     // live chain by the two effects below rather than by reopening it. The
@@ -559,8 +568,15 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
     if (!opened) return;
     applyBlurTo(opened, dev.backgroundBlur, {
       stillWanted: () => chain.current === opened,
-      onGiveUp: () => setError("blur is too slow on this machine — it turned itself off"),
-    }).catch(() => setError("couldn't start background blur"));
+      onGiveUp: () => {
+        setPlan("off");
+        setError("blur is too slow on this machine — it turned itself off");
+      },
+    })
+      .then((applied) => {
+        if (chain.current === opened) setPlan(applied.plan);
+      })
+      .catch(() => setError("couldn't start background blur"));
   }, [dev.backgroundBlur]);
 
   // The device is a property of the capture, so the preview has to re-acquire.
@@ -586,6 +602,13 @@ function CameraPreview({ dev }: { dev: DevicePrefs }) {
           {on ? "stop preview" : "preview"}
         </button>
       </div>
+      {/* 151-6e: when the preview shows the call's own picture, the call's
+          blur is the one on screen, so the label follows the call's plan. */}
+      {stream && blurSourceLabel(callVideo ? callPlan : plan, onWindows()) && (
+        <p class="chalk-profile-hint" data-testid="camera-blur-source">
+          {blurSourceLabel(callVideo ? callPlan : plan, onWindows())}
+        </p>
+      )}
       {error && (
         <p class="chalk-profile-hint" data-testid="camera-preview-error">
           {error}

@@ -21,6 +21,7 @@
 // The singleton subscribes to voiceBus once at module init; frames reach the
 // live call no matter which components are mounted.
 
+import type { BlurPlan } from "./camera-effects";
 import type { Frame } from "../proto";
 import type { WSClient } from "../ws-client";
 import type { ChannelCrypto } from "../crypto/channel-crypto";
@@ -207,6 +208,8 @@ export interface VoiceSessionSnap {
   channelName: string;
   tiles: Record<string, SessionRemoteTile>;
   localStream: MediaStream | null;
+  /** How the call's camera blur runs now: "off" when there is none. */
+  blurPlan: BlurPlan;
   muted: boolean;
   camOn: boolean;
   /** 30-7a: our own screen share -- null when not sharing. `sharing` is its
@@ -295,6 +298,7 @@ class VoiceSessionImpl {
     channelName: "",
     tiles: {},
     localStream: null,
+    blurPlan: "off",
     muted: false,
     camOn: false,
     localScreenStream: null,
@@ -511,6 +515,7 @@ class VoiceSessionImpl {
             if (t) this.set({ tiles: { ...this.s.tiles, [key]: { ...t, connState: state } } });
           },
           onLocalStream: (stream) => this.set({ localStream: stream }),
+          onBlurPlan: (plan) => this.set({ blurPlan: plan }),
           onLocalScreenStream: (stream) =>
             this.set({ localScreenStream: stream, sharing: stream !== null }),
           onPeerScreenStream: (key, userID, deviceID, stream) => {

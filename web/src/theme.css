@@ -5915,13 +5915,16 @@ body.chalk-resizing-y .chalk-composer-resizer {
   margin-top: var(--chalk-s1);
 }
 
-/* 52-4: the camera preview. The button sits beside the picture rather than
-   under it so the row keeps its height when nothing is playing. */
+/* 52-4: the camera preview. 151-6e: the button sits under the picture, in a
+   column. Beside the picture it ran out of the voice & video dialog in a
+   narrow window. min-width 0 lets the column shrink with the dialog. */
 .chalk-profile-camera-preview {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   gap: var(--chalk-s2);
   margin-top: var(--chalk-s1);
+  min-width: 0;
 }
 
 .chalk-profile-camera-video {

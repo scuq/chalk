@@ -61,6 +61,35 @@ export function planBackgroundBlur(
 }
 
 /**
+ * blurSourceLabel returns the line that the camera settings show under the
+ * preview, or null when no line is due.
+ *
+ * "native" names Windows Studio Effects if `windows` is true, and "your
+ * system's camera effects" if not. "processor" says that chalk does the blur
+ * because the camera has no blur of its own. "off" returns null.
+ */
+export function blurSourceLabel(plan: BlurPlan, windows: boolean): string | null {
+  if (plan === "native") {
+    return windows
+      ? "blur by Windows Studio Effects: your camera does it, at no cost to this computer"
+      : "blur by your system's camera effects: your camera does it, at no cost to this computer";
+  }
+  if (plan === "processor") return "blur by chalk on this computer: your camera has no blur of its own";
+  return null;
+}
+
+/**
+ * onWindows reports whether the page runs on Windows. It is true in the
+ * Windows app (`chalkDesktop.platform` is "win32") and when the user agent
+ * names Windows.
+ */
+export function onWindows(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const desktop = (globalThis as { chalkDesktop?: { platform?: unknown } }).chalkDesktop;
+  return desktop?.platform === "win32" || /\bWindows\b/.test(navigator.userAgent);
+}
+
+/**
  * canvasFilterSupported reports whether a 2D context honours `filter`.
  *
  * Probed rather than assumed because the failure is silent AND privacy-
