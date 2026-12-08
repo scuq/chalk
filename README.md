@@ -336,13 +336,51 @@ https://chat.example.org` skips the picker. The Windows and macOS apps have no
   server after the page has loaded, it returns to the server screen and
   keeps the server in the list. It saves the size and position of the window
   after each move or resize.
-  The release is signed with chalk's own self-signed certificate, and
-  `chalk-codesign.cer` is in the zip. Windows warns about an unknown
-  publisher. If you import `chalk-codesign.cer`
-  into *Trusted Root Certification Authorities* and *Trusted Publishers*,
-  Windows shows the signature as valid. SmartScreen can still warn on the
-  first start of a download. If the server list is empty,
-  the app takes over the servers of the Electron app once, with the last
+  The release is signed with a self-signed certificate, and
+  `chalk-codesign.cer` is in the zip. SmartScreen judges a download by its
+  reputation with Microsoft, and a self-signed certificate builds none.
+  SmartScreen checks only files that carry the mark of the web (the
+  `Zone.Identifier` stream that a browser sets on a download). Explorer passes
+  the mark from the zip to the files that it extracts. So the warning
+  "Windows protected your PC" appears only on the first manual install from a
+  downloaded zip. Select **More info**, and then select **Run anyway**. You do
+  this once.
+
+  Updates never show the warning. The updater of the native app and the
+  updater of the Electron app download with their own HTTP client and unpack
+  the zip themselves, so the files carry no mark. The update from the Electron
+  app to the native app in v0.15.0 also arrives this way.
+
+  To avoid the prompt on the first install, remove the mark before you
+  extract the zip:
+
+  1. Right-click the zip, and select **Properties**.
+  2. Select the **Unblock** check box.
+  3. Select **OK**.
+  4. Extract the zip.
+
+  Or run this command in PowerShell:
+
+  ```powershell
+  Unblock-File .\chalk-desktop-<version>-windows-x64.zip
+  ```
+
+  Trusting the certificate is optional and does not stop SmartScreen.
+  Without it, Windows shows an unknown publisher. To trust it, run these
+  commands from an administrator prompt:
+
+  ```
+  certutil -addstore Root chalk-codesign.cer
+  certutil -addstore TrustedPublisher chalk-codesign.cer
+  ```
+
+  Windows then shows the signature as valid and the publisher as chalk. The
+  certificate has `CA:FALSE` and a critical code-signing-only extended key
+  usage, so it cannot issue other certificates and cannot vouch for a website.
+  It is still a trust decision for the whole machine. Do not turn SmartScreen
+  off, because that removes the check for every download.
+
+  If the server list is empty, the app takes over the servers of the Electron app once, with the last
   server first. It drops http addresses. These gaps exist today:
   - The app has no `--server` argument.
   - The app has no menu bar and no About dialog. The version shows on the
