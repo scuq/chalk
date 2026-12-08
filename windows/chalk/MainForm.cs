@@ -27,6 +27,8 @@ internal sealed class MainForm : Form
     private readonly string serverOrigin;
     private readonly WebView2 view = new() { Dock = DockStyle.Fill };
     private readonly PageRecovery recovery = new();
+    // The open child windows, for example the call pop-out. They close with this window.
+    private readonly List<ChildForm> children = [];
     private readonly Stopwatch clock = Stopwatch.StartNew();
     // True after the first navigation succeeded. A later failed navigation does not return to the server screen.
     // A page problem that NavigationCompleted finds first (see PageProblem) does return to it.
@@ -93,7 +95,17 @@ internal sealed class MainForm : Form
 
     /// <summary>Returns the shared WebView2 environment. The first call creates it, with the user data in AppPaths.WebViewData.</summary>
     public static Task<CoreWebView2Environment> Environment() =>
-        environment ??= CoreWebView2Environment.CreateAsync(null, AppPaths.WebViewData);
+        environment ??= CoreWebView2Environment.CreateAsync(null, AppPaths.WebViewData, BrowserOptions());
+
+    // The debug launcher sets WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+    // This method writes the joined switches to both the variable and the options, so that neither replaces the other.
+    private static CoreWebView2EnvironmentOptions BrowserOptions()
+    {
+        const string variable = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+        var arguments = BrowserArguments.Join(System.Environment.GetEnvironmentVariable(variable));
+        System.Environment.SetEnvironmentVariable(variable, arguments);
+        return new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = arguments };
+    }
 
     /// <summary>
     /// Starts WebView2 and loads the page.
@@ -188,7 +200,7 @@ internal sealed class MainForm : Form
     }
 
     // An in-app link loads in this window, an external link opens the default browser, and a denied link is blocked.
-    // A Child link keeps the WebView2 default popup for now. Slice 151-6 replaces it with a child window that shares the environment.
+    // A Child link opens a ChildForm that shares the WebView2 environment.
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs args)
     {
         switch (LinkRule.Classify(args.Uri, serverOrigin))
@@ -205,8 +217,50 @@ internal sealed class MainForm : Form
                 args.Handled = true;
                 break;
             case LinkAction.Child:
+                OpenChild(args);
                 break;
         }
+    }
+
+    // The deferral holds the event while the child starts.
+    // args.NewWindow must be set before the deferral completes.
+    // If the start fails, the child closes and the page gets no window.
+    private async void OpenChild(CoreWebView2NewWindowRequestedEventArgs args)
+    {
+        var deferral = args.GetDeferral();
+        args.Handled = true;
+        var child = new ChildForm(serverOrigin, args.WindowFeatures, OpenInApp);
+        children.Add(child);
+        child.FormClosed += (_, _) => children.Remove(child);
+        child.Show();
+        try
+        {
+            args.NewWindow = await child.Attach(await Environment());
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            child.Close();
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    // Loads an in-app link from a child window in the main window, and shows the main window.
+    private void OpenInApp(string uri)
+    {
+        if (IsDisposed || view.CoreWebView2 is null) return;
+        view.CoreWebView2.Navigate(uri);
+        hooks.ShowWindow();
+    }
+
+    // The children close with the page window, for example on quit or on a server switch.
+    // A hide to the tray does not close this form, so the children stay open, as in the Electron app.
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        foreach (var child in children.ToList()) child.Close();
+        base.OnFormClosed(e);
     }
 
     // The profile saves a grant only. A denial is not saved, so the next request asks the rule again.
@@ -295,7 +349,7 @@ internal sealed class MainForm : Form
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int RegisterWindowMessage(string name);
 
-    private static void OpenExternal(string uri)
+    internal static void OpenExternal(string uri)
     {
         try
         {

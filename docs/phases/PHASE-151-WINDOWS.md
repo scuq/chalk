@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, and 151-5 are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. All six slices build in a Windows 11 ARM64 virtual machine. The 80 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, and 151-6b are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All six slices build in a Windows 11 ARM64 virtual machine. The 80 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -189,7 +189,8 @@ The shell uses `ITaskbarList3.SetOverlayIcon` with a drawn count, and it shows t
 ## Slices
 
 Each slice can be checked on its own.
-CHANGELOG bullets start in 151-10, because no user gets the native app before then.
+CHANGELOG bullets for the native app start in 151-10, because no user gets the native app before then.
+Slice 151-6b changes only the web client, so it has a bullet now.
 
 | Slice | Content | Status |
 | --- | --- | --- |
@@ -200,7 +201,8 @@ CHANGELOG bullets start in 151-10, because no user gets the native app before th
 | 151-4 | Idle and lock through `chalkDesktop.idle`, from the native signals: input time, session lock, user presence, monitor power, and power events. The idle rule is pure logic with its own tests. | built, checked by a probe in the virtual machine, three signals open |
 | 151-4b | Sound devices: `IMMNotificationClient`, `chalkDesktop.audio`, and the web client change for the system default mic and the pickers. Also the `AudioServiceSandbox` switch, if 151-1 showed the problem. This slice changes `web/src/voice/` and gets web tests for the new tick path. It also takes three checks from 151-1: output device, `devicechange`, and the phase 122 mic hot-plug. | not started |
 | 151-5 | Toasts from the `NotificationReceived` event of WebView2, the Start menu shortcut, and the taskbar badge. | built, checked by an automated probe and by the owner on 8 December 2026, two checks open |
-| 151-6 | Child windows for the call pop-out, and a check of the screen share picker and system audio. | not started |
+| 151-6 | Child windows for the call pop-out, `documentPictureInPicture` switched off in WebView2, and a check of the screen share picker and system audio. | built, checked by a probe and by the owner on 8 December 2026 |
+| 151-6b | A web fix found in 151-6. The clock of the camera pump and of the mic gate runs in a worker, because a hidden page throttles window timers. | built, measured, one check open (a peer) |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. | not started |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | not started |
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | not started |
@@ -434,6 +436,75 @@ Measured on 8 December 2026, in the Debug build on the Windows 11 ARM64 virtual 
 
 Checked by hand on 8 December 2026: the owner looked at the new server screen and accepted it.
 
+## Result of 151-6
+
+Status: built. Measured on 8 December 2026 in the Debug build on the Windows 11 ARM64 virtual machine.
+The tools were a DevTools probe and checks by hand with the owner.
+
+Before this slice, `window.open("")` opened the own popup of WebView2.
+The popup looked like an Edge window: a globe icon, a light title bar, and an `about:blank` address bar.
+The opener could already write into it.
+
+WebView2 (Chromium 158) also has `documentPictureInPicture`.
+`requestWindow` opened the same plain popup with an address bar.
+It was not a floating window, and it ignored the size that the page asked for (433 by 440 instead of 320 by 240).
+The page then believed that its window floats when it does not.
+The Electron app switched the API off for another reason: it froze (phase 104-6).
+The Windows app now switches it off too, with the browser switch in `BrowserArguments.cs`.
+The page then takes its plain-window path (`openPlain` in `web/src/voice/pip.ts`).
+The comment in `MicSettings` that the desktop app has Document PiP off now holds for Windows too.
+
+What the slice added:
+
+- `ChildForm.cs` is the child window. It has the chalk icon, a dark title bar, and no address bar. It has no bridge script, and it denies all permissions. An in-app link loads in the main window, an external link opens the browser, and other targets are blocked. The page closes it with `window.close`.
+- `ChildWindowRules` reads the features string of `window.open`. The size is in CSS pixels, clamped to 100 through 8192 like `parseWindowFeatures` in `desktop/src/links.ts`. The default is 520 by 680, like `childWindowOptions` of Electron. The position is used only if it is on the working area of a screen. Otherwise the window is centered.
+- `MainForm.cs` takes a deferral in `NewWindowRequested`, creates the `ChildForm` in the shared environment, and sets `args.NewWindow` before it completes the deferral. If the start fails, the child closes.
+- The children close with the main window (quit, server switch). A hide to the tray keeps them, like Electron.
+
+Measured after the slice: `window.open("", name, "popup=yes,width=400,height=300,left=..,top=..")` opens a chalk window with an inner size of exactly 400 by 300.
+The opener writes into it.
+`window.open` with the same name returns the same window.
+`close()` closes it, and the opener sees `pagehide`.
+
+Checked by hand with the owner:
+
+- The pop-out of the camera tile works.
+- Screen share works, including the picker. The picker offers system audio.
+- The pop-out of a screen share closes on its own when the share stops.
+- A hide to the tray leaves the pop-outs open, and Quit closes all windows.
+
+## Result of 151-6b
+
+Status: built. On 8 December 2026 the owner saw that the pop-out stays smooth with the main window in the tray.
+
+The owner saw the popped-out video stutter with the main window in the tray.
+The camera graph (`web/src/voice/camera-chain.ts`) draws each frame to a canvas from `window.setInterval`.
+A hidden page throttles its timers to about once per second.
+With the main window hidden, the pump fell from 30.4 to about 1.0 ticks/s, and the popped-out video to 0.9 fps.
+Shown again, the video ran at 30 fps.
+The user was alone in the room, so there was no peer connection.
+
+The old comment in `camera-chain.ts` said that a page with a live `getUserMedia` stream and an `RTCPeerConnection` is exempt from this throttling.
+That holds only for the intensive throttling of Chrome, which starts after about five minutes hidden.
+It does not hold for the basic throttling of once per second.
+Chrome lifts the basic throttling for a page that plays audible sound.
+
+The canvas track is also the track that the call publishes.
+A peer possibly got about 1 fps too while the page was hidden.
+
+What the slice added:
+
+- `web/src/voice/ticker.ts`: `startTicker` runs the clock in a dedicated worker, whose timers a hidden page does not throttle. It falls back to `window.setInterval` if there is no worker URL (tests), if `new Worker` throws, or if the worker reports an error.
+- `web/src/voice/tick-worker.ts` is the worker. It posts a message for each tick.
+- `web/build.mjs` builds the worker to `dist/tick-<hash>.js` and compiles the URL into the bundle as `__TICK_WORKER_URL__`, as it does for `__MEDIAPIPE_BASE__`. The CSP has `worker-src 'self'`, so the worker must be a same-origin file. The name has a hash of the bytes, because `spa.go` serves the files of `dist` as immutable.
+- `camera-chain.ts` runs the pump on `startTicker`.
+- `mic-chain.ts` runs the 50 Hz mic gate on `startTicker` too. In a hidden page with no audible sound, the voice detection gate could open up to about one second late on a window timer.
+  The gate was not measured separately. The worker clock is the same one that the camera measurement proved.
+
+Measured after the fix, with the main window hidden: the pump ran at 30.4 ticks/s and the pop-out at 29.6 fps.
+
+Open: the frame rate that a peer receives while the page is hidden. Measure it with a second account in the call.
+
 ## Result of 151-5
 
 Status: built. The 72 C# tests pass. The checks ran on 8 December 2026 in the Debug build, in the virtual machine.
@@ -526,7 +597,7 @@ If the entry shows, the fix is in the page: suspend the context after a sound, a
 - `docs/phase-log.md` has the in-progress row for phase 151.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has no entry. No user gets the native app before slice 151-10.
+- `CHANGELOG.md` has no entry for the native app. No user gets it before slice 151-10. Slice 151-6b has one entry, because the web client changed.
 - At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
 
 ## Verification
