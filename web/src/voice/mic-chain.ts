@@ -27,6 +27,7 @@
 import { gateConfig, type MicPrefs } from "./mic-prefs";
 import { browserCaptureDeps, captureMic, type CaptureOutcome } from "./mic-capture";
 import { GATE_CLOSED, nextGate, type GateConfig, type GateState } from "./vad";
+import { startTicker, type Ticker } from "./ticker";
 
 /** How often the transmit gate re-decides. 20 ms is well under a syllable. */
 const GATE_TICK_MS = 20;
@@ -54,7 +55,7 @@ export class MicChain {
   private cfg: GateConfig;
   private gate: GateState = GATE_CLOSED;
   private keyHeld = false;
-  private timer: number | null = null;
+  private timer: Ticker | null = null;
   private onGate: ((open: boolean) => void) | null = null;
   // 136-3: runs when the system mutes the raw microphone track.
   private onInterrupt: (() => void) | null = null;
@@ -93,18 +94,19 @@ export class MicChain {
   }
 
   /**
-   * The gate runs on a plain interval rather than in an AudioWorklet.
+   * The gate runs on startTicker (151-6b), whose clock is in a worker, and not
+   * in an AudioWorklet. A hidden page throttles window timers to about once
+   * per second, with or without a call. A live getUserMedia stream and an
+   * RTCPeerConnection lift only the intensive throttling, which starts after
+   * about five minutes hidden.
    *
-   * A worklet would be immune to background-tab timer throttling, but it also
-   * means shipping the decision logic as a second copy inside a worklet script
-   * -- and that logic (vad.ts) is the part worth being able to unit-test. In
-   * practice a page holding a live getUserMedia and an RTCPeerConnection is
-   * exempt from timer throttling in Chrome and Firefox, so the interval keeps
-   * its cadence for exactly as long as a call is up, which is the only time the
-   * gate matters. Revisit if the worklet slot gets built for RNNoise anyway.
+   * A worklet would not be throttled either, but it means shipping the
+   * decision logic as a second copy inside a worklet script. That logic
+   * (vad.ts) must stay unit-testable. Revisit if the worklet slot gets built
+   * for RNNoise anyway.
    */
   private startGate(): void {
-    this.timer = window.setInterval(() => {
+    this.timer = startTicker(GATE_TICK_MS, () => {
       const now = performance.now();
       const prev = this.gate;
       const next = nextGate(prev, this.cfg, {
@@ -125,7 +127,7 @@ export class MicChain {
         GATE_RAMP_S,
       );
       this.onGate?.(next.open);
-    }, GATE_TICK_MS);
+    });
   }
 
   /**
@@ -329,7 +331,7 @@ export class MicChain {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    if (this.timer !== null) window.clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = null;
     this.onGate = null;
     // The raw tracks are what hold the device -- stopping only the published

@@ -75,10 +75,35 @@ function emitMediaPipe() {
 
 const mediapipeBase = emitMediaPipe();
 
+// 151-6b: builds the worker of the camera pump (src/voice/ticker.ts) to its own file.
+// The CSP has worker-src 'self', so the worker must be a same-origin file, not a blob.
+// The name holds a hash of the bytes, because the server sends the files in dist as immutable.
+// The URL goes into the bundle as the define __TICK_WORKER_URL__, as __MEDIAPIPE_BASE__ does.
+// Watch mode builds the worker once, at the start.
+async function emitTickWorker() {
+  const result = await esbuild.build({
+    entryPoints: ["src/voice/tick-worker.ts"],
+    bundle: true,
+    format: "iife",
+    target: ["es2022"],
+    minify: !dev,
+    write: false,
+  });
+  const bytes = result.outputFiles[0].contents;
+  const name = `/tick-${createHash("sha256").update(bytes).digest("hex").slice(0, 8).toUpperCase()}.js`;
+  writeFileSync(`${outdir}${name}`, bytes);
+  return name;
+}
+
+const tickWorkerUrl = await emitTickWorker();
+
 const buildOpts = {
   // The blur processor reads this instead of hardcoding a path, so the bundle
   // and the directory it points at are always emitted by the same build.
-  define: { __MEDIAPIPE_BASE__: JSON.stringify(mediapipeBase) },
+  define: {
+    __MEDIAPIPE_BASE__: JSON.stringify(mediapipeBase),
+    __TICK_WORKER_URL__: JSON.stringify(tickWorkerUrl),
+  },
   entryPoints: ["src/index.tsx", "src/theme.css"],
   bundle: true,
   outdir,

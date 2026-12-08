@@ -17,6 +17,7 @@
 
 import { cameraConstraints, type DevicePrefs } from "./device-prefs";
 import { applyNativeBlur } from "./camera-effects";
+import { startTicker, type Ticker } from "./ticker";
 
 /** Pump rate when the source will not say what it runs at. */
 const DEFAULT_FPS = 30;
@@ -129,7 +130,7 @@ export class CameraChain {
   private readonly intervalMs: number;
   /** The live getUserMedia stream. Held so it is not garbage-collected. */
   private raw: MediaStream;
-  private timer: number | null = null;
+  private pump: Ticker | null = null;
   private active = true;
   private closed = false;
   /** 103-2: the raw device is stopped while the published track lives on. */
@@ -215,10 +216,12 @@ export class CameraChain {
   }
 
   /**
-   * The pump runs on a plain interval, the same choice MicChain's gate makes
-   * and for the same reason: a page holding a live getUserMedia and an
-   * RTCPeerConnection is exempt from background-tab timer throttling in
-   * Chrome and Firefox, which is exactly and only the situation this runs in.
+   * The pump runs on startTicker (151-6b), whose clock is in a worker. A
+   * hidden page throttles window timers to about once per second, with or
+   * without a call. A live getUserMedia stream and an RTCPeerConnection lift
+   * only the intensive throttling, which starts after about five minutes
+   * hidden. On a window timer, a hidden main window slowed the pump from
+   * 30 ticks/s to about 1 tick/s.
    *
    * requestVideoFrameCallback would pace better against the source, but it is
    * driven by the document's rendering steps, and those stop for a hidden
@@ -227,13 +230,13 @@ export class CameraChain {
    * matters more here than frame-accurate pacing.
    */
   private startPump(): void {
-    if (this.timer !== null) return;
-    this.timer = window.setInterval(() => this.draw(), this.intervalMs);
+    if (this.pump !== null) return;
+    this.pump = startTicker(this.intervalMs, () => this.draw());
   }
 
   private stopPump(): void {
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
+    this.pump?.stop();
+    this.pump = null;
   }
 
   /** play is idempotent: calling it on an already-playing element is a no-op. */
