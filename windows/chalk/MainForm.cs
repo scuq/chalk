@@ -232,6 +232,9 @@ internal sealed class MainForm : Form
         var child = new ChildForm(serverOrigin, args.WindowFeatures, OpenInApp);
         children.Add(child);
         child.FormClosed += (_, _) => children.Remove(child);
+        // A theme change shows at the next click into the pop-out, because the pop-out takes the colors again when it activates.
+        child.Activated += (_, _) => PaintChild(child);
+        PaintChild(child);
         child.Show();
         try
         {
@@ -244,6 +247,21 @@ internal sealed class MainForm : Form
         finally
         {
             deferral.Complete();
+        }
+    }
+
+    // Reads the theme colors from the main page and gives them to the child window.
+    // It does nothing if the main page has no core yet. If the script fails, the child keeps its colors.
+    private async void PaintChild(ChildForm child)
+    {
+        if (view.CoreWebView2 is not { } core) return;
+        try
+        {
+            var colors = FrameColors.Parse(await core.ExecuteScriptAsync(FrameColors.Script));
+            if (!child.IsDisposed) child.ApplyColors(colors);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
         }
     }
 

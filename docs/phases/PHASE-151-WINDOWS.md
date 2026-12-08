@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, and 151-6b are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. All six slices build in a Windows 11 ARM64 virtual machine. The 80 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, and 151-6d are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. All ten slices build in a Windows 11 ARM64 virtual machine. The 90 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -190,7 +190,7 @@ The shell uses `ITaskbarList3.SetOverlayIcon` with a drawn count, and it shows t
 
 Each slice can be checked on its own.
 CHANGELOG bullets for the native app start in 151-10, because no user gets the native app before then.
-Slice 151-6b changes only the web client, so it has a bullet now.
+Slices 151-6b and 151-6d change only the web client, so they have a bullet now.
 
 | Slice | Content | Status |
 | --- | --- | --- |
@@ -203,6 +203,8 @@ Slice 151-6b changes only the web client, so it has a bullet now.
 | 151-5 | Toasts from the `NotificationReceived` event of WebView2, the Start menu shortcut, and the taskbar badge. | built, checked by an automated probe and by the owner on 8 December 2026, two checks open |
 | 151-6 | Child windows for the call pop-out, `documentPictureInPicture` switched off in WebView2, and a check of the screen share picker and system audio. | built, checked by a probe and by the owner on 8 December 2026 |
 | 151-6b | A web fix found in 151-6. The clock of the camera pump and of the mic gate runs in a worker, because a hidden page throttles window timers. | built, measured, one check open (a peer) |
+| 151-6c | A minimal frame for the child window. It has no title bar, a move strip, resize from all edges, square corners, an edge in the theme color, and a close button. | built, measured, checked by the owner on 8 December 2026 |
+| 151-6d | A web fix found in 151-6. The "pop out all" window opens at the size of its tiles, not at 80% of the screen. | built, checked by the owner on 8 December 2026 |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. | not started |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | not started |
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | not started |
@@ -505,6 +507,54 @@ Measured after the fix, with the main window hidden: the pump ran at 30.4 ticks/
 
 Open: the frame rate that a peer receives while the page is hidden. Measure it with a second account in the call.
 
+## Result of 151-6c
+
+Status: built. The owner checked the frame by hand and said "much better". The checks ran in the Debug build, in the Windows 11 ARM64 virtual machine.
+
+The owner asked for a call pop-out with a minimal frame: no title bar, a rectangle, and thin sides and bottom.
+
+What the slice added:
+
+- The pop-out has no title bar and keeps the native sizing frame (`FormBorderStyle.Sizable`). `WM_NCCALCSIZE` lets the default compute the client area, and then it puts the top edge back. Only the caption and the top border go away. The left, right, and bottom edges keep the resize zone of Windows, outside the visible edge. A maximized window keeps a top inset equal to the side inset, so the top does not go off the screen.
+- `WM_NCHITTEST` lets the default answer first. Only where it answers `HTCLIENT` does `FrameRules.Hit` apply. The top 4 px (scaled by DPI) resize, and the top corners within 14 px give the corner grips. The rest of the 12 px strip moves the window (`HTCAPTION`). All other points are the page.
+- DWM sets dark mode, square corners (`DWMWA_WINDOW_CORNER_PREFERENCE` with `DWMWCP_DONOTROUND`), and a 1 px edge in the theme color (`DWMWA_BORDER_COLOR`). `SetWindowPos` with `SWP_FRAMECHANGED` applies the new frame. Then the code resizes the window, so the client area is the asked content size plus the strip.
+- The close button is a label over the top-right corner of the page. It shows while the cursor is in the top-right 72 px zone. A timer of 100 ms reads the cursor position, because the WebView2 control takes the mouse messages over the page. The button turns red on hover, and a click closes the window.
+- `FrameColors` holds the edge (`--chalk-border`), the button (`--chalk-bg-elev`), and the text (`--chalk-fg`). `FrameColors.Script` runs in the main page. It resolves each variable through the computed color of a hidden probe span, so every theme gives `rgb(r, g, b)`. `Parse` accepts only an array of three opaque `rgb` or `rgba` colors. Anything else gives the default, the green palette of the Mac app and the server screen.
+- `MainForm.PaintChild` runs the script when a pop-out opens and each time a pop-out activates. A theme change shows at the next click into the pop-out.
+
+Rejected:
+
+- `FormBorderStyle.None` with a drawn border of 4 px. The owner found that the window could not be resized. Windows sizes a window from `HTLEFT` and the like only if it has a sizing frame (`WS_THICKFRAME`). Moving worked.
+- The default frame of Windows 11. It rounds the corners, and the owner asked for a rectangle.
+
+Measured on 8 December 2026:
+
+- The inner size is 480 by 360, as the page asked.
+- Screenshots show the square corners, the 1 px edge, and the top strip.
+- With the cyberpunk theme, the edge and the strip take its purple (`#4a2a8a`).
+
+Checked by hand on 8 December 2026: move, resize from all edges, and the close corner.
+
+## Result of 151-6d
+
+Status: built. The owner checked it in the Windows app with a camera tile and a screen share tile, and it works.
+
+The owner sent a screenshot of the board ("pop out all", phase 120-1) with two tiles. The grid filled about half of the height, and the rest was black above and below.
+
+Cause: `boardWindowSize` in `web/src/voice/board.ts` opened the window at 80% of the screen, capped at 1280 by 800, for any number of tiles.
+
+What the slice changed:
+
+- `boardWindowSize` takes the tile count `n`, which defaults to 1. `openBoard` passes `tiles.length`.
+- The old box is the upper bound.
+- The grid is the one of `boardLayout`: `ceil(sqrt(n))` columns, a gap of 8 px, a name strip of 22 px, and 16:9 pictures.
+- The window gets the full width and the height of the grid.
+- If the grid is taller than the cap, the height stays at the cap and the width shrinks to fit the grid.
+
+Tested sizes: one tile on 1920 by 1080 gives 1280 by 749. Two tiles give 1280 by 391. Four tiles give 1280 by 774. Sixteen tiles give 1236 by 800. One tile on 1000 by 700 gives 800 by 479.
+
+The board sets the window size only when it opens. Tiles that join or leave later keep the window size. The user can resize the window.
+
 ## Result of 151-5
 
 Status: built. The 72 C# tests pass. The checks ran on 8 December 2026 in the Debug build, in the virtual machine.
@@ -597,7 +647,7 @@ If the entry shows, the fix is in the page: suspend the context after a sound, a
 - `docs/phase-log.md` has the in-progress row for phase 151.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has no entry for the native app. No user gets it before slice 151-10. Slice 151-6b has one entry, because the web client changed.
+- `CHANGELOG.md` has no entry for the native app. No user gets it before slice 151-10. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed.
 - At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
 
 ## Verification

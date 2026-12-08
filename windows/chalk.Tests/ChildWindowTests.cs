@@ -39,3 +39,68 @@ internal sealed class ChildWindowTests
         Check.Equal(once, BrowserArguments.Join(once));
     }
 }
+
+internal sealed class FrameTests
+{
+    private static readonly Size Client = new(400, 300);
+
+    private static FrameHit Hit(int x, int y) => FrameRules.Hit(new Point(x, y), Client, 4, 12, 14);
+
+    [Test]
+    public void TheTopEdgeResizes()
+    {
+        Check.Equal(FrameHit.Top, Hit(200, 0));
+        Check.Equal(FrameHit.Top, Hit(200, 3));
+    }
+
+    [Test]
+    public void TheTopCornersHaveALargerGrip()
+    {
+        Check.Equal(FrameHit.TopLeft, Hit(10, 1));
+        Check.Equal(FrameHit.TopRight, Hit(390, 2));
+    }
+
+    [Test]
+    public void TheTopStripMovesAndTheRestIsThePage()
+    {
+        Check.Equal(FrameHit.Caption, Hit(200, 8));
+        Check.Equal(FrameHit.Caption, Hit(2, 8));
+        Check.Equal(FrameHit.Client, Hit(200, 12));
+        Check.Equal(FrameHit.Client, Hit(0, 150));
+        Check.Equal(FrameHit.Client, Hit(399, 299));
+    }
+
+    [Test]
+    public void CloseShowsOnlyInTheTopRightZone()
+    {
+        Check.True(FrameRules.InCloseZone(new Point(390, 10), Client, 72));
+        Check.True(!FrameRules.InCloseZone(new Point(300, 10), Client, 72));
+        Check.True(!FrameRules.InCloseZone(new Point(390, 100), Client, 72));
+        Check.True(!FrameRules.InCloseZone(new Point(390, -5), Client, 72));
+    }
+}
+
+internal sealed class FrameColorTests
+{
+    [Test]
+    public void ComputedColorsAreRead()
+    {
+        var c = FrameColors.Parse("""["rgb(20, 58, 37)","rgb(10, 17, 11)","rgb(140, 255, 168)"]""");
+        Check.Equal(Color.FromArgb(20, 58, 37), c.Edge);
+        Check.Equal(Color.FromArgb(10, 17, 11), c.Button);
+        Check.Equal(Color.FromArgb(140, 255, 168), c.Text);
+        Check.Equal(Color.FromArgb(1, 2, 3), FrameColors.Parse("""["rgba(1, 2, 3, 1)","rgb(1,2,3)","rgb(1, 2, 3)"]""").Edge);
+    }
+
+    [Test]
+    public void AnythingElseKeepsTheDefault()
+    {
+        Check.Equal(FrameColors.Default, FrameColors.Parse(null));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("null"));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("""["rgb(1, 2, 3)","rgb(1, 2, 3)"]"""));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("""["rgba(1, 2, 3, 0.5)","rgb(1, 2, 3)","rgb(1, 2, 3)"]"""));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("""["rgb(300, 2, 3)","rgb(1, 2, 3)","rgb(1, 2, 3)"]"""));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("""["#143a25","rgb(1, 2, 3)","rgb(1, 2, 3)"]"""));
+        Check.Equal(FrameColors.Default, FrameColors.Parse("not json"));
+    }
+}
