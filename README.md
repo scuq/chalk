@@ -332,15 +332,16 @@ https://chat.example.org` skips the picker. The Windows and macOS apps have no
   and call pop-outs open in chalk windows. `Ctrl+Shift+S` switches the server.
   The app is signed with chalk's own self-signed certificate when the release
   has the signing secrets, and `chalk-codesign.cer` is then in the zip.
-  Windows warns about an unknown publisher. Import the certificate into
-  *Trusted Publishers* to silence SmartScreen. These gaps exist today:
+  Windows warns about an unknown publisher. If you import `chalk-codesign.cer`
+  into *Trusted Root Certification Authorities* and *Trusted Publishers*,
+  Windows shows the signature as valid. SmartScreen can still warn on the
+  first start of a download. If the server list is empty,
+  the app takes over the servers of the Electron app once, with the last
+  server first. It drops http addresses. These gaps exist today:
   - The app has no `--server` argument.
-  - The app does not update itself yet. Download the new zip until it does
-    (phase 151, slices 151-8 and 151-9).
   - When the native app replaces an installed Electron app, you sign in once
     again with your password and authenticator code. WebView2 does not share
     the local storage of the Electron app.
-  - The servers of the Electron app do not come along yet (slice 151-9).
 - **macOS** needs macOS 26 or later. The app is signed with a Developer ID
   and notarized, so it opens normally, with no right-click → *Open*. Passkeys
   do not work in the app (the page says so): use a browser for a passkey.
@@ -358,7 +359,7 @@ https://chat.example.org` skips the picker. The Windows and macOS apps have no
   --install-desktop-entry` writes a launcher entry and icon under
   `~/.local/share` pointing at wherever you unpacked it.
 
-**Updates.** The Windows app has no updater yet. On Linux the app checks GitHub once a day. A newer
+**Updates.** On Linux the app checks GitHub once a day. A newer
 release is downloaded in the background, verified against chalk's release
 key (an Ed25519 signature over the release's checksums — nothing unsigned is
 ever installed) and unpacked *beside* the running version; a dialog, the tray
@@ -370,6 +371,7 @@ checks the same signed table with the same release key, prepares the update in
 the background, and offers **Restart to Update**. It also checks that the new
 app has a Developer ID signature of the same team before it swaps. The new
 `chalk.app` replaces the old one at the same path, so a Dock pin keeps working.
+On Windows the native app checks 20 seconds after it starts and then every 24 hours. It verifies the update against the same release key. The tray then offers **Restart to update**, **Update to…**, or **Check for updates…**, and **Roll back to the previous version…**. If the running app is signed, the new one must have the signature of the same certificate.
 If the folder of the app is not writable, the macOS app offers the download
 and does not install. Installed Electron apps on macOS update to the native
 app through their own updater. Wherever verification is not possible, the

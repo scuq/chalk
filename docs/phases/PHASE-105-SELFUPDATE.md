@@ -11,7 +11,7 @@ phase closes when one real update has landed on each platform. (A fork
 without a pinned key gets the verifier's refusal by design: the app then
 only announces and links.)
 
-Note: phase 151 replaced the Electron build on Windows with a native app (see [PHASE-151-WINDOWS.md](PHASE-151-WINDOWS.md)). Its self-update (slices 151-8 and 151-9) is not built yet. The Windows text in this file is history.
+Note: phase 151 replaced the Electron build on Windows with a native app (see [PHASE-151-WINDOWS.md](PHASE-151-WINDOWS.md)). Its self-update (slices 151-8 and 151-9) is built. The Windows text in this file is history.
 
 **Tag:** `#selfupdate` → `tools/where.sh -g selfupdate` (`desktop/src/selfupdate/`,
 `tools/make-release-key.sh`, the signing step in `.github/workflows/release.yml`).

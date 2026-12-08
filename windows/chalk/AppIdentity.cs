@@ -25,7 +25,7 @@ internal static class AppIdentity
     /// <summary>
     /// Sets the app user model ID of the process, which groups the taskbar buttons.
     /// Then it creates the Start menu shortcut with the same ID, only if the shortcut is missing.
-    /// It never changes an existing shortcut. Slice 151-9 retargets it on update.
+    /// It never changes an existing shortcut. Retarget changes it on update.
     /// A failure to create the shortcut is not an error.
     /// </summary>
     public static void Claim()
@@ -38,6 +38,29 @@ internal static class AppIdentity
         }
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException)
         {
+        }
+    }
+
+    /// <summary>Points the shortcuts of the app at the given executable, so the next start from any of them opens the new version.</summary>
+    /// <remarks>It creates or overwrites the Start menu shortcut. It overwrites the desktop shortcut and the taskbar pin only if they exist.</remarks>
+    public static void Retarget(string target)
+    {
+        var places = new[]
+        {
+            (Path: ShortcutPath(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Programs)), Always: true),
+            (Path: ShortcutPath(System.Environment.GetFolderPath(System.Environment.SpecialFolder.DesktopDirectory)), Always: false),
+            (Path: ShortcutPath(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
+                "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")), Always: false),
+        };
+        foreach (var (path, always) in places)
+        {
+            try
+            {
+                if (always || File.Exists(path)) CreateShortcut(path, target, AppId);
+            }
+            catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 

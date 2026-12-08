@@ -36,7 +36,10 @@ internal static class Program
             }
             return;
         }
-        var model = new AppModel(new JsonSettingsStore(AppPaths.Settings));
+        var store = new JsonSettingsStore(AppPaths.Settings);
+        // 151-9: import the servers of the Electron app once, before the model loads, so one imported server opens at start.
+        Update.ElectronConfig.ImportServers(store, Update.ElectronConfig.FilePath);
+        var model = new AppModel(store);
         Application.Run(new ShellContext(model, instance));
     }
 

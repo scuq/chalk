@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, and 151-7 are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The 90 tests pass (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Hold the next release until slice 151-9 is built (see "Open: release hold"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-7, 151-8, and 151-9 are built.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d and 125 at 151-8 (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). The rehearsal of slice 151-10 is open (see "Open: release hold"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -206,9 +206,9 @@ Slices 151-6b and 151-6d change only the web client, so they have a bullet now.
 | 151-6c | A minimal frame for the child window. It has no title bar, a move strip, resize from all edges, square corners, an edge in the theme color, and a close button. | built, measured, checked by the owner on 8 December 2026 |
 | 151-6d | A web fix found in 151-6. The "pop out all" window opens at the size of its tiles, not at 80% of the screen. | built, checked by the owner on 8 December 2026 |
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. The slice also removes the Electron Windows build from the release, which the plan had in 151-10. | built, package script measured in the virtual machine, the job has not run on GitHub |
-| 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | not started |
-| 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | not started |
-| 151-10 | Parity review, README text, the first native release under the Electron archive names, CHANGELOG, and open items. Slice 151-7 already removed `windows` from the Electron matrix. | not started |
+| 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | built, 125 tests pass in the virtual machine |
+| 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | built, checked in the virtual machine with a fake release, the rehearsal is open |
+| 151-10 | The rehearsal from a real tag on GitHub, parity review, README text, the first native release under the Electron archive names, CHANGELOG, and open items. Slice 151-7 already removed `windows` from the Electron matrix. | not started |
 | 151-11 | Removal of the `win32` code in `desktop/`, after one release cycle. | not started |
 
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
@@ -228,8 +228,8 @@ The owner approved this build order on 8 December 2026. The slice numbers do not
 The Electron app has no native sound-device signal either, because both apps use the `devicechange` event of Chromium.
 Slice 151-4b therefore adds a new capability, and parity does not need it.
 
-The first release that replaces Electron needs slices 151-3 to 151-9 done.
-Slice 151-7 broke this order on purpose (see "Open: release hold").
+The first release that replaces Electron needs slices 151-3 to 151-9 done. They are done.
+Slice 151-7 broke this order on purpose, and slice 151-9 closed the gap (see "Open: release hold").
 The native app must update itself, and it must keep the tray, idle detection, notifications, badge, and call pop-out that the Electron app has.
 
 Commit messages are `phase 151-<slice>: <summary>`. The owner commits.
@@ -247,7 +247,7 @@ Measured:
 - The test runner passes 30 of 30 tests. They port `RulesTests.swift`, `ServerProbeTests.swift`, and `ServerListTests.swift` from `ios/SharedTests/`. They add tests for the origin, the label, the JSON store, and bad list entries.
 - The Debug build opened a local chalkd (`http://localhost`) and showed the sign-in page in WebView2.
 - The Electron app keeps its data in `%APPDATA%\chalk-desktop`. The folder exists on the virtual machine, because the Electron build ran there.
-- `desktop.json` in that folder exists only after the Electron app saves a server. The folder holds only Chromium profile folders, because that Electron run never saved a server. The migration of slice 151-9 is therefore not checked against a real file.
+- `desktop.json` in that folder exists only after the Electron app saves a server. The folder holds only Chromium profile folders, because that Electron run never saved a server. The import of slice 151-9 is therefore not checked against a real file.
 
 Measured on 8 December 2026, in a Debug build against a local chalkd at `http://localhost`:
 
@@ -642,6 +642,77 @@ This is page code, so it affects the native app and the Electron app in the same
 Next step: run `powercfg /requests` on real hardware with chalk open after one notification sound.
 If the entry shows, the fix is in the page: suspend the context after a sound, and resume it before the next one.
 
+## Result of 151-8
+
+Status: built. 125 tests pass in the Windows 11 ARM64 virtual machine, in Release and in Debug, with `-warnaserror`.
+
+The slice is the update core in `windows/chalk/Update/`.
+It has no user interface. Slice 151-9 added that.
+
+- `Ed25519.cs` is a verifier and a signer written for this project, as RFC 8032 describes them, with `BigInteger`. .NET 10 has no Ed25519, and no package was added.
+- `ReleaseRules.cs` has the parser of `SHA256SUMS.desktop` and the archive names. It follows `desktop/src/selfupdate/verify.ts`.
+- `UpdateLayout.cs` has the disk layout of the Electron updater: the folder `<root>/chalk-<v>/` and the marker `.ready`.
+  The cleanup keeps the running version and the highest older version. It removes the rejected version.
+- `Updater.cs` has the order of `Prepare`.
+  After the unpack, `FileVersion` of the new `chalk.exe` must be `<v>.0`.
+- `SignerCheck.cs` has the Authenticode rule. If the running exe is signed, the new exe must be signed by the same certificate.
+  A self-signed certificate with an untrusted root counts as intact.
+  The measurement in the virtual machine: an intact self-signed file gave `untrusted-root`, and one changed byte gave `HashMismatch`.
+  A new signing certificate means that users install one release by hand.
+
+Tests in `windows/chalk.Tests/UpdateTests.cs`:
+
+- The RFC 8032 vector 1, for the check and for the signature.
+- The OpenSSL interop vector.
+- The vector of the real release key.
+- The key pin in C#, and `desktop/src/selfupdate/key-windows.test.ts` for the pin in `desktop/`.
+- A tampered archive, a wrong key, and no key.
+- A zip entry outside the folder, a missing `chalk.exe`, and a refused exe.
+- An Electron one-folder zip that the code hoists.
+- The layout and the cleanup.
+- The signer rules, a signed runtime DLL that reads as intact, and a changed copy that reads as broken.
+
+The paperwork of this slice came with slice 151-9.
+
+## Result of 151-9
+
+Status: built. The slice is the user interface of the update, the hand-over, the rollback, and the import of servers.
+Files: `Update/UpdateController.cs`, `Update/ElectronConfig.cs`, `Tray.cs`, `AppIdentity.cs`, `ShellContext.cs`, `SingleInstance.cs`, `Program.cs`, and `windows/chalk.Tests/UpdateUiTests.cs`.
+
+- The tray menu has one of these entries: **Restart to update to X**, **Update to X…**, or **Check for updates…**. It also has **Roll back to the previous version…**.
+- The first check runs 20 s after the start. Then a check runs every 24 h.
+- The dialogs are TaskDialog dialogs, as on the Mac.
+  The notified versions and the skipped versions are in `settings.json`.
+- The hand-over does these steps:
+  1. It retargets the Start menu shortcut. It also retargets the desktop shortcut and the taskbar pin, if they exist.
+  2. It releases the claim of the single instance.
+  3. It starts the new `chalk.exe` in its folder.
+  4. It quits.
+- The rollback records the skipped version.
+  If the previous folder is the Electron app, it also writes `skippedVersion` and `notifiedVersion` into `%APPDATA%\chalk-desktop\desktop.json`.
+  The Electron app then does not offer that version again, and it removes its folder at its start.
+- The import of the Electron server list runs once. It puts the last server first. It runs only into an empty list, and a Release build drops http addresses.
+- Three overrides exist in Debug builds only: `CHALK_UPDATE_API`, `CHALK_UPDATE_BASE`, and `CHALK_UPDATE_KEY`. Release builds do not contain them.
+- A build with a version that is not plain, such as `0.0.0-dev`, never checks.
+
+Checked in the virtual machine on 8 December 2026.
+Two Debug single-file builds, 0.15.0 and 0.15.1, ran against a fake release.
+A throwaway Ed25519 key signed the release, and the dev box served it.
+
+- Version 0.15.0 found 0.15.1 after 20 s. It got the sums, the signature, and the zip, and it checked them.
+  It unpacked to `chalk-0.15.1` with `.ready` and showed the "ready to install" dialog.
+- **Restart now** handed over to 0.15.1. The shortcut changed its target, and the page opened with the user still signed in. Version 0.15.1 did not offer itself again.
+- The owner then used **Roll back to the previous version…**. Version 0.15.0 started and recorded `skipped=0.15.1`. The shortcut pointed back, and `chalk-0.15.1` was removed at that start.
+
+Not tested:
+
+- The import of servers from a real `desktop.json`. The virtual machine has none.
+- A rollback into an Electron folder.
+- A download from GitHub itself.
+- A signed release.
+
+These items belong to the rehearsal of slice 151-10.
+
 ## Result of 151-7
 
 Status: built. The package script ran in the virtual machine on 8 December 2026. The job `native-windows` has not run on GitHub yet. It runs at the next tag.
@@ -651,7 +722,7 @@ Decisions from the owner on 8 December 2026:
 - The Electron Windows build leaves the release in 151-7. The plan had this in 151-10. The next release ships the native app under the names of the Electron archives.
   Installed Electron Windows apps then update to it through their own updater.
 - The owner sets the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. `tools/make-signing-cert.sh` prints the `gh secret set` lines.
-- The owner was told that the native app has no self-update and no import of the Electron server list before slice 151-9. The recommendation is to hold the next release until then (see "Open: release hold").
+- The owner was told that the native app has no self-update and no import of the Electron server list before slice 151-9. The recommendation was to hold the next release until then. Slice 151-9 built both (see "Open: release hold").
 
 What the slice changed:
 
@@ -687,19 +758,21 @@ Open: the job `native-windows` has not run on GitHub. The first run is the next 
 
 ## Open: release hold
 
-Until slice 151-9 is built, the native app has no self-update and no import of the server list of the Electron app.
-A user of the Electron app who updates gets an app that cannot update itself.
-The user must also add the server again.
-The recommendation to the owner is to hold the next release until slice 151-9 is built, unless the owner accepts these gaps.
-This point stays open until the release is cut or the owner accepts the gaps.
+The condition for the hold is met. Slice 151-9 built the self-update and the import of the server list of the Electron app.
+The hold now has the status "rehearsal pending". Two items stay open before the first native release:
+
+- The rehearsal of slice 151-10, from a real tag on GitHub. It covers the update from the Electron app to the native app, the update from one native version to another, and a rollback.
+- The signing secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. They are optional. An unsigned release works. SmartScreen warns the user with or without a signature, because it checks the reputation of the download, and a self-signed certificate builds none. A signature gives two things: Windows shows it on the file, and each later update must carry the same signer (the rule of slice 151-8).
+
+Slice 151-9 tested neither of these on GitHub: a download from GitHub itself and a signed release.
 
 ## Paperwork
 
 - `docs/tags.md` has the line `#windows` for phase 151.
-- `docs/phase-log.md` has the in-progress row for phase 151.
+- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-9 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed.
 - At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
 
 ## Verification
@@ -711,5 +784,5 @@ For each slice:
 - On the Windows machine: `dotnet build -warnaserror`, the test runner with zero failures, and `dotnet publish` for both architectures.
 - By hand with the owner: the checklist of 151-1, and then the behavior of each slice in the running app against the dev server.
 
-Slice 151-10 adds one rehearsal release.
+Slice 151-10 adds one rehearsal release from a real tag on GitHub.
 The Electron app updates to the native app, the native app updates to a later build, and a rollback works.

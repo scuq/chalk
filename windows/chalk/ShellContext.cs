@@ -19,6 +19,10 @@ internal sealed class ShellContext : ApplicationContext
     private readonly ShellHooks hooks;
     // One idle clock for the app. Each change pushes the state to the page window.
     private readonly SystemIdle idle = new();
+    // The claim is kept so the hand-over can release it before the new process starts.
+    private readonly SingleInstance? instance;
+    // 151-9: the updater. It adds its entries to the tray menu.
+    private readonly Update.UpdateController updates;
     private int badge;
     private ServerForm? serverForm;
     private MainForm? mainForm;
@@ -42,7 +46,35 @@ internal sealed class ShellContext : ApplicationContext
         idle.Changed += () => mainForm?.PushIdle(idle.Read());
         model.Changed += Render;
         Render();
+        this.instance = instance;
         instance?.Listen(() => ui.Post(_ => ShowWindow(), null));
+        var exe = Environment.ProcessPath ?? Application.ExecutablePath;
+        updates = new Update.UpdateController(model.Store, Program.Version, exe, Update.UpdateSource.ForThisBuild(Program.Version), HandOver);
+        updates.Changed += () => tray.SetUpdateItems(updates.MenuItems(), updates.Run);
+        tray.SetUpdateItems(updates.MenuItems(), updates.Run);
+        updates.Start();
+    }
+
+    // 151-9: retargets the shortcuts, releases the single-instance claim so the new process can claim it,
+    // starts the new chalk.exe in its folder, and quits. Returns false if the start failed. The claim is then gone for this run.
+    private bool HandOver(Update.VersionDir target)
+    {
+        AppIdentity.Retarget(target.Exe);
+        instance?.Dispose();
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target.Exe)
+            {
+                WorkingDirectory = target.Dir,
+                UseShellExecute = false,
+            });
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+        {
+            return false;
+        }
+        Quit();
+        return true;
     }
 
     /// <summary>Shows the window that matches the model. A page window stays open if its server did not change.</summary>
@@ -156,6 +188,8 @@ internal sealed class ShellContext : ApplicationContext
         overlay.Dispose();
         // The idle clock owns a window and a timer. Dispose them at exit.
         idle.Dispose();
+        // The updater owns a timer and an HTTP client. Dispose them at exit.
+        updates.Dispose();
         base.ExitThreadCore();
     }
 

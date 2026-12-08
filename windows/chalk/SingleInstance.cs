@@ -92,6 +92,8 @@ internal sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
+        // 151-9: the hand-over disposes the claim before the new exe starts, and the using in Program disposes it again at exit.
+        if (stop.IsCancellationRequested) return;
         stop.Cancel();
         mutex.ReleaseMutex();
         mutex.Dispose();

@@ -13,7 +13,7 @@ The engineering-level history (which slice shipped what) lives in
 ## Unreleased
 
 ### Changed
-- On Windows, chalk is now a native app and no longer an Electron app. The zip is about 50 MB, not about 220 MB, and toasts say chalk. After the update you sign in once again, and you add your server again. The app does not update itself yet, so download the next release by hand.
+- On Windows, chalk is now a native app and no longer an Electron app. The zip is about 50 MB, not about 220 MB, and toasts say chalk. The app now updates itself as the Electron app did. It checks for a new version, verifies it against the release key, and lets you restart from the tray to install it. You can also roll back to the previous version from the tray. The app takes over the server list of the Electron app. After the update you sign in once again, because the browser storage is different.
 
 ### Fixed
 - The window that "pop out all" opens now has the size of its tiles. Before, it could leave black bands above and below them.

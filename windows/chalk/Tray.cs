@@ -5,13 +5,15 @@ namespace Chalk;
 internal sealed class Tray : IDisposable
 {
     private readonly NotifyIcon icon;
+    private readonly ContextMenuStrip menu = new();
+    private readonly ToolStripSeparator quitSeparator = new();
+    private readonly List<ToolStripItem> updateItems = [];
 
     public Tray(Action show, Action switchServer, Action quit)
     {
-        var menu = new ContextMenuStrip();
         menu.Items.Add("Open chalk", null, (_, _) => show());
         menu.Items.Add("Switch server…", null, (_, _) => switchServer());
-        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(quitSeparator);
         menu.Items.Add("Quit chalk", null, (_, _) => quit());
         icon = new NotifyIcon
         {
@@ -29,6 +31,29 @@ internal sealed class Tray : IDisposable
 
     /// <summary>Sets the tooltip of the tray icon. NotifyIcon limits the text to 127 characters, so a longer text is cut.</summary>
     public void SetTooltip(string text) => icon.Text = text.Length > 127 ? text[..127] : text;
+
+    /// <summary>Puts the update entries between the separator and Quit chalk, with their own separator, and replaces the previous entries.</summary>
+    public void SetUpdateItems(IReadOnlyList<Update.UpdateMenuItem> items, Action<Update.UpdateAction> run)
+    {
+        foreach (var item in updateItems)
+        {
+            menu.Items.Remove(item);
+            item.Dispose();
+        }
+        updateItems.Clear();
+        if (items.Count == 0) return;
+        var at = menu.Items.IndexOf(quitSeparator) + 1;
+        foreach (var item in items)
+        {
+            var action = item.Action;
+            var entry = new ToolStripMenuItem(item.Text, null, (_, _) => run(action)) { Enabled = item.Enabled };
+            menu.Items.Insert(at++, entry);
+            updateItems.Add(entry);
+        }
+        var separator = new ToolStripSeparator();
+        menu.Items.Insert(at, separator);
+        updateItems.Add(separator);
+    }
 
     /// <summary>
     /// Returns the embedded chalk.ico at the given size.
