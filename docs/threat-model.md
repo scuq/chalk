@@ -468,6 +468,19 @@ gated on a signature, not on where the bytes came from:
 - The native macOS app (phase 138) checks the same signed table with the same
   key. When it ships in slice 138-11a, it also checks before the swap that the
   new bundle has a valid code signature from the same team as the running app.
+- The native Windows app (phase 151, slice 151-8) has the update core built
+  and not yet wired: it has no update interface until slice 151-9. The core
+  checks the same signed table with the same pinned key, and a test holds the
+  two copies of the key together. After the unpack it checks that the new
+  `chalk.exe` reports the version of the release as its file version. If the
+  running `chalk.exe` has an intact Authenticode signature, it also requires
+  that the new one has an intact signature from the same certificate
+  (compared by SHA-256 thumbprint). It accepts an untrusted root as intact,
+  because the release certificate is self-signed. If the running app is
+  unsigned, only the signed sums gate the update. The releases are unsigned
+  until the owner sets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`, so
+  today the signer check does not run. After that, a new signing certificate
+  means that users install that release by hand once.
 - The switch from the Electron app to the native app on macOS starts with an
   empty local state. The server pin and the pinned contact identities are
   pinned again at first contact. The owner accepted this on 30 November 2026.
