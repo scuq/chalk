@@ -11,9 +11,9 @@
 //               with thumbnails, the picker window (src/picker/, mode=share)
 //               shows them, the choice comes back over IPC.
 //
-// System audio: voice/call.ts asks for `systemAudio: "include"`. Electron can
-// only satisfy that on Windows ('loopback'); on Linux and macOS the share is
-// video-only and the page's existing "no system audio" path applies.
+// System audio: voice/call.ts asks for `systemAudio: "include"`. Electron
+// cannot satisfy that on Linux, so the share is video-only and the page's
+// existing "no system audio" path applies.
 
 import { desktopCapturer, session, type DesktopCapturerSource } from "electron";
 
@@ -67,11 +67,7 @@ export function installDisplayMediaHandler(ses: Electron.Session, choose: Choose
           callback({});
           return;
         }
-        if (process.platform === "win32") {
-          callback({ video: picked, audio: "loopback" });
-        } else {
-          callback({ video: picked });
-        }
+        callback({ video: picked });
       })();
     },
     { useSystemPicker: process.platform === "darwin" },

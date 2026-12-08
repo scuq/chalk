@@ -16,18 +16,18 @@
 
 import { RELEASE_PUBLIC_KEY_HEX } from "./key";
 
-export type Platform = "win32" | "darwin" | "linux";
+export type Platform = "darwin" | "linux";
 export type Arch = "x64" | "arm64";
 
 /** expectedArchive is the release asset name for a version on a platform,
- * the same rule release.yml's Archive steps follow. */
+ * the same rule release.yml's Archive steps follow. It returns null for a
+ * version that is not plain, for an arch other than x64 and arm64, and for a
+ * platform other than darwin and linux. */
 export function expectedArchive(version: string, platform: string, arch: string): string | null {
   const v = version.replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+$/.test(v)) return null;
   if (arch !== "x64" && arch !== "arm64") return null;
   switch (platform) {
-    case "win32":
-      return `chalk-desktop-${v}-windows-${arch}.zip`;
     case "darwin":
       return `chalk-desktop-${v}-macos-${arch}.zip`;
     case "linux":

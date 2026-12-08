@@ -6,7 +6,7 @@
 // the shell asks the OS directly and hands the page two raw facts:
 //
 //   idleMs   milliseconds since the last input to ANY application
-//   locked   whether the screen is locked (Windows and macOS report it;
+//   locked   whether the screen is locked (macOS reports it;
 //            Linux does not through powerMonitor -- same honest gap as
 //            planned phase 90's wlroots note)
 //

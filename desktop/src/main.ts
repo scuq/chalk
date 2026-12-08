@@ -128,11 +128,6 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-// 104-2: Windows attributes toasts and taskbar grouping to this id. It only
-// says "chalk" once an installer has created a Start-menu shortcut carrying
-// the same id (104-4); until then the toast header is Electron's.
-if (process.platform === "win32") app.setAppUserModelId("org.chalk.desktop");
-
 // --- state ----------------------------------------------------------------
 
 const CONFIG_PATH = join(app.getPath("userData"), "desktop.json");

@@ -25,7 +25,7 @@ export function createMainWindow(bounds: WindowBounds | undefined, version: stri
     minWidth: 480,
     minHeight: 400,
     title: "chalk",
-    // Windows/Linux draw the icon from here; macOS takes it from the bundle.
+    // Linux draws the icon from here; macOS takes it from the bundle.
     icon: process.platform === "darwin" ? undefined : nativeImage.createFromPath(ICON),
     autoHideMenuBar: true,
     backgroundColor: "#111214",

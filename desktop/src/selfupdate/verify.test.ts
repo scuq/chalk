@@ -29,7 +29,8 @@ const ARCHIVE_SHA = await sha256Hex(archive);
 const SUMS = `${ARCHIVE_SHA}  chalk-desktop-0.9.1-linux-arm64.tar.gz\n${"ab".repeat(32)}  chalk-desktop-0.9.1-windows-x64.zip\n`;
 
 test("expectedArchive follows the release naming", () => {
-  assert.equal(expectedArchive("v0.9.1", "win32", "x64"), "chalk-desktop-0.9.1-windows-x64.zip");
+  // 151-11: the Electron app no longer updates itself on Windows. The native app reads the Windows zip.
+  assert.equal(expectedArchive("v0.9.1", "win32", "x64"), null);
   assert.equal(expectedArchive("0.9.1", "darwin", "arm64"), "chalk-desktop-0.9.1-macos-arm64.zip");
   assert.equal(expectedArchive("0.9.1", "linux", "arm64"), "chalk-desktop-0.9.1-linux-arm64.tar.gz");
   assert.equal(expectedArchive("0.9.1-rc1", "linux", "x64"), null);

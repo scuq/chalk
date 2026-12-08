@@ -8,9 +8,6 @@
 //   macOS   18 px in the menu bar. A colour icon, not a template image: the
 //           chalk mark is a coloured plate and a template would render it as
 //           a black blob.
-//   Windows 16 px in the notification area. Windows may tuck it into the
-//           overflow chevron until the user drags it out; that is the OS,
-//           not us.
 //   Linux   22 px via StatusNotifierItem. GNOME shows it only with an
 //           AppIndicator extension installed; without one there is no tray
 //           and closing the window still hides it -- the app comes back
@@ -54,8 +51,6 @@ function traySize(): number {
   switch (process.platform) {
     case "darwin":
       return 18;
-    case "win32":
-      return 16;
     default:
       return 22;
   }
@@ -97,7 +92,7 @@ export function createTray(h: TrayHandlers, version: string): TrayHandle {
   };
   render(null);
 
-  // Left click opens on Windows and Linux; macOS opens the menu on any click
+  // Left click opens on Linux; macOS opens the menu on any click
   // and ignores this, which matches how menu-bar items behave there.
   tray.on("click", () => h.show());
   tray.on("double-click", () => h.show());

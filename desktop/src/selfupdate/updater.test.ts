@@ -31,8 +31,7 @@ async function fakeRelease(tamper: "none" | "archive" | "signature" = "none") {
   writeFileSync(join(appDir, "chalk"), "#!/bin/sh\necho fake chalk\n", { mode: 0o755 });
   mkdirSync(join(appDir, "resources"));
   writeFileSync(join(appDir, "resources", "app.asar"), "not really");
-  // Relative paths and cwd: GNU tar on a Windows runner reads "C:\\…" as
-  // host:path (the very bug 0.8.3's Windows build failed on).
+  // Relative paths and cwd, the same way defaultExtract runs tar.
   execFileSync("tar", ["-czf", ARCHIVE, `chalk-linux-${ARCH}`], { cwd: work });
   let archive = new Uint8Array(readFileSync(join(work, ARCHIVE))) as Uint8Array<ArrayBuffer>;
   const sumsText = `${await sha256Hex(archive)}  ${ARCHIVE}\n`;
@@ -94,8 +93,7 @@ test("prepareUpdate: fetches, verifies, unpacks beside the running version, mark
   assert.equal(r.dir, join(inst.root, "chalk-9.9.9"));
   assert.equal(readFileSync(join(r.dir, ".ready"), "utf8"), "9.9.9\n");
   assert.ok(existsSync(join(r.dir, "resources", "app.asar")), "hoisted out of the tar's top dir");
-  // NTFS has no execute bit; Windows runs chalk.exe regardless.
-  if (process.platform !== "win32") assert.ok(statSync(r.exe).mode & 0o111, "exe bit kept");
+  assert.ok(statSync(r.exe).mode & 0o111, "exe bit kept");
   assert.equal(existsSync(join(inst.root, ".download-9.9.9")), false, "download removed");
   assert.equal(existsSync(join(inst.root, "chalk-9.9.9.partial")), false);
   assert.deepEqual(rel.fetched.map((u) => u.split("/").pop()), ["SHA256SUMS.desktop", "SHA256SUMS.desktop.ed25519", ARCHIVE]);

@@ -75,8 +75,9 @@ export type Prepared =
   | { ok: true; version: string; dir: string; exe: string }
   | { ok: false; stage: "unsupported" | "sums" | "download" | "unpack"; reason: string };
 
-export function exeName(platform: string): string {
-  return platform === "win32" ? "chalk.exe" : "chalk";
+// The parameter stays for the callers. The executable is named "chalk" on every platform.
+export function exeName(_platform: string): string {
+  return "chalk";
 }
 
 export function versionDirName(version: string): string {
@@ -225,27 +226,17 @@ function run(cmd: string, argv: string[], cwd?: string): Promise<void> {
   });
 }
 
-/** windowsTar is the OS's bsdtar (reads zips, accepts drive letters). A
- * GNU tar from Git for Windows earlier on PATH reads `C:\…` as host:path
- * and fails with "Cannot connect to C", so the System32 one is named
- * outright. */
-function windowsTar(): string {
-  const sys = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
-  return existsSync(sys) ? sys : "tar";
-}
-
 function defaultExtract(platform: string, tar: string): (archive: string, dest: string) => Promise<void> {
   // ditto restores a bundle exactly (symlinks, modes, the resource fork
-  // sequestering of a ditto-made zip); bsdtar/GNU tar for the rest. The
-  // archive is named relative to the destination and tar runs there, so no
-  // path with a drive letter ever reaches tar's argument parser.
+  // sequestering of a ditto-made zip); tar for the rest. The archive is named
+  // relative to the destination and tar runs there.
   if (platform === "darwin") return (archive, dest) => run("ditto", ["-x", "-k", archive, dest]);
-  const bin = platform === "win32" && tar === "tar" ? windowsTar() : tar;
-  return (archive, dest) => run(bin, ["-xf", relative(dest, archive)], dest);
+  return (archive, dest) => run(tar, ["-xf", relative(dest, archive)], dest);
 }
 
-/** hoistSingleDir: a Linux tar.gz carries one top-level directory, a Windows
- * zip does not. Normalise to "the app's files are directly in `dir`". */
+/** hoistSingleDir moves the contents of a lone top-level directory up into `dir`,
+ * so that the files of the app are directly in `dir`. A Linux tar.gz carries
+ * one such directory. If `dir` holds anything else, it changes nothing. */
 export function hoistSingleDir(dir: string): void {
   const entries = readdirSync(dir);
   if (entries.length !== 1) return;
@@ -263,7 +254,7 @@ export async function prepareUpdate(version: string, env: UpdateEnv): Promise<Pr
   const log = env.log ?? (() => {});
   const v = version.replace(/^v/, "");
   const base = env.downloadBase ?? RELEASE_DOWNLOAD;
-  if (env.platform !== "win32" && env.platform !== "linux" && env.platform !== "darwin") {
+  if (env.platform !== "linux" && env.platform !== "darwin") {
     return { ok: false, stage: "unsupported", reason: `no in-place update on ${env.platform}` };
   }
   if (env.platform === "darwin" && !bundleOf(env.execPath)) {
