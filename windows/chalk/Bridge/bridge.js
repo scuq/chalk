@@ -2,6 +2,7 @@
 // It defines window.chalkDesktop and gives the page a reply-capable handler for chalkShell.
 // ShellBridge.Script replaces __CHALK_ORIGIN__ and __CHALK_SHELL__ with JSON strings before the shell injects it.
 // 151-3: it also catches Ctrl+Shift+S.
+// 151-10: it also catches Ctrl+Q and F11, and it leaves page fullscreen on Escape.
 // 151-4: it also defines chalkDesktop.idle.
 (() => {
   const ORIGIN = __CHALK_ORIGIN__;
@@ -49,18 +50,35 @@
     });
 
   // 151-3: Ctrl+Shift+S switches the server, as Cmd+Shift+S does in the Mac app.
-  // The shortcut is here and not in Form.ProcessCmdKey, because the WinForms WebView2 control does not pass Ctrl+Shift+S to it.
+  // 151-10: Ctrl+Q quits the app, and F11 switches fullscreen.
+  // The shortcuts are here and not in Form.ProcessCmdKey, because the WinForms WebView2 control does not pass Ctrl+Shift+S to it.
   // The listener runs in the capture phase at document creation, before the page scripts.
-  // It accepts trusted events only. It tests e.code, the physical key, so the keyboard layout does not matter.
+  // It accepts trusted events only. Ctrl+Shift+S and F11 test e.code, the physical key, so the keyboard layout does not matter.
+  // Ctrl+Q tests the typed character e.key, because on an AZERTY keyboard the physical Q key types A, and Ctrl+A selects all.
+  // 151-10: WebView2 leaves Escape in page fullscreen to the host, so Escape calls document.exitFullscreen.
+  // That case does not consume the key, and the page also gets Escape.
   const chalkShell = handler("chalkShell");
 
   window.addEventListener(
     "keydown",
     (e) => {
-      if (!e.isTrusted || !e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.code !== "KeyS") return;
+      if (!e.isTrusted || e.altKey || e.metaKey) return;
+      if (e.code === "Escape" && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+        return;
+      }
+      const op =
+        e.ctrlKey && e.shiftKey && e.code === "KeyS"
+          ? "switchServer"
+          : e.ctrlKey && !e.shiftKey && (e.key === "q" || e.key === "Q")
+            ? "quit"
+            : !e.ctrlKey && !e.shiftKey && e.code === "F11"
+              ? "fullscreen"
+              : null;
+      if (!op) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      chalkShell.postMessage({ op: "switchServer" }).catch(() => {});
+      chalkShell.postMessage({ op }).catch(() => {});
     },
     true,
   );

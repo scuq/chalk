@@ -42,7 +42,7 @@ internal sealed class ShellContext : ApplicationContext
         }
         var ui = SynchronizationContext.Current!;
         tray = new Tray(ShowWindow, SwitchServer, Quit);
-        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, idle.Read, ui);
+        hooks = new ShellHooks(ShowWindow, SetBadge, toasts, idle.Read, ui, Quit);
         idle.Changed += () => mainForm?.PushIdle(idle.Read());
         model.Changed += Render;
         Render();
@@ -219,6 +219,6 @@ internal sealed class ShellContext : ApplicationContext
 
 /// <summary>
 /// What a page window can ask of the shell: show the window, set the badge count, show or close toasts, and read the idle state.
-/// Ui is the UI synchronization context, for callbacks that come from other threads.
+/// Quit does what the tray item Quit does. Ui is the UI synchronization context, for callbacks that come from other threads.
 /// </summary>
-internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, Func<IdleState> ReadIdle, SynchronizationContext Ui);
+internal sealed record ShellHooks(Action ShowWindow, Action<int> SetBadge, Toasts Toasts, Func<IdleState> ReadIdle, SynchronizationContext Ui, Action Quit);

@@ -363,7 +363,8 @@ identity.
       tripped a Unix-only execute-bit assertion in a test; v0.8.5 is the
       first tag whose Windows job can reach packaging
 - [ ] the Windows archives and their Authenticode signature (needs the
-      `WIN_SIGN_*` secrets, still unset)
+      `WIN_SIGN_*` secrets, which the owner set on 8 December 2026. The
+      Electron Windows build is gone, see phase 151)
 - [ ] the update dialog and menu entry against a real newer release (a dev
       build never checks; stamp a lower version to see it)
 

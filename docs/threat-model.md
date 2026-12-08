@@ -476,10 +476,11 @@ gated on a signature, not on where the bytes came from:
   that the new one has an intact signature from the same certificate
   (compared by SHA-256 thumbprint). It accepts an untrusted root as intact,
   because the release certificate is self-signed. If the running app is
-  unsigned, only the signed sums gate the update. The releases are unsigned
-  until the owner sets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`, so
-  today the signer check does not run. After that, a new signing certificate
-  means that users install that release by hand once. The overrides
+  unsigned, only the signed sums gate the update. The owner set
+  `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` on 8 December 2026. The
+  first release that the job `native-windows` signs starts the signer check
+  for every later update. The job has not run on GitHub yet. A new signing
+  certificate means that users install that release by hand once. The overrides
   `CHALK_UPDATE_API`, `CHALK_UPDATE_BASE`, and `CHALK_UPDATE_KEY` exist in
   Debug builds only. A Release build does not contain them, so they cannot
   change the key or the source of an update.

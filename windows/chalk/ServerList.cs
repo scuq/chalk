@@ -26,8 +26,8 @@ internal sealed class ServerList
     /// <summary>The saved servers, most recent first.</summary>
     public IReadOnlyList<Uri> Servers => servers;
 
-    /// <summary>The server to open at start with no server screen. It is set only if the list has exactly one entry.</summary>
-    public Uri? StartServer => servers.Count == 1 ? servers[0] : null;
+    /// <summary>The server to open at start with no server screen: the server opened last, as in the Electron app. It is null if the list is empty.</summary>
+    public Uri? StartServer => servers.Count > 0 ? servers[0] : null;
 
     /// <summary>
     /// Puts url first in the list.

@@ -30,9 +30,16 @@ internal sealed class MainForm : Form
     // The open child windows, for example the call pop-out. They close with this window.
     private readonly List<ChildForm> children = [];
     private readonly Stopwatch clock = Stopwatch.StartNew();
-    // True after the first navigation succeeded. A later failed navigation does not return to the server screen.
-    // A page problem that NavigationCompleted finds first (see PageProblem) does return to it.
+    // True after the first navigation succeeded. After it, only a failure to reach the server returns to the server screen (LoadRules).
+    // A page problem that NavigationCompleted finds first (see PageProblem) also returns to it.
     private bool loaded;
+    // The fullscreen state: F11 sets keyFullscreen, and the page sets pageFullscreen through the Fullscreen API.
+    private bool keyFullscreen;
+    private bool pageFullscreen;
+    // The border style, window state, and normal bounds from before fullscreen. It is null if the window is not fullscreen.
+    private Saved? saved;
+    // The last window state that OnSizeChanged saw, so that it saves the placement only when the state changes.
+    private FormWindowState lastState = FormWindowState.Normal;
 
     public MainForm(AppModel model, Uri server, ShellHooks hooks)
     {
@@ -141,6 +148,11 @@ internal sealed class MainForm : Form
         core.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(core.DocumentTitle) ? "chalk" : core.DocumentTitle;
         core.NavigationCompleted += OnNavigationCompleted;
         core.NotificationReceived += OnNotification;
+        core.ContainsFullScreenElementChanged += (_, _) =>
+        {
+            pageFullscreen = core.ContainsFullScreenElement;
+            ApplyFullscreen();
+        };
         core.Navigate(Server.AbsoluteUri);
         _ = model.VerifyAsync(Server);
     }
@@ -148,9 +160,83 @@ internal sealed class MainForm : Form
     /// <summary>Saves the placement of the window. A minimized or maximized window saves the bounds that it restores to.</summary>
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-        model.Store.Set(WindowPlacement.Key, new WindowPlacement(bounds, WindowState == FormWindowState.Maximized).ToJson());
+        SavePlacement();
         base.OnFormClosing(e);
+    }
+
+    // 151-10: the placement is also saved after each move or resize, so that a crash or a kill keeps the size.
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        SavePlacement();
+    }
+
+    // 151-10: a change of the window state also saves the placement.
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (WindowState != lastState)
+        {
+            lastState = WindowState;
+            SavePlacement();
+        }
+    }
+
+    /// <summary>Saves the placement of the window. It saves nothing while the window is minimized, and in fullscreen it saves the placement from before fullscreen.</summary>
+    private void SavePlacement()
+    {
+        if (!IsHandleCreated) return;
+        WindowPlacement placement;
+        if (saved is Saved before)
+        {
+            placement = new WindowPlacement(before.Bounds, before.State == FormWindowState.Maximized);
+        }
+        else
+        {
+            if (WindowState == FormWindowState.Minimized) return;
+            var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            placement = new WindowPlacement(bounds, WindowState == FormWindowState.Maximized);
+        }
+        model.Store.Set(WindowPlacement.Key, placement.ToJson());
+    }
+
+    // The window settings that fullscreen changes.
+    private readonly record struct Saved(FormBorderStyle Border, FormWindowState State, Rectangle Bounds);
+
+    /// <summary>Switches fullscreen for F11. If fullscreen is on, it turns it off, and it also leaves page fullscreen.</summary>
+    private void ToggleFullscreen()
+    {
+        if (keyFullscreen || pageFullscreen)
+        {
+            keyFullscreen = false;
+            if (pageFullscreen) _ = view.CoreWebView2?.ExecuteScriptAsync("document.exitFullscreen && document.exitFullscreen()");
+        }
+        else
+        {
+            keyFullscreen = true;
+        }
+        ApplyFullscreen();
+    }
+
+    /// <summary>Makes the window match the fullscreen state: one borderless window over the whole screen of the window, or the saved placement again.</summary>
+    private void ApplyFullscreen()
+    {
+        var want = keyFullscreen || pageFullscreen;
+        if (want && saved is null)
+        {
+            saved = new Saved(FormBorderStyle, WindowState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+            var screen = Screen.FromControl(this).Bounds;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Bounds = screen;
+        }
+        else if (!want && saved is Saved before)
+        {
+            saved = null;
+            FormBorderStyle = before.Border;
+            Bounds = before.Bounds;
+            WindowState = before.State;
+        }
     }
 
     // Sets the saved bounds, and the maximized state, if enough of the window lies on a screen.
@@ -181,6 +267,8 @@ internal sealed class MainForm : Form
         if (outcome.ReplyJson is string reply) view.CoreWebView2.PostWebMessageAsJson(reply);
         if (outcome.Action == ShellAction.SwitchServer) BeginInvoke(model.ChooseServer);
         if (outcome.Action == ShellAction.Badge) hooks.SetBadge(outcome.Count);
+        if (outcome.Action == ShellAction.Fullscreen) BeginInvoke(ToggleFullscreen);
+        if (outcome.Action == ShellAction.Quit) BeginInvoke(hooks.Quit);
     }
 
     // An in-app navigation passes. All others stop here.
@@ -322,7 +410,7 @@ internal sealed class MainForm : Form
             loaded = true;
             return;
         }
-        if (!loaded && args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
+        if (LoadRules.ReturnsToServerScreen(loaded, args.WebErrorStatus))
         {
             model.LoadFailed(args.WebErrorStatus.ToString());
         }

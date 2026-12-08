@@ -169,12 +169,15 @@ internal sealed class ShellBridgeTests
     }
 
     [Test]
-    public void ScriptCatchesOnlyATrustedCtrlShiftS()
+    public void ScriptCatchesOnlyTrustedShellKeys()
     {
         var script = ShellBridge.Script("https://chat.example.org", "0.14.8");
         Check.True(script.Contains("!e.isTrusted"));
-        Check.True(script.Contains("e.code !== \"KeyS\""));
-        Check.True(script.Contains("op: \"switchServer\""));
+        Check.True(script.Contains("e.ctrlKey && e.shiftKey && e.code === \"KeyS\""));
+        Check.True(script.Contains("\"switchServer\""));
+        Check.True(script.Contains("(e.key === \"q\" || e.key === \"Q\")"));
+        Check.True(script.Contains("e.code === \"F11\""));
+        Check.True(script.Contains("chalkShell.postMessage({ op })"));
     }
 }
 

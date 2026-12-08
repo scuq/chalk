@@ -13,6 +13,10 @@ The engineering-level history (which slice shipped what) lives in
 ## Unreleased
 
 ### Added
+- The Windows app opens the server that you used last. It shows the server screen only if no server is saved.
+- If the Windows app cannot reach the server after the page has loaded, it returns to the server screen. The screen says that the server was not reachable, and the server stays in the list.
+- In the Windows app, F11 switches full screen, and the full screen button of a call fills the screen. Escape leaves the full screen of a call. Ctrl+Q quits the app.
+- The Windows app saves the size and position of its window after each move or resize, not only when it closes.
 - The camera settings now show where the background blur runs. The line under the preview says if the camera does the blur (Windows Studio Effects on Windows) or if chalk does it on this computer.
 
 ### Changed

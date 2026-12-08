@@ -330,15 +330,27 @@ https://chat.example.org` skips the picker. The Windows and macOS apps have no
   Notifications are Windows toasts that say chalk, through a Start menu
   shortcut that the app creates. The unread count shows on the taskbar icon,
   and call pop-outs open in chalk windows. `Ctrl+Shift+S` switches the server.
-  The app is signed with chalk's own self-signed certificate when the release
-  has the signing secrets, and `chalk-codesign.cer` is then in the zip.
-  Windows warns about an unknown publisher. If you import `chalk-codesign.cer`
+  `F11` switches full screen, and the full screen button of a call fills the
+  screen. `Escape` leaves the full screen of a call. `Ctrl+Q` quits.
+  The app opens the server that you used last. If the app cannot reach the
+  server after the page has loaded, it returns to the server screen and
+  keeps the server in the list. It saves the size and position of the window
+  after each move or resize.
+  The release is signed with chalk's own self-signed certificate, and
+  `chalk-codesign.cer` is in the zip. Windows warns about an unknown
+  publisher. If you import `chalk-codesign.cer`
   into *Trusted Root Certification Authorities* and *Trusted Publishers*,
   Windows shows the signature as valid. SmartScreen can still warn on the
   first start of a download. If the server list is empty,
   the app takes over the servers of the Electron app once, with the last
   server first. It drops http addresses. These gaps exist today:
   - The app has no `--server` argument.
+  - The app has no menu bar and no About dialog. The version shows on the
+    server screen and in the tray tooltip.
+  - The server list holds 20 servers at most, and a Release build drops
+    http addresses.
+  - The app does not carry over the Electron settings close-to-tray and the
+    update-check choice, nor the window bounds.
   - When the native app replaces an installed Electron app, you sign in once
     again with your password and authenticator code. WebView2 does not share
     the local storage of the Electron app.

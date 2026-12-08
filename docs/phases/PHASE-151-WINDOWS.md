@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, and 151-9 are built.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d and 125 at 151-8 (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). The rehearsal of slice 151-10 is open (see "Open: release hold"). All other slices are not started.
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, and 151-10 are built in code. The rehearsal release from a real tag is open.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10 (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. Slice 151-3 has open checks by hand (see "Result of 151-3"). The owner checked slice 151-3 by hand on 8 December 2026, except one item (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, but the job `native-windows` has not run on GitHub yet (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal release from a real tag is open (see "Open: release hold"). All other slices are not started.
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -209,7 +209,7 @@ Slices 151-6b, 151-6d, and 151-6e change only the web client, so they have a bul
 | 151-7 | The `native-windows` release job, `tools/windows-native-package.sh`, the `ci.yml` job, and `desktop-changed.sh`. The slice also removes the Electron Windows build from the release, which the plan had in 151-10. | built, package script measured in the virtual machine, the job has not run on GitHub |
 | 151-8 | Update core: the Ed25519 check, the sums parser, the archive name, the layout, cleanup, the signer check, and the key pin test. The Ed25519 tests use the RFC 8032 vectors and the release vector in `verify.test.ts`. | built, 125 tests pass in the virtual machine |
 | 151-9 | Update user interface, hand-over, rollback, import of servers from Electron, and the write back of `skippedVersion` to the Electron config. | built, checked in the virtual machine with a fake release, the rehearsal is open |
-| 151-10 | The rehearsal from a real tag on GitHub, parity review, README text, the first native release under the Electron archive names, CHANGELOG, and open items. Slice 151-7 already removed `windows` from the Electron matrix. | not started |
+| 151-10 | The parity review and three closed gaps: the start server, the return to the server screen, and fullscreen with Ctrl+Q and saved window placement. Also the README text, CHANGELOG, and open items. | built in code, measured in the virtual machine. The rehearsal release from a real tag is open. It is the last step before the first native release |
 | 151-11 | Removal of the `win32` code in `desktop/`, after one release cycle. | not started |
 
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
@@ -732,7 +732,51 @@ Not tested:
 - A download from GitHub itself.
 - A signed release.
 
-These items belong to the rehearsal of slice 151-10.
+These items belong to the rehearsal release (see "Open: release hold").
+
+## Result of 151-10
+
+Status: built in code and measured in the virtual machine. The rehearsal release from a real tag is open.
+A parity review compared every Electron capability on Windows with the native app.
+The owner chose to close three gaps in this slice and to leave the rest open.
+Files: `MainForm.cs`, `PageRecovery.cs`, `ServerList.cs`, `ShellBridge.cs`, `ShellContext.cs`, `Bridge/bridge.js`, and the tests in `windows/chalk.Tests/` (`ParityTests.cs`, `PageTests.cs`, `ServerListTests.cs`).
+
+Closed gaps:
+
+- Start. The app opens the server that was opened last, as Electron does. Before, it showed the server screen if two or more servers were saved.
+- If the app cannot reach the server after the page has loaded, it returns to the server screen. The causes are connection, DNS, timeout, and certificate errors. The screen says "Could not reach *host* (*status*)." and the server stays in the list. Electron returns to its picker in the same case. Other failures, such as a cancelled navigation (an external link) or an unknown error, keep the page. Before the first load, the rule is unchanged.
+- Fullscreen and keys:
+  - F11 switches a borderless full-screen window.
+  - The Fullscreen API of the page fills the screen, for example the full screen button of the call stage.
+  - WebView2 leaves Escape in page fullscreen to the host, so `bridge.js` calls `document.exitFullscreen`.
+  - Ctrl+Q quits. It matches the typed letter and not the physical key, so Ctrl+A on an AZERTY keyboard still selects all.
+  - The window size and position are saved after each move, resize, and maximize, and not only at close. Nothing is saved while the window is minimized or in fullscreen.
+
+Open gaps. These are accepted differences or later work, not bugs:
+
+- The Electron settings close-to-tray and the update-check choice do not carry over. The native app has no update-check toggle, and Electron has one on its server page. The window bounds and `notifiedVersion` are not imported either.
+- The native app has no menu bar and no About dialog. The version shows on the server screen and in the tray tooltip.
+- The main page shows the right-click menu of WebView2. Electron showed none.
+- Printing is not measured: Ctrl+P, and the print of the recovery phrase in a child window.
+- The server list holds 20 servers at most, and Electron has no limit. A Release build drops http addresses, also on import, and Electron allows http to loopback.
+
+Gains of the native app over Electron:
+
+- The unread count on the taskbar icon.
+- Crash recovery.
+- A check of the server before it is saved.
+- Saved zoom and maximized state.
+- The item Switch server in the user menu of the page.
+
+Measured on 8 December 2026 in the Windows 11 ARM64 virtual machine, over CDP:
+
+- F11 switched fullscreen on and off.
+- Page fullscreen came on, and Escape turned it off.
+- Ctrl+Q quit the app.
+- With chalkd stopped, a reload showed the server screen with "Could not reach localhost (ConnectionReset)."
+- 128 tests pass (Release, `-warnaserror`).
+
+Not seen in the app: the start rule. Tests cover it.
 
 ## Result of 151-7
 
@@ -742,7 +786,7 @@ Decisions from the owner on 8 December 2026:
 
 - The Electron Windows build leaves the release in 151-7. The plan had this in 151-10. The next release ships the native app under the names of the Electron archives.
   Installed Electron Windows apps then update to it through their own updater.
-- The owner sets the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. `tools/make-signing-cert.sh` prints the `gh secret set` lines.
+- The owner sets the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. `tools/make-signing-cert.sh` prints the `gh secret set` lines. The owner did this on 8 December 2026.
 - The owner was told that the native app has no self-update and no import of the Electron server list before slice 151-9. The recommendation was to hold the next release until then. Slice 151-9 built both (see "Open: release hold").
 
 What the slice changed:
@@ -762,7 +806,7 @@ What the slice changed:
 - `ci.yml`: the new job `windows` builds with `-warnaserror` and runs the tests. It has `continue-on-error` and runs on manual dispatch, like every job in that file.
 - `tools/desktop-changed.sh` compares `windows/` and `tools/windows-native-package.sh`.
 
-Signing finding: the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` never existed. Every Electron Windows zip so far was unsigned, because the step Sign skipped itself. `chalk-codesign.cer` was not in those zips, although the README and the release notes said it was. Until the owner sets the secrets, the native zips are unsigned too.
+Signing finding: the secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` never existed when this slice was built. Every Electron Windows zip up to then was unsigned, because the step Sign skipped itself. `chalk-codesign.cer` was not in those zips, although the README and the release notes said it was. The owner set the secrets on 8 December 2026 (see "Open: release hold").
 
 Measured in the virtual machine with the version 9.9.9:
 
@@ -780,20 +824,31 @@ Open: the job `native-windows` has not run on GitHub. The first run is the next 
 ## Open: release hold
 
 The condition for the hold is met. Slice 151-9 built the self-update and the import of the server list of the Electron app.
-The hold now has the status "rehearsal pending". Two items stay open before the first native release:
+The hold now has the status "rehearsal pending".
 
-- The rehearsal of slice 151-10, from a real tag on GitHub. It covers the update from the Electron app to the native app, the update from one native version to another, and a rollback.
-- The signing secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD`. They are optional. An unsigned release works. SmartScreen warns the user with or without a signature, because it checks the reputation of the download, and a self-signed certificate builds none. A signature gives two things: Windows shows it on the file, and each later update must carry the same signer (the rule of slice 151-8).
+Signing: the owner set the GitHub secrets `WIN_SIGN_PFX_B64` and `WIN_SIGN_PFX_PASSWORD` on 8 December 2026. They came from `tools/make-signing-cert.sh`.
+The next release builds signed native zips, with `chalk-codesign.cer` next to `chalk.exe`.
+The signer rule of slice 151-8 then applies to every later update.
+The certificate is self-signed. SmartScreen can still warn, because it checks the reputation of the download.
+The job `native-windows` has not run on GitHub yet.
 
-Slice 151-9 tested neither of these on GitHub: a download from GitHub itself and a signed release.
+Open: the rehearsal release from a real tag on GitHub. It is the last step before the first native release. It covers these items:
+
+1. The first run of the job `native-windows` on a tag, with signing.
+2. A download from GitHub itself.
+3. The update from the Electron app to the native app.
+4. The update from one native version to another.
+5. A rollback.
+6. The import of servers from a real `desktop.json`.
+7. A rollback into an Electron folder.
 
 ## Paperwork
 
 - `docs/tags.md` has the line `#windows` for phase 151.
-- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-9 are built.
+- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-10 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added.
 - At the end of the phase, `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` get the Windows test result.
 
 ## Verification
@@ -805,5 +860,5 @@ For each slice:
 - On the Windows machine: `dotnet build -warnaserror`, the test runner with zero failures, and `dotnet publish` for both architectures.
 - By hand with the owner: the checklist of 151-1, and then the behavior of each slice in the running app against the dev server.
 
-Slice 151-10 adds one rehearsal release from a real tag on GitHub.
+The rehearsal release from a real tag on GitHub is still open.
 The Electron app updates to the native app, the native app updates to a later build, and a rollback works.

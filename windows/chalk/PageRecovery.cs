@@ -27,3 +27,31 @@ internal sealed class PageRecovery
         return RecoveryAction.GiveUp;
     }
 }
+
+/// <summary>Decides which failed navigations return to the server screen.</summary>
+internal static class LoadRules
+{
+    // 151-10: the statuses that mean the app cannot reach the server.
+    private static readonly HashSet<Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus> Unreachable =
+    [
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.CannotConnect,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.ConnectionReset,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.Disconnected,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.HostNameNotResolved,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.ServerUnreachable,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.Timeout,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.CertificateExpired,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.CertificateIsInvalid,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.CertificateRevoked,
+        Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.ClientCertificateContainsErrors,
+    ];
+
+    /// <summary>
+    /// Reports whether a failed navigation returns to the server screen.
+    /// Before the first successful load, every failure but a cancel returns.
+    /// After it, only a failure to reach the server returns, as in the Electron app.
+    /// </summary>
+    public static bool ReturnsToServerScreen(bool loaded, Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus status) =>
+        loaded ? Unreachable.Contains(status) : status != Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.OperationCanceled;
+}

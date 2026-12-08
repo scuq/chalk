@@ -61,11 +61,14 @@ internal sealed class ServerListTests
     }
 
     [Test]
-    public void StartServerOnlyForExactlyOneServer()
+    public void StartServerIsTheServerOpenedLast()
     {
         Check.Equal(null, new ServerList().StartServer);
         Check.Equal(A, new ServerList([A]).StartServer);
-        Check.Equal(null, new ServerList([A, B]).StartServer);
+        Check.Equal(B, new ServerList([B, A]).StartServer);
+        var list = new ServerList([A, B]);
+        list.Remember(B);
+        Check.Equal(B, list.StartServer);
     }
 
     [Test]
@@ -85,13 +88,14 @@ internal sealed class ServerListTests
     }
 
     [Test]
-    public void ModelOpensTheOnlyServerAtStart()
+    public void ModelOpensTheLastServerAtStart()
     {
         var store = new MemorySettings();
+        Check.Equal(null, new AppModel(store).Server);
         new ServerList([A]).Save(store);
         Check.Equal(A, new AppModel(store).Server);
-        new ServerList([A, B]).Save(store);
-        Check.Equal(null, new AppModel(store).Server);
+        new ServerList([B, A]).Save(store);
+        Check.Equal(B, new AppModel(store).Server);
     }
 
     [Test]
