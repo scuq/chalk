@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.1 — 8 December 2026 — Audio-only call tiles and a Windows app that follows the default microphone
 
 ### Added
 - In the Windows app, the microphone and speaker lists in the sound settings now mark the default device and the communications device of Windows. A line under each list names the Windows default device.
