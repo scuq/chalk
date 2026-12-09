@@ -164,12 +164,12 @@ async function register(page, username) {
 }
 const dismissNudge = async (page, wait = 2500) => {
   const later = page.locator("[data-testid='avatar-nudge-later']");
-  if (await later.waitFor({ timeout: wait }).then(() => true).catch(() => false)) { await later.click(); await page.waitForTimeout(300); }
+  if (await later.waitFor({ timeout: wait }).then(() => true).catch(() => false)) { await later.dispatchEvent('click').catch(() => {}); await page.waitForTimeout(300); }
 };
 // The nudge can come back at any time; a quick look before every pointer action.
 const clearNudge = async (page) => {
   const later = page.locator("[data-testid='avatar-nudge-later']");
-  if (await later.isVisible().catch(() => false)) { await later.click(); await page.waitForTimeout(300); }
+  if (await later.isVisible().catch(() => false)) { await later.dispatchEvent('click').catch(() => {}); await page.waitForTimeout(300); }
 };
 const dismissWhatsNew = async (page, wait = 4000) => {
   const w = page.locator("[data-testid='whats-new-dismiss']");
