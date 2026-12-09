@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## v0.15.5 — 9 December 2026 — A compact title bar for the Windows app
+
+### Added
+- In the Windows app, an option in the appearance settings removes the title bar. The window buttons then move into the chalk header, and the header moves the window.
+
 ## v0.15.4 — 9 December 2026 — Six more camera-off personas
 
 ### Added
