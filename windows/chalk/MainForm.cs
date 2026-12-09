@@ -42,6 +42,10 @@ internal sealed class MainForm : Form
     private FormWindowState lastState = FormWindowState.Normal;
     // 151-12: the colors of the title bar. The window keeps them, so a new handle gets them again.
     private TitleColors title = TitleColors.Default;
+    // 151-13: false while the page layout cannot show the compact bar, for example the phone layout. The page sets it, and the store does not keep it.
+    private bool frameActive = true;
+    // 151-13: true while the window has no title bar. ApplyFrame sets it.
+    private bool frameless;
 
     public MainForm(AppModel model, Uri server, ShellHooks hooks)
     {
@@ -101,19 +105,85 @@ internal sealed class MainForm : Form
         base.OnHandleCreated(e);
         TitleBar.HideCaption(Handle);
         TitleBar.Apply(Handle, title);
+        ApplyFrame();
     }
 
     // 151-12: sets the colors of the title bar, and paints all open child windows again.
     private void ApplyTheme(TitleColors colors)
     {
         title = colors;
+        BackColor = colors.Caption;
         if (IsHandleCreated) TitleBar.Apply(Handle, colors);
         foreach (var child in children.ToList()) PaintChild(child);
     }
 
+    /// <summary>151-13: returns the frame state for the page.</summary>
+    private FrameState Frame() =>
+        new(model.CompactTitleBar, WindowState == FormWindowState.Maximized, saved is not null);
+
+    // 151-13: makes the frame match the option, the page layout, and fullscreen, and gives the new state to the page.
+    // A normal window without a title bar keeps a top edge of FrameOption.TopEdge pixels at 96 DPI, scaled by DeviceDpi, in the caption color.
+    // The user can drag this edge to resize the window.
+    // SWP_FRAMECHANGED makes Windows send WM_NCCALCSIZE again.
+    private void ApplyFrame()
+    {
+        if (!IsHandleCreated) return;
+        frameless = FrameOption.Frameless(model.CompactTitleBar, frameActive, saved is not null);
+        var edge = frameless && WindowState == FormWindowState.Normal ? (int)Math.Round(FrameOption.TopEdge * DeviceDpi / 96f) : 0;
+        Padding = new Padding(0, edge, 0, 0);
+        BackColor = title.Caption;
+        _ = SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, SwpFrameChanged | SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate);
+        PushToServerPage(ShellBridge.FramePush(Frame()));
+    }
+
+    // 151-13: runs a window request of the page. Close calls Form.Close, so the close-to-tray rule applies.
+    private void RunWindowRequest(WindowRequest request)
+    {
+        switch (request)
+        {
+            case WindowRequest.Minimize:
+                WindowState = FormWindowState.Minimized;
+                break;
+            case WindowRequest.Maximize:
+                WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                break;
+            case WindowRequest.Close:
+                Close();
+                break;
+        }
+    }
+
     // Windows creates the taskbar button again each time the window is shown again, and the overlay is then gone.
+    // 151-13: without a title bar, WM_NCCALCSIZE and WM_NCHITTEST work as in ChildForm.WndProc.
     protected override void WndProc(ref Message m)
     {
+        if (frameless && m.Msg == WmNcCalcSize && m.WParam != IntPtr.Zero)
+        {
+            // The default handler puts the client area inside the frame. The code then restores the top of the client area, so only the caption goes away.
+            // A maximized window keeps a top inset equal to the side inset, so the top does not go off the screen.
+            var left = Marshal.ReadInt32(m.LParam, 0);
+            var top = Marshal.ReadInt32(m.LParam, 4);
+            base.WndProc(ref m);
+            var inset = Marshal.ReadInt32(m.LParam, 0) - left;
+            Marshal.WriteInt32(m.LParam, 4, WindowState == FormWindowState.Maximized ? top + inset : top);
+            return;
+        }
+        if (frameless && m.Msg == WmNcHitTest)
+        {
+            base.WndProc(ref m);
+            if (m.Result != HtClient) return;
+            var edge = Padding.Top;
+            var corner = (int)Math.Round(FrameRules.Corner * DeviceDpi / 96f);
+            var screen = new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16)));
+            m.Result = FrameRules.Hit(PointToClient(screen), ClientSize, edge, edge, corner) switch
+            {
+                FrameHit.Top => HtTop,
+                FrameHit.TopLeft => HtTopLeft,
+                FrameHit.TopRight => HtTopRight,
+                _ => HtClient,
+            };
+            return;
+        }
         base.WndProc(ref m);
         if (m.Msg == TaskbarButtonCreated) TaskbarButton?.Invoke();
     }
@@ -150,6 +220,8 @@ internal sealed class MainForm : Form
         }
         var core = view.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;
+        // 151-13: an area with the CSS app-region: drag moves the window, as a title bar does.
+        core.Settings.IsNonClientRegionSupportEnabled = true;
 #if !DEBUG
         core.Settings.AreDevToolsEnabled = false;
 #endif
@@ -197,6 +269,8 @@ internal sealed class MainForm : Form
         {
             lastState = WindowState;
             SavePlacement();
+            // 151-13: the top edge and the maximize button of the page follow the window state.
+            ApplyFrame();
         }
     }
 
@@ -255,6 +329,7 @@ internal sealed class MainForm : Form
             Bounds = before.Bounds;
             WindowState = before.State;
         }
+        ApplyFrame();
     }
 
     // Sets the saved bounds, and the maximized state, if enough of the window lies on a screen.
@@ -286,13 +361,20 @@ internal sealed class MainForm : Form
     // The reply goes back through PostWebMessageAsJson. Switch server runs on the UI thread, after the handler returns.
     private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        var outcome = ShellBridge.Handle(args.WebMessageAsJson, args.Source, serverOrigin, hooks.ReadIdle, hooks.ReadAudio);
+        var outcome = ShellBridge.Handle(args.WebMessageAsJson, args.Source, serverOrigin, hooks.ReadIdle, hooks.ReadAudio, Frame);
         if (outcome.ReplyJson is string reply) view.CoreWebView2.PostWebMessageAsJson(reply);
         if (outcome.Action == ShellAction.SwitchServer) BeginInvoke(model.ChooseServer);
         if (outcome.Action == ShellAction.Badge) hooks.SetBadge(outcome.Count);
         if (outcome.Action == ShellAction.Fullscreen) BeginInvoke(ToggleFullscreen);
         if (outcome.Action == ShellAction.Quit) BeginInvoke(hooks.Quit);
         if (outcome.Action == ShellAction.Theme && outcome.Colors is TitleColors colors) BeginInvoke(() => ApplyTheme(colors));
+        if (outcome.Action == ShellAction.Frame && outcome.Frame is FrameRequest frame) BeginInvoke(() =>
+        {
+            model.CompactTitleBar = frame.Compact;
+            frameActive = frame.Active;
+            ApplyFrame();
+        });
+        if (outcome.Action == ShellAction.Window && outcome.Window is WindowRequest window) BeginInvoke(() => RunWindowRequest(window));
     }
 
     // An in-app navigation passes. All others stop here.
@@ -478,6 +560,14 @@ internal sealed class MainForm : Form
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    private const int WmNcCalcSize = 0x0083;
+    private const int WmNcHitTest = 0x0084;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoZOrder = 0x0004, SwpNoActivate = 0x0010, SwpFrameChanged = 0x0020;
+    private static readonly IntPtr HtClient = 1, HtTop = 12, HtTopLeft = 13, HtTopRight = 14;
 
     internal static void OpenExternal(string uri)
     {

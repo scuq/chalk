@@ -78,6 +78,7 @@ import {
 } from "../presence/system-idle";
 import { desktopIdlePresent } from "../presence/desktop-idle";
 import { nativeAppPresent, NATIVE_PASSKEY_NOTE } from "../ios-shell";
+import { setCompact, useDesktopFrame } from "../desktop-frame"; // 151-13b
 import { SecurityPanel } from "./SecurityPanel";
 import { ServerIdentityCard } from "./ServerIdentityCard"; // 83-9 // 31-8
 import { StepUpPrompt } from "./StepUpPrompt"; // 81-2
@@ -338,6 +339,8 @@ export function ProfilePanel({
   // Font family + size. Device-local, so unlike theme these aren't
   // threaded down from App -- the hook reads and persists them itself.
   const [display, setDisplay] = useDisplayPrefs();
+  // 151-13b: null outside the Windows app, so the compact title bar check box shows only there.
+  const desktopFrame = useDesktopFrame();
   const avatarInputRef = useRef<HTMLInputElement | null>(null); // 112-2
   const [sound, setSound, setSoundCategory] = useSoundPrefs();
 
@@ -784,6 +787,24 @@ export function ProfilePanel({
                   </div>
                   <p class="chalk-profile-hint">
                     the theme follows you across devices.
+                  </p>
+                </div>
+              )}
+
+              {/* 151-13b: only in the Windows app. The app stores the choice on this computer. */}
+              {desktopFrame && (
+                <div class="chalk-profile-field">
+                  <label class="chalk-profile-checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={desktopFrame.compact}
+                      onChange={(e) => setCompact((e.target as HTMLInputElement).checked)}
+                      data-testid="display-compact-title-bar"
+                    />
+                    <span>compact title bar</span>
+                  </label>
+                  <p class="chalk-profile-hint">
+                    the window buttons move into the chalk header, and the header moves the window. this computer only.
                   </p>
                 </div>
               )}

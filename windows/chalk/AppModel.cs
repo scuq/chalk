@@ -130,6 +130,13 @@ internal sealed class AppModel
         }
     }
 
+    /// <summary>151-13: the compact title bar option, kept in the settings store. It is off by default.</summary>
+    public bool CompactTitleBar
+    {
+        get => FrameOption.Compact(store.Get(FrameOption.CompactKey));
+        set => store.Set(FrameOption.CompactKey, value);
+    }
+
     /// <summary>Closes the open server because the page stopped repeatedly, and shows a message on the server screen.</summary>
     public void PageStopped()
     {

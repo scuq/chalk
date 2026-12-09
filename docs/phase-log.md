@@ -139,7 +139,7 @@ as-built rather than a contemporaneous plan.
 | 148 | endroom — the owner of a temporary room can end it before its timer runs out *(built, 148-1 to 148-4, browser checks open)* | [PHASE-148-ENDROOM.md](phases/PHASE-148-ENDROOM.md) |
 | 149 | dmcall — a call between two friends, inside their DM, with an in-app ring — **BUILT, 149-1 to 149-5, manual checks open** | [PHASE-149-DMCALL.md](phases/PHASE-149-DMCALL.md) |
 | 150 | scrollpad — the chat in a voice room scrolls like every other chat *(built, 150-1, desktop check done, phone check open)* | [PHASE-150-SCROLLPAD.md](phases/PHASE-150-SCROLLPAD.md) |
-| 151 | windows: a native C# app to replace the Electron build on Windows *(in progress, 151-1 to 151-12 built, with 151-3b, 151-4b, 151-6b, 151-6c, 151-6d, and 151-6e, v0.15.0 shipped, checklist and rehearsal open)* | [PHASE-151-WINDOWS.md](phases/PHASE-151-WINDOWS.md) |
+| 151 | windows: a native C# app to replace the Electron build on Windows *(in progress, 151-1 to 151-13 built, with 151-3b, 151-4b, 151-6b, 151-6c, 151-6d, and 151-6e, v0.15.0 shipped, checklist and rehearsal open)* | [PHASE-151-WINDOWS.md](phases/PHASE-151-WINDOWS.md) |
 | 152 | persona — a silhouette on your call tile while your camera is off *(built, 152-1 and 152-2 in v0.15.3, 152-3 in v0.15.4, visual check open)* | [PHASE-152-PERSONA.md](phases/PHASE-152-PERSONA.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind

@@ -8,10 +8,17 @@ using System.Text.RegularExpressions;
 namespace Chalk;
 
 /// <summary>What the shell does after a request, besides the reply.</summary>
-internal enum ShellAction { None, SwitchServer, Badge, Fullscreen, Quit, Theme }
+internal enum ShellAction { None, SwitchServer, Badge, Fullscreen, Quit, Theme, Frame, Window }
 
-/// <summary>The result of one request: the JSON reply, or null for no reply, the action, the badge count for the action Badge, and the colors for the action Theme.</summary>
-internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action, int Count = 0, TitleColors? Colors = null);
+/// <summary>
+/// The result of one request: the JSON reply, or null for no reply, and the action.
+/// Count is the badge count for the action Badge.
+/// Colors holds the colors for the action Theme.
+/// Frame holds the request for the action Frame.
+/// Window holds the request for the action Window.
+/// </summary>
+internal readonly record struct BridgeOutcome(string? ReplyJson, ShellAction Action, int Count = 0, TitleColors? Colors = null,
+    FrameRequest? Frame = null, WindowRequest? Window = null);
 
 /// <summary>Builds the page script and answers the requests that the script sends.</summary>
 internal static partial class ShellBridge
@@ -33,6 +40,9 @@ internal static partial class ShellBridge
 
     /// <summary>Returns the JSON message {audio: {capture, render}}. It has no id, and bridge.js forwards it to the subscribers of chalkDesktop.audio.</summary>
     public static string AudioPush(AudioState state) => JsonSerializer.Serialize(new { audio = state.ToPage() });
+
+    /// <summary>Returns the JSON message {frame: {compact, maximized, fullscreen}}. It has no id, and bridge.js forwards it to the subscribers of chalkDesktop.frame.</summary>
+    public static string FramePush(FrameState state) => JsonSerializer.Serialize(new { frame = state.ToPage() });
 
     [GeneratedRegex("[^A-Za-z0-9.]")]
     private static partial Regex NotVersionChar();
@@ -67,11 +77,17 @@ internal static partial class ShellBridge
     /// The outcome then holds n limited by Badge.Clamp in Count.
     /// The request {handler: "chalkIdle", body: {op: "get"}} gets the reply {idleMs, locked} from readIdle.
     /// The request {handler: "chalkAudio", body: {op: "get"}} gets the reply {capture, render} from readAudio.
+    /// The request {handler: "chalkShell", body: {op: "frame", compact, active}}, with two booleans, gets the reply true and the action Frame.
+    /// The request {handler: "chalkShell", body: {op: "frameGet"}} gets the reply {compact, maximized, fullscreen} from readFrame.
+    /// The request {handler: "chalkShell", body: {op: "window", action}}, with the action "minimize", "maximize", or "close", gets the reply true and the action Window.
+    /// A frame or window request with other values gets the error "bad frame" or "bad window action".
     /// All other requests get the error "unknown request".
     /// </summary>
     /// <param name="readIdle">Returns the idle state now. If it is null, the request for the idle state is an unknown request.</param>
     /// <param name="readAudio">Returns the default sound devices now. If it is null, the request for the sound devices is an unknown request.</param>
-    public static BridgeOutcome Handle(string json, string? source, string serverOrigin, Func<IdleState>? readIdle = null, Func<AudioState>? readAudio = null)
+    /// <param name="readFrame">Returns the frame state now. If it is null, the request frameGet is an unknown request.</param>
+    public static BridgeOutcome Handle(string json, string? source, string serverOrigin, Func<IdleState>? readIdle = null, Func<AudioState>? readAudio = null,
+        Func<FrameState>? readFrame = null)
     {
         long id;
         string? handler;
@@ -114,6 +130,24 @@ internal static partial class ShellBridge
             return body.TryGetProperty("colors", out var colors) && TitleColors.Parse(colors) is TitleColors title
                 ? new(Reply(id, true), ShellAction.Theme, Colors: title)
                 : new(Error(id, "bad colors"), ShellAction.None);
+        }
+        if (handler == ShellHandler && operation == "frame")
+        {
+            return body.TryGetProperty("compact", out var compact) && compact.ValueKind is JsonValueKind.True or JsonValueKind.False
+                && body.TryGetProperty("active", out var active) && active.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? new(Reply(id, true), ShellAction.Frame, Frame: new FrameRequest(compact.GetBoolean(), active.GetBoolean()))
+                : new(Error(id, "bad frame"), ShellAction.None);
+        }
+        if (handler == ShellHandler && operation == "frameGet" && readFrame is not null)
+        {
+            return new(Reply(id, readFrame().ToPage()), ShellAction.None);
+        }
+        if (handler == ShellHandler && operation == "window")
+        {
+            var action = body.TryGetProperty("action", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+            return FrameOption.Window(action) is WindowRequest window
+                ? new(Reply(id, true), ShellAction.Window, Window: window)
+                : new(Error(id, "bad window action"), ShellAction.None);
         }
         if (handler == BadgeHandler && operation == "badge"
             && body.TryGetProperty("count", out var count) && count.ValueKind == JsonValueKind.Number

@@ -6,6 +6,7 @@
 // 151-4: it also defines chalkDesktop.idle.
 // 151-4b: it also defines chalkDesktop.audio.
 // 151-12: it also sends the theme colors for the title bar.
+// 151-13: it also defines chalkDesktop.frame.
 (() => {
   const ORIGIN = __CHALK_ORIGIN__;
   // Do nothing in a subframe, or in a document that is not the server page.
@@ -20,6 +21,8 @@
   let next = 1;
   const idleSubscribers = new Set();
   const audioSubscribers = new Set();
+  const frameSubscribers = new Set();
+  const frameState = (f) => ({ compact: f.compact === true, maximized: f.maximized === true, fullscreen: f.fullscreen === true });
   // The shape of web/src/voice/desktop-audio.ts: a name or null for each flow and role.
   const name = (v) => (typeof v === "string" ? v : null);
   const roles = (o) => ({ default: name(o && o.default), communications: name(o && o.communications) });
@@ -41,6 +44,10 @@
     }
     if (m && typeof m === "object" && m.audio && typeof m.audio === "object") {
       fanOut(audioSubscribers, { capture: roles(m.audio.capture), render: roles(m.audio.render) });
+      return;
+    }
+    if (m && typeof m === "object" && m.frame && typeof m.frame === "object") {
+      fanOut(frameSubscribers, frameState(m.frame));
       return;
     }
     if (!m || typeof m !== "object" || typeof m.id !== "number") return;
@@ -169,6 +176,25 @@
     },
   });
 
+  // 151-13: the compact title bar.
+  // get() returns a promise of {compact, maximized, fullscreen}, or of null on an error.
+  // set(compact, active) sends the option, and if the page layout can show the bar. The promise gives true, or false on an error.
+  // window(action) asks for "minimize", "maximize", or "close". The promise gives true, or false on an error.
+  // subscribe(cb) works as it does for idle. The shell pushes the state after each change.
+  const frame = Object.freeze({
+    get: () => chalkShell.postMessage({ op: "frameGet" }).then((r) => (r && typeof r === "object" ? frameState(r) : null), () => null),
+    set: (compact, active) =>
+      chalkShell.postMessage({ op: "frame", compact: compact === true, active: active === true }).then(() => true, () => false),
+    window: (action) => chalkShell.postMessage({ op: "window", action: String(action) }).then(() => true, () => false),
+    subscribe: (cb) => {
+      if (typeof cb !== "function") return () => {};
+      frameSubscribers.add(cb);
+      return () => {
+        frameSubscribers.delete(cb);
+      };
+    },
+  });
+
   // The mark has the same shape as the mark of the macOS app, plus handlers.
   // The page cannot replace or remove it.
   Object.defineProperty(window, "chalkDesktop", {
@@ -177,6 +203,7 @@
       platform: "win32",
       idle,
       audio,
+      frame,
       handlers: Object.freeze({ chalkShell }),
     }),
     writable: false,

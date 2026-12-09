@@ -134,6 +134,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       "margins", "ultrawide",
       // 132-2: the two-column friends list.
       "friends", "two columns", "columns",
+      // 151-13b: the compact title bar of the Windows app.
+      "title bar", "titlebar", "window", "compact",
     ],
   },
   {

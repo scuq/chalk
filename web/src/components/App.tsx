@@ -57,6 +57,8 @@ import { deleteActionFor, deleteLabelFor } from "../chat/deletepolicy";
 import { canEditMessage, lastEditableMessage } from "../chat/editpolicy";
 import { ownSet, toggle } from "../chat/reactions";
 import { useIsMobile } from "../mobile";
+import { compactBarShown, setFrameActive, useDesktopFrame } from "../desktop-frame"; // 151-13b
+import { WindowControls } from "./WindowControls"; // 151-13b
 import { useKeyboardSafeShell } from "../viewport";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import {
@@ -703,6 +705,18 @@ export function App() {
   const [keyProv, setKeyProv] = useState<KeyProvenance | null>(null);
 
   const isMobile = useIsMobile();
+  // 151-13b: the compact title bar of the Windows app. The phone layout can hide the header,
+  // so the shell keeps its own title bar there. The root attribute turns on the drag rules in theme.css.
+  const desktopFrame = useDesktopFrame();
+  const compactBar = compactBarShown(desktopFrame, isMobile);
+  useEffect(() => {
+    if (desktopFrame) setFrameActive(!isMobile);
+  }, [desktopFrame !== null, isMobile]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (compactBar) root.setAttribute("data-win-frame", "compact");
+    else root.removeAttribute("data-win-frame");
+  }, [compactBar]);
   // 131-1: the room the session is in. The rail column exists while it is set.
   const railChannelID = useVoiceRoom();
   // 131-7: the rail column shows for the whole call on desktop, so the layout
@@ -7041,6 +7055,7 @@ export function App() {
             dispatch({ kind: "presence_mode_set", mode })
           }
         />
+        {compactBar && <WindowControls maximized={desktopFrame?.maximized ?? false} />}
       </header>
 
       {/* 131-1: the call rail. Its own grid cell, left of the sidebar, for as

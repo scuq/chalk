@@ -14309,3 +14309,72 @@ html[data-flair-rest][data-flair-banner]
     min-height: 44px;
   }
 }
+
+/* 151-13b: the compact title bar of the Windows app (desktop-frame.ts).
+   The window has no title bar, so the header moves the window. WebView2 gives
+   an area with app-region: drag the behavior of a title bar. A drag moves the
+   window, a double-click maximizes it, and a right-click opens the system menu. Anything clickable opts out, as in the
+   window-controls-overlay block of 36-3, which applies only in an installed PWA. */
+:root[data-win-frame="compact"] .chalk-header {
+  -webkit-app-region: drag;
+  app-region: drag;
+  /* The header is the top row of the window, so it keeps only a small padding.
+     The shell keeps a 4 px resize edge above it. */
+  align-items: center;
+  padding-top: var(--chalk-s1);
+  padding-bottom: var(--chalk-s1);
+}
+
+:root[data-win-frame="compact"] .chalk-header button,
+:root[data-win-frame="compact"] .chalk-header a,
+:root[data-win-frame="compact"] .chalk-header input,
+:root[data-win-frame="compact"] .chalk-header select,
+:root[data-win-frame="compact"] .chalk-header [role="menu"] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* 151-13b: the three window buttons at the right end of the header.
+   They reach the right edge of the window through the side padding of .chalk-app,
+   and have the size of the buttons of a Windows title bar. */
+.chalk-window-controls {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  margin-left: var(--chalk-s3);
+  margin-right: calc(-1 * var(--chalk-s4));
+}
+
+.chalk-window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chalk-fg-dim);
+  cursor: pointer;
+}
+
+.chalk-window-control svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chalk-window-control:hover,
+.chalk-window-control:focus-visible {
+  background: var(--chalk-bg-elev-2);
+  color: var(--chalk-fg);
+}
+
+/* The close button turns red, as the close button of a Windows title bar does. */
+.chalk-window-control--close:hover,
+.chalk-window-control--close:focus-visible {
+  background: #c42b1c;
+  color: #ffffff;
+}
