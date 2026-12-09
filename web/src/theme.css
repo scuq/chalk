@@ -221,6 +221,8 @@
      border runs through its middle. */
   --chalk-typing-h: calc(1.6 * var(--chalk-size-small));
   --chalk-s6: 32px;
+  /* 154-1: the width of the fade at each end of the channel header bar. A phone sets it to 0px, which gives a flat bar. */
+  --chalk-headfade: 48px;
   /* 131-1: the call rail column, left of the sidebar while in a call. */
   --chalk-rail-w: 48px;
 
@@ -375,6 +377,8 @@ html {
      so the first paint is right, before applyDisplayPrefs has run. */
   max-width: var(--chalk-app-max-w, 1100px);
   column-gap: var(--chalk-s3);
+  /* 154-1: no left padding, so the sidebar reaches the window edge and no strip of page color shows. The right padding stays. */
+  padding-left: 0;
 }
 .chalk-app--phase08b .chalk-header  { grid-area: header; }
 .chalk-app--phase08b .chalk-sidebar { grid-area: sidebar; }
@@ -400,7 +404,8 @@ html {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--chalk-s4) 0 var(--chalk-s3) 0;
+  /* 154-1: the left inset keeps the logo off the window edge now that the shell has no left padding. */
+  padding: var(--chalk-s4) 0 var(--chalk-s3) var(--chalk-s3);
   border-bottom: 1px solid var(--chalk-border);
 }
 
@@ -2569,7 +2574,9 @@ body.chalk-resizing-y .chalk-composer-resizer {
   position: sticky;
   top: calc(-1 * var(--chalk-s4));
   margin-top: calc(-1 * var(--chalk-s4));
-  background: var(--chalk-bg-elev);
+  /* 154-1: the bar fades from the page color at both ends, background and border line alike. It fades to --chalk-bg and not to transparent, so pinned feed text cannot show through the ends. */
+  background: linear-gradient(to right, var(--chalk-bg), var(--chalk-bg-elev) var(--chalk-headfade), var(--chalk-bg-elev) calc(100% - var(--chalk-headfade)), var(--chalk-bg));
+  border-image: linear-gradient(to right, transparent, var(--chalk-border) var(--chalk-headfade), var(--chalk-border) calc(100% - var(--chalk-headfade)), transparent) 1;
   /* margin-bottom is transparent, so while pinned a clipped line of
      feed text showed through the gap under the border. The offset
      shadow paints that exact strip in the page color (--chalk-bg), not
@@ -2598,7 +2605,9 @@ body.chalk-resizing-y .chalk-composer-resizer {
   margin-top: calc(-1 * var(--chalk-s4));
   margin-bottom: var(--chalk-s3);
   border-bottom: 1px solid var(--chalk-border);
-  background: var(--chalk-bg-elev);
+  /* 154-1: the bar fades from the page color at both ends, background and border line alike. It fades to --chalk-bg and not to transparent, so pinned feed text cannot show through the ends. */
+  background: linear-gradient(to right, var(--chalk-bg), var(--chalk-bg-elev) var(--chalk-headfade), var(--chalk-bg-elev) calc(100% - var(--chalk-headfade)), var(--chalk-bg));
+  border-image: linear-gradient(to right, transparent, var(--chalk-border) var(--chalk-headfade), var(--chalk-border) calc(100% - var(--chalk-headfade)), transparent) 1;
   box-shadow: 0 var(--chalk-s3) var(--chalk-bg);
   z-index: 5;
 }
@@ -10680,6 +10689,8 @@ body.chalk-resizing-y .chalk-composer-resizer {
     padding-top: 2px;
     margin-top: 0;
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
+    /* 154-1: no fade on a phone, so the bar is flat. */
+    --chalk-headfade: 0px;
   }
 
   /* 111-3: the block's pinning offsets follow the header's. 146-2: both
@@ -10692,6 +10703,8 @@ body.chalk-resizing-y .chalk-composer-resizer {
     margin-top: 0;
     margin-bottom: var(--chalk-s1);
     box-shadow: 0 var(--chalk-s2) var(--chalk-bg);
+    /* 154-1: no fade on a phone, so the bar is flat. */
+    --chalk-headfade: 0px;
   }
 
   /* The band on a phone: the same three names, fewer pixels each -- a

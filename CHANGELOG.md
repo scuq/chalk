@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## v0.15.7 — 10 December 2026 — A sidebar to the window edge and a softer channel bar
+
+### Changed
+- On the desktop, the sidebar now reaches the left edge of the window, and the dark strip beside it is gone. The channel name bar now fades out softly at both ends and no longer has hard edges. The phone layout does not change.
+
 ## v0.15.6 — 9 December 2026 — Pictures and videos in their final size, and a quieter typing line
 
 ### Changed
