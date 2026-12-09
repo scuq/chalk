@@ -57,8 +57,8 @@ import { deleteActionFor, deleteLabelFor } from "../chat/deletepolicy";
 import { canEditMessage, lastEditableMessage } from "../chat/editpolicy";
 import { ownSet, toggle } from "../chat/reactions";
 import { useIsMobile } from "../mobile";
-import { compactBarShown, setFrameActive, useDesktopFrame } from "../desktop-frame"; // 151-13b
-import { WindowControls } from "./WindowControls"; // 151-13b
+import { compactBarShown, useDesktopFrame } from "../desktop-frame"; // 151-13b
+import { FrameClaim, WindowControls } from "./WindowControls"; // 151-13b
 import { useKeyboardSafeShell } from "../viewport";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import {
@@ -705,13 +705,10 @@ export function App() {
   const [keyProv, setKeyProv] = useState<KeyProvenance | null>(null);
 
   const isMobile = useIsMobile();
-  // 151-13b: the compact title bar of the Windows app. The phone layout can hide the header,
-  // so the shell keeps its own title bar there. The root attribute turns on the drag rules in theme.css.
+  // 151-13b: the compact title bar of the Windows app. FrameClaim in the header tells the shell that the header is on screen.
+  // In the phone layout the claim is false, so the shell keeps its own title bar. The root attribute turns on the drag rules in theme.css.
   const desktopFrame = useDesktopFrame();
   const compactBar = compactBarShown(desktopFrame, isMobile);
-  useEffect(() => {
-    if (desktopFrame) setFrameActive(!isMobile);
-  }, [desktopFrame !== null, isMobile]);
   useEffect(() => {
     const root = document.documentElement;
     if (compactBar) root.setAttribute("data-win-frame", "compact");
@@ -7055,6 +7052,7 @@ export function App() {
             dispatch({ kind: "presence_mode_set", mode })
           }
         />
+        {desktopFrame && <FrameClaim active={!isMobile} />}
         {compactBar && <WindowControls maximized={desktopFrame?.maximized ?? false} />}
       </header>
 

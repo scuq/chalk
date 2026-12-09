@@ -178,7 +178,7 @@
 
   // 151-13: the compact title bar.
   // get() returns a promise of {compact, maximized, fullscreen}, or of null on an error.
-  // set(compact, active) sends the option, and if the page layout can show the bar. The promise gives true, or false on an error.
+  // set(compact, active) sends the option, and if the page shows the chalk header in a layout that can show the bar. The promise gives true, or false on an error.
   // window(action) asks for "minimize", "maximize", or "close". The promise gives true, or false on an error.
   // subscribe(cb) works as it does for idle. The shell pushes the state after each change.
   const frame = Object.freeze({

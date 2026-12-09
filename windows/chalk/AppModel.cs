@@ -130,7 +130,7 @@ internal sealed class AppModel
         }
     }
 
-    /// <summary>151-13: the compact title bar option, kept in the settings store. It is off by default.</summary>
+    /// <summary>151-13: the compact title bar option, kept in the settings store. It is on by default.</summary>
     public bool CompactTitleBar
     {
         get => FrameOption.Compact(store.Get(FrameOption.CompactKey));

@@ -42,8 +42,8 @@ internal sealed class MainForm : Form
     private FormWindowState lastState = FormWindowState.Normal;
     // 151-12: the colors of the title bar. The window keeps them, so a new handle gets them again.
     private TitleColors title = TitleColors.Default;
-    // 151-13: false while the page layout cannot show the compact bar, for example the phone layout. The page sets it, and the store does not keep it.
-    private bool frameActive = true;
+    // 151-13: true only while the page shows the chalk header in a layout that can show the compact bar. The page sets it, a new in-app navigation clears it, and the store does not keep it.
+    private bool frameActive;
     // 151-13: true while the window has no title bar. ApplyFrame sets it.
     private bool frameless;
 
@@ -383,7 +383,16 @@ internal sealed class MainForm : Form
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs args)
     {
         var action = LinkRule.Classify(args.Uri, serverOrigin);
-        if (action == LinkAction.InApp) return;
+        if (action == LinkAction.InApp)
+        {
+            // 151-14: only a new document load comes here. The new page has no chalk header yet, so the window gets its title bar back until the page claims the frame again.
+            if (frameActive)
+            {
+                frameActive = false;
+                ApplyFrame();
+            }
+            return;
+        }
         args.Cancel = true;
         if (args.IsRedirected && Uri.TryCreate(args.Uri, UriKind.Absolute, out var target))
         {

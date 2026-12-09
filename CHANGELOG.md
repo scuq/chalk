@@ -13,7 +13,11 @@ The engineering-level history (which slice shipped what) lives in
 ## Unreleased
 
 ### Changed
+- In the Windows app, the compact title bar is now on by default. You can turn it off with the compact title bar check box in the appearance settings, and a choice to turn it off stays. Screens without the chalk header, such as the sign-in screen, keep the normal title bar.
 - The "is typing" line no longer reserves an empty row above the message box. It now sits on the right end of the line above the message box and shows three dots before the text. It takes no space, so nothing moves when it appears.
+
+### Fixed
+- In the Windows app, the compact title bar no longer turns itself off if the app starts in a narrow window.
 
 ## v0.15.5 — 9 December 2026 — A compact title bar for the Windows app
 

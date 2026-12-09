@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { compactBarShown, desktopFramePresent, setCompact, setFrameActive, toFrameState, windowAction } from "./desktop-frame";
+import { compactBarShown, desktopFramePresent, noteFrameState, setCompact, setFrameActive, toFrameState, windowAction } from "./desktop-frame";
 
 class FakeFrame {
   sets: [boolean, boolean][] = [];
@@ -30,6 +30,21 @@ const g = globalThis as unknown as { window?: unknown };
 function withFrame(frame: unknown): void {
   g.window = { chalkDesktop: { shell: "chalk-windows/test", frame } };
 }
+
+// This test must run first: it needs the module state before the shell sends any state.
+test("a claim before the shell's state stores no option, and the first state sends it", () => {
+  const frame = new FakeFrame();
+  withFrame(frame);
+  setFrameActive(true);
+  assert.deepEqual(frame.sets, []);
+  noteFrameState({ compact: false, maximized: false, fullscreen: false });
+  assert.deepEqual(frame.sets, [[false, true]]);
+  noteFrameState({ compact: true, maximized: true, fullscreen: false });
+  assert.deepEqual(frame.sets, [[false, true]]);
+  setFrameActive(false);
+  assert.deepEqual(frame.sets, [[false, true], [true, false]]);
+  delete g.window;
+});
 
 test("presence needs get, set, window, and subscribe", () => {
   withFrame(new FakeFrame());
@@ -68,7 +83,7 @@ test("each request carries the option and the layout, and the layout is sent onl
   setCompact(false);
   setFrameActive(true);
   windowAction("maximize");
-  assert.deepEqual(frame.sets, [[true, true], [true, false], [false, false], [false, true]]);
+  assert.deepEqual(frame.sets, [[true, false], [true, true], [true, false], [false, false], [false, true]]);
   assert.deepEqual(frame.windows, ["maximize"]);
   delete g.window;
   // Outside the Windows app the calls do nothing.

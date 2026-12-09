@@ -2,7 +2,22 @@
 // when the Windows app runs without a title bar (desktop-frame.ts).
 // The buttons are page buttons, so the CSS gives them app-region: no-drag, and the rest of the header moves the window.
 
-import { windowAction } from "../desktop-frame";
+import { useEffect } from "preact/hooks";
+
+import { setFrameActive, windowAction } from "../desktop-frame";
+
+/**
+ * FrameClaim tells the shell if the chalk header is on screen and can hold the window buttons.
+ * It sends the value of active while it is mounted, and false when it unmounts. It renders nothing.
+ * Screens without the header (sign-in, identity setup, admin) do not mount it, so the window keeps its title bar there.
+ */
+export function FrameClaim({ active }: { active: boolean }) {
+  useEffect(() => {
+    setFrameActive(active);
+  }, [active]);
+  useEffect(() => () => setFrameActive(false), []);
+  return null;
+}
 
 export function WindowControls({ maximized }: { maximized: boolean }) {
   return (

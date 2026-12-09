@@ -16,13 +16,13 @@ internal sealed class CompactFrameTests
             readFrame: () => new FrameState(true, false, false));
 
     [Test]
-    public void CompactDefaultsOff()
+    public void CompactDefaultsOn()
     {
-        Check.True(!FrameOption.Compact(null));
-        Check.True(!FrameOption.Compact(JsonValue.Create("yes")));
-        Check.True(!FrameOption.Compact(new JsonObject()));
-        Check.True(!FrameOption.Compact(JsonValue.Create(false)));
+        Check.True(FrameOption.Compact(null));
+        Check.True(FrameOption.Compact(JsonValue.Create("no")));
+        Check.True(FrameOption.Compact(new JsonObject()));
         Check.True(FrameOption.Compact(JsonValue.Create(true)));
+        Check.True(!FrameOption.Compact(JsonValue.Create(false)));
     }
 
     [Test]
@@ -30,9 +30,9 @@ internal sealed class CompactFrameTests
     {
         var store = new MemorySettings();
         var model = new AppModel(store, _ => Task.FromResult(ServerAnswer.Chalk));
-        Check.True(!model.CompactTitleBar);
-        model.CompactTitleBar = true;
-        Check.True(new AppModel(store, _ => Task.FromResult(ServerAnswer.Chalk)).CompactTitleBar);
+        Check.True(model.CompactTitleBar);
+        model.CompactTitleBar = false;
+        Check.True(!new AppModel(store, _ => Task.FromResult(ServerAnswer.Chalk)).CompactTitleBar);
     }
 
     [Test]

@@ -4,10 +4,11 @@
 // get() and subscribe() for the state {compact, maximized, fullscreen},
 // set(compact, active) for the option and the layout, and window(action) for minimize, maximize, and close.
 //
-// With the option on, the window has no title bar. The page header then moves the window
+// The option is on by default. With the option on, the window has no title bar. The page header then moves the window
 // (app-region: drag in theme.css) and holds the three window buttons (WindowControls.tsx).
-// The phone layout can hide the header, so the page tells the shell if the current layout can show the compact bar ("active").
-// The shell stores the option and does not store active.
+// The page claims the frame ("active") only while the chalk header is on screen in a layout that can show the compact bar (FrameClaim in WindowControls.tsx).
+// Screens without the header (sign-in, for example) and the phone layout make no claim, so the shell keeps its title bar there.
+// The shell stores the option and does not store active. It clears active at each in-app navigation.
 //
 // The types are checked at run time, as desktop-audio.ts does, so an older or newer shell cannot break the page.
 
@@ -56,8 +57,10 @@ export function compactBarShown(state: DesktopFrameState | null, phoneLayout: bo
 }
 
 // The last option and layout that the page sent or read, so that each request carries both.
-let compactNow = false;
-let activeNow = true;
+// null until the shell's first state arrives. A request before that would store a guess as the option, so setFrameActive sends nothing.
+let compactNow: boolean | null = null;
+// The shell starts with no claim, and clears it at each in-app navigation.
+let activeNow = false;
 
 /** setCompact stores the option in the shell. It does nothing outside the Windows app. */
 export function setCompact(on: boolean): void {
@@ -69,7 +72,18 @@ export function setCompact(on: boolean): void {
 export function setFrameActive(active: boolean): void {
   if (active === activeNow) return;
   activeNow = active;
+  if (compactNow === null) return;
   void bridge()?.set(compactNow, active).catch(() => {});
+}
+
+/**
+ * noteFrameState stores the option of a state from the shell.
+ * The first state also sends a claim that came before it, with the option of that state.
+ */
+export function noteFrameState(state: DesktopFrameState): void {
+  const first = compactNow === null;
+  compactNow = state.compact;
+  if (first && activeNow) void bridge()?.set(state.compact, true).catch(() => {});
 }
 
 /** windowAction asks the shell to minimize, maximize (or restore), or close the window. */
@@ -90,7 +104,7 @@ export function useDesktopFrame(): DesktopFrameState | null {
     const take = (raw: unknown) => {
       const next = toFrameState(raw);
       if (!live || !next) return;
-      compactNow = next.compact;
+      noteFrameState(next);
       setState(next);
     };
     let pushed = false;
