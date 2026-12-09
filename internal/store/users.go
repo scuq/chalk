@@ -60,6 +60,11 @@ type User struct {
 	// in internal/auth/avatar_frame_http.go. Public -- it rides on the
 	// directory -- and drawn only by readers who turned flair on.
 	AvatarFrame string
+
+	// 152-1: the silhouette on the call tile of this user while the camera
+	// is off. "" is the default. Otherwise a name from the allowlist in
+	// internal/auth/persona_http.go. It is public: the directory carries it.
+	Persona string
 }
 
 // HasPendingEmail returns true when a verification is in flight.
@@ -91,7 +96,8 @@ const userCols = `id,
   COALESCE(pending_email_expires_at, 'epoch'::timestamptz),
   COALESCE(blocked_at, 'epoch'::timestamptz),
   COALESCE(deleted_at, 'epoch'::timestamptz),
-  avatar_frame`
+  avatar_frame,
+  persona`
 
 // rowScanner is satisfied by both *pgx.Row and *pgx.Rows.
 type rowScanner interface {
@@ -118,6 +124,7 @@ func scanUserRow(s rowScanner, u *User) error {
 		&blockedAt,
 		&deletedAt,
 		&u.AvatarFrame,
+		&u.Persona,
 	)
 	if err != nil {
 		return err
@@ -286,6 +293,23 @@ func (s *Store) UpdateAvatarFrame(ctx context.Context, userID uuid.UUID, frame s
 	return nil
 }
 
+// UpdatePersona sets the persona of the user (152-1). The caller checks the
+// value against the allowlist, and "" sets the default. If the user does not
+// exist, UpdatePersona returns ErrNotFound.
+func (s *Store) UpdatePersona(ctx context.Context, userID uuid.UUID, persona string) error {
+	tag, err := s.Pool.Exec(ctx,
+		`UPDATE users SET persona = $1 WHERE id = $2`,
+		persona, userID,
+	)
+	if err != nil {
+		return fmt.Errorf("update persona: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // CountUsers is a small helper used by tests and metrics.
 func (s *Store) CountUsers(ctx context.Context) (int64, error) {
 	var n int64
@@ -300,6 +324,7 @@ type DirectoryUser struct {
 	Username    string
 	DisplayName string
 	AvatarFrame string // 115-5: "" for none
+	Persona     string // 152-1: "" for the default
 }
 
 // ListDirectoryUsers returns every active user except the caller,
@@ -307,7 +332,7 @@ type DirectoryUser struct {
 // admin-blocked and soft-deleted accounts are not discoverable.
 func (s *Store) ListDirectoryUsers(ctx context.Context, exclude uuid.UUID) ([]DirectoryUser, error) {
 	rows, err := s.Pool.Query(ctx,
-		`SELECT id, username::text, display_name, avatar_frame
+		`SELECT id, username::text, display_name, avatar_frame, persona
 		   FROM users
 		  WHERE id <> $1
 		    AND blocked_at IS NULL
@@ -321,7 +346,7 @@ func (s *Store) ListDirectoryUsers(ctx context.Context, exclude uuid.UUID) ([]Di
 	out := []DirectoryUser{} // never nil so JSON serializes as []
 	for rows.Next() {
 		var u DirectoryUser
-		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.AvatarFrame); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.AvatarFrame, &u.Persona); err != nil {
 			return nil, fmt.Errorf("scan directory user: %w", err)
 		}
 		out = append(out, u)

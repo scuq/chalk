@@ -41,6 +41,9 @@ type userLookupResponse struct {
 	// 115-5: the frame around their picture, "" for none. Public by
 	// design; the directory is where every reader learns it.
 	AvatarFrame string `json:"avatar_frame"`
+	// 152-1: the silhouette on their call tile while the camera is off,
+	// "" for the default.
+	Persona string `json:"persona"`
 }
 
 // usernameLookupRegex mirrors the registration-time username
@@ -123,5 +126,6 @@ func (d *HTTPDeps) handleUserLookup(
 		Username:    user.Username,
 		DisplayName: user.DisplayName,
 		AvatarFrame: user.AvatarFrame,
+		Persona:     user.Persona,
 	})
 }

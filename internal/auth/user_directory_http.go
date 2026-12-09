@@ -47,6 +47,7 @@ func (d *HTTPDeps) handleUserDirectory(
 			Username:    u.Username,
 			DisplayName: u.DisplayName,
 			AvatarFrame: u.AvatarFrame,
+			Persona:     u.Persona,
 		})
 	}
 	writeJSON(w, http.StatusOK, resp)

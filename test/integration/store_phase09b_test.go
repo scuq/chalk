@@ -116,6 +116,74 @@ func TestUsersUpdateAvatarFrame(t *testing.T) {
 	}
 }
 
+// 152-1: TestUsersUpdatePersona checks that the persona reads back through
+// GetUserByID and the directory, and that "" resets it to the default.
+func TestUsersUpdatePersona(t *testing.T) {
+	st := openStore(t)
+	c := ctx(t)
+
+	uid := uuid.New()
+	if _, err := st.CreateUser(c, uid, "throwaway_"+uid.String()[:8]); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	t.Cleanup(func() { _, _ = st.Pool.Exec(c, `DELETE FROM users WHERE id = $1`, uid) })
+	got, err := st.GetUserByID(c, uid)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if got.Persona != "" {
+		t.Errorf("fresh Persona = %q, want empty", got.Persona)
+	}
+
+	if err := st.UpdatePersona(c, uid, "agent-triceratops"); err != nil {
+		t.Fatalf("UpdatePersona: %v", err)
+	}
+	got, err = st.GetUserByID(c, uid)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if got.Persona != "agent-triceratops" {
+		t.Errorf("Persona = %q, want agent-triceratops", got.Persona)
+	}
+
+	dir, err := st.ListDirectoryUsers(c, uuid.New())
+	if err != nil {
+		t.Fatalf("ListDirectoryUsers: %v", err)
+	}
+	found := false
+	for _, u := range dir {
+		if u.ID == uid {
+			found = true
+			if u.Persona != "agent-triceratops" {
+				t.Errorf("directory Persona = %q, want agent-triceratops", u.Persona)
+			}
+		}
+	}
+	if !found {
+		t.Error("throwaway user missing from the directory")
+	}
+
+	if err := st.UpdatePersona(c, uid, ""); err != nil {
+		t.Fatalf("UpdatePersona(reset): %v", err)
+	}
+	got, err = st.GetUserByID(c, uid)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if got.Persona != "" {
+		t.Errorf("Persona after reset = %q, want empty", got.Persona)
+	}
+
+	// The column CHECK: PostgreSQL refuses a persona longer than 24 characters.
+	if err := st.UpdatePersona(c, uid, "twenty-five-letters-long!"); err == nil {
+		t.Error("a 25-character persona was stored; the length CHECK is missing")
+	}
+
+	if err := st.UpdatePersona(c, uuid.New(), "agent-cat"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("update ghost: got %v, want ErrNotFound", err)
+	}
+}
+
 func TestUsersGetByUsername(t *testing.T) {
 	st := openStore(t)
 	c := ctx(t)

@@ -34,6 +34,9 @@ Thumbs.db
 # Local data dirs (only relevant outside of containers)
 /var/
 
+# Scratch folder for local work. It is not part of the repo.
+/temp/
+
 # Backup files from in-place patch scripts
 *.bak-*
 *.pre-*

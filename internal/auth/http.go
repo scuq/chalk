@@ -271,6 +271,8 @@ func (d *HTTPDeps) MountRegistration(mux *http.ServeMux) error {
 	mux.HandleFunc("PUT /api/auth/seed-wrap", RequireSession(d.Store, d.handleSeedWrapPut))
 	// 115-5: the frame around your own profile picture.
 	mux.HandleFunc("PUT /api/auth/avatar-frame", RequireSession(d.Store, d.handleAvatarFramePut))
+	// 152-1: the silhouette on your call tile while the camera is off.
+	mux.HandleFunc("PUT /api/auth/persona", RequireSession(d.Store, d.handlePersonaPut))
 	mux.HandleFunc("GET /api/auth/seed-wraps", RequireSession(d.Store, d.handleSeedWrapList))
 	// 31-9: hard-cutover migration endpoints.
 	mux.HandleFunc("POST /api/auth/migration/password", RequireSession(d.Store, d.handleMigrationPassword))
@@ -1066,6 +1068,8 @@ type meResponse struct {
 	// 115-5: the caller's own avatar frame, so the picker shows the current
 	// choice without a directory fetch (which omits the caller anyway).
 	AvatarFrame string `json:"avatar_frame"`
+	// 152-1: the caller's own persona, for the picker.
+	Persona string `json:"persona"`
 }
 
 // handleMe returns the current user's identity if logged in, or 401
@@ -1106,6 +1110,7 @@ func (d *HTTPDeps) handleMe(w http.ResponseWriter, r *http.Request) {
 			SessionExpiresAt: su.Session.ExpiresAt,
 			AuthV2Enrolled:   enrolled,
 			AvatarFrame:      user.AvatarFrame,
+			Persona:          user.Persona,
 		})
 	})(w, r)
 }
