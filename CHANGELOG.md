@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.6 — 9 December 2026 — Pictures and videos in their final size, and a quieter typing line
 
 ### Changed
 - In the Windows app, the compact title bar is now on by default. You can turn it off with the compact title bar check box in the appearance settings, and a choice to turn it off stays. Screens without the chalk header, such as the sign-in screen, keep the normal title bar.
