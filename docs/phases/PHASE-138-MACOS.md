@@ -4,7 +4,7 @@ A plan for a native macOS app, written in Swift, that wraps the chalk web page i
 It replaces the Electron build (phase 104) on macOS only.
 The design is dated 16 November 2026, and the owner revised it on 29 and 30 November 2026.
 
-**Status: in progress. Slice 138-11a is built and ships with the next release.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slice 138-9b is built. The owner ran its command lines on the Mac on 3 December 2026, and Apple accepted the notarization. No run on GitHub exists yet (see "Slice 138-9b"). Slice 138-10 is split. Slice 138-10a is built, with tests and no menu (see "Slice 138-10a"). Slice 138-10b is built, and the owner checked a real update, a rollback, and the keychain on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b"). Slice 138-11a is built, and the rehearsal on the Mac ran on 3 December 2026 (see "Slice 138-11a"). Checks stay open until the release. They are the first GitHub run of `native-macos` with signing and notarization, a real update of the native app from a release, and the cases that the rehearsal did not cover (item 17 and the server import on empty settings). Slices 138-8 and 138-11b are not started.
+**Status: in progress. Slice 138-11a is built and ships with the next release.** Slice 138-1 compiles on the Mac (Debug build of 29 November 2026). The stop conditions of its checklist passed on 1 December 2026 (items 1 to 5). A driver run on 1 December 2026 measured most of items 6 to 16 (see "Driver run of 1 December 2026"). Item 14 is open, and so are the picker of item 5 and the signed build. Item 17 belongs to the rehearsal of slice 138-11a. Slice 138-2a is built. The owner checked it in the running app on 2 December 2026, except the recovery of a child window (see "Slice 138-2a"). Slice 138-2b is built and checked in the running app, except print (see "Slice 138-2b"). Slice 138-7 is recorded, with no code (see "Slice 138-7"). Slice 138-3 is built and checked in the running app (see "Slice 138-3"). Slice 138-4 is split. Slice 138-4a is built and checked in the running app (see "Slice 138-4a"). Slice 138-4b is built. The owner checked the Settings passkey section in the running app, and not the other screens or the iOS app (see "Slice 138-4b"). Item 14 and print in the running app stay open. Slice 138-5 is built, and the owner checked it in the running app on 3 December 2026. The banner shows a generic icon, and that is open (see "Slice 138-5"). Slice 138-6 is built, and the owner checked it in the running app on 3 December 2026. Not checked: the privacy screen, and a badge without a number (see "Slice 138-6"). Slice 138-9 is split. Slice 138-9a is built and checked on the Mac build host on 3 December 2026, and no run on GitHub exists yet (see "Slice 138-9a"). Slice 138-9b is built. The owner ran its command lines on the Mac on 3 December 2026, and Apple accepted the notarization. No run on GitHub exists yet (see "Slice 138-9b"). Slice 138-10 is split. Slice 138-10a is built, with tests and no menu (see "Slice 138-10a"). Slice 138-10b is built, and the owner checked a real update, a rollback, and the keychain on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b"). Slice 138-11a is built, and the rehearsal on the Mac ran on 3 December 2026 (see "Slice 138-11a"). Checks stay open until the release. They are the first GitHub run of `native-macos` with signing and notarization, a real update of the native app from a release, and the cases that the rehearsal did not cover (item 17 and the server import on empty settings). Slices 138-8 and 138-11b are not started. Slice 138-12 was tried on 9 December 2026 and stopped, with no code (see "Tried: 138-12 compact title bar (stopped)").
 **Tag:** `#macos` → `tools/where.sh -g macos` (this file, `ios/chalkMac/`, and `ios/Shared/`).
 
 Decisions from the owner (16 November 2026):
@@ -221,6 +221,7 @@ Milestone A: Electron is gone from macOS.
 | 13 | 138-10b | The check 20 s after the start and every 24 h. The menu items Check for Updates…, Restart to update to *X*, and Roll back to the previous version…. The dialogs. The relaunch (`open -n`, then quit). The download offer when the app folder is not writable. The version that the user rolled back from, stored in the settings. The cleanup at start. A test on the Mac that an update shows no keychain access dialog. | built. The owner checked an update and a rollback on the Mac on 3 December 2026. Not checked: an update from a GitHub release, the download offer for a folder without write access, and the daily timer (see "Slice 138-10b") |
 | 14 | 138-11a | The parity review, the README download text, and the first native release, under the names of the Electron archives. It also has the server import from the Electron app, and the skip of the native version on a rollback to the Electron app. | built, rehearsed on the Mac on 3 December 2026, ships with the next release. Open: checks that the rehearsal did not cover (see "Slice 138-11a") |
 | 15 | 138-11b | Removal of the darwin code in `desktop/`, one release later. | not started |
+| 16 | 138-12 | A compact title bar for the Mac app, as in the Windows app (see "Tried: 138-12 compact title bar (stopped)"). | tried 9 December 2026, stopped, not built |
 
 Milestone B: after the removal.
 
@@ -1106,6 +1107,69 @@ The fix is in `release.yml` and `ci.yml`:
 The workflow runs from the tag, so a re-run of v0.14.2 would read the old workflow.
 A moved tag would sign the published server image again.
 The switch to the native Mac app therefore comes with v0.14.3.
+
+## Tried: 138-12 compact title bar (stopped)
+
+The owner tried slice 138-12 on 9 December 2026 and stopped it.
+Nothing was built, and the app code is unchanged.
+All test lines were local to the test builds and are removed.
+The copy on the Mac build host matches the repository.
+The macOS app keeps its normal title bar.
+
+### Goal
+
+The goal was the compact title bar of the Windows app for the Mac app.
+The Windows app has it since slices 151-13, 151-13b, and 151-14, and it is on by default there (see PHASE-151-WINDOWS.md).
+The owner decided three points for the Mac:
+
+- Keep the native traffic lights at the top left.
+- Use a transparent title bar, with the chalk header beside the traffic lights.
+- Turn it on by default, with the same check box to turn it off.
+
+### Why it needs care
+
+WKWebView does not support the CSS `app-region`.
+The page cannot mark a drag area the way WebView2 does.
+
+### Measurements
+
+The measurements ran on the Mac (macOS 27.2.1) in Debug test builds with their own bundle identifiers on 9 December 2026.
+
+1. The SwiftUI `Window` scene already sets `.fullSizeContentView`.
+   `MainWindow.adopt` set `titlebarAppearsTransparent` and `titleVisibility = .hidden` on the window after a short delay.
+   Both stayed set, and the title text disappeared.
+2. The page still started below a band of 32 px, because SwiftUI keeps its content in the safe area.
+   `.ignoresSafeArea(.container, edges: .top)` on the web view moved the web view to the top of the window.
+   Its frame went from 0,0 to the full size of the window, and a red `underPageBackgroundColor` filled the band.
+3. WebKit still placed the page 32 px down.
+   The public `obscuredContentInsets` stayed at zero, and setting it changed nothing.
+   An override of `safeAreaInsets` in a WKWebView subclass changed nothing.
+   The remaining cause is the automatic content inset of WebKit.
+   Only a private property, `_automaticallyAdjustsContentInsets`, turns it off, and that test never ran.
+   A shipping fix that depends on private WebKit API can break with a macOS update.
+4. Not measured: if a click in the strip of 32 px reaches the web view, or the title bar view takes it.
+   An early test with the plain system title bar is not valid evidence.
+
+### Decision
+
+The owner stopped the slice and did not implement it now.
+
+### Open
+
+- Launch crash of Debug builds. Debug builds with an ad-hoc signature crashed at launch from the second start on under the same bundle identifier.
+  The crash is in `MacUpdateController.start()`: `EXC_BAD_ACCESS` in the Observation access of `MacUpdateController.updater`, called from `MacAppDelegate.applicationDidFinishLaunching`.
+  The unchanged code of the repository crashed the same way.
+  A first start under a new bundle identifier did not crash.
+  The cause is unknown.
+  Unknown: if a release build is affected. The installed app of the owner ran.
+  This is a record, not a fix.
+
+### If a later try comes
+
+Two questions are open:
+
+- The automatic content inset: a public way to turn it off, or acceptance of the private property.
+- The click behavior of the strip of 32 px.
 
 ## Paperwork
 
