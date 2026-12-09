@@ -94,6 +94,40 @@ test("controller.decryptMeta fails closed (null) when the key is not held", asyn
   assert.equal(await ctrl.decryptMeta("chan", refWithMeta(meta)), null);
 });
 
+test("controller.peekMeta is empty until decryptMeta succeeds, then synchronous", async () => {
+  const ctrl = makeAttachmentController(identityCrypto());
+  const meta: AttachmentMeta = { name: "v.mp4", mime: "video/mp4", kind: "video", size: 9, width: 1080, height: 1920 };
+  const ref = refWithMeta(meta);
+  assert.equal(ctrl.peekMeta(ref), undefined);
+  await ctrl.decryptMeta("chan", ref);
+  assert.deepEqual(ctrl.peekMeta(ref), meta);
+});
+
+test("controller.peekMeta keeps nothing when the key is not held", async () => {
+  const ctrl = makeAttachmentController(lockedCrypto());
+  const meta: AttachmentMeta = { name: "a.png", mime: "image/png", kind: "image", size: 9 };
+  const ref = refWithMeta(meta);
+  await ctrl.decryptMeta("chan", ref);
+  assert.equal(ctrl.peekMeta(ref), undefined);
+});
+
+test("controller.peekMeta does not reuse meta for the same id with other sealed meta", async () => {
+  const ctrl = makeAttachmentController(identityCrypto());
+  const a: AttachmentMeta = { name: "a.png", mime: "image/png", kind: "image", size: 9 };
+  const b: AttachmentMeta = { name: "b.png", mime: "image/png", kind: "image", size: 9 };
+  await ctrl.decryptMeta("chan", refWithMeta(a));
+  assert.equal(ctrl.peekMeta(refWithMeta(b)), undefined);
+  assert.deepEqual(await ctrl.decryptMeta("chan", refWithMeta(b)), b);
+});
+
+test("controller.rememberMeta makes the sender's own meta known at once", () => {
+  const ctrl = makeAttachmentController(lockedCrypto());
+  const meta: AttachmentMeta = { name: "a.png", mime: "image/png", kind: "image", size: 9, width: 4, height: 3 };
+  const ref = refWithMeta(meta);
+  ctrl.rememberMeta(ref, meta);
+  assert.deepEqual(ctrl.peekMeta(ref), meta);
+});
+
 test("controller.loadFullBytes serves from cache without a network fetch", async () => {
   setCacheMaxBytes(1024 * 1024);
   await clearCache();

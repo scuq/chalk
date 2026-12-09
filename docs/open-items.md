@@ -9,6 +9,7 @@ Latest release: **v0.15.5** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 153 is in progress. Slices 153-1 to 153-4 are built, and slice 153-5 is planned. The phone checks are open.
 Phase 150 is built. The phone check is open.
 Phase 149 is built, with all five slices. The browser checks are open.
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
@@ -23,6 +24,22 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 153 — mediabox: IN PROGRESS, 153-1 to 153-4 built
+
+Pictures, videos, and GIFs in the feed take their final size before the bytes
+arrive, and a portrait video leaves no empty area under the player. Record in
+[phases/PHASE-153-MEDIABOX.md](phases/PHASE-153-MEDIABOX.md).
+
+- Slices 153-1 to 153-4 are built. A browser probe measured the boxes and
+  the row heights.
+- Open, slice 153-5: the `ResizeObserver` branch in `MessageList.tsx` writes
+  the scroll position during a touch or a glide for a reader in the middle of
+  the feed. The plan gives this branch the same wait as the branch for a reader
+  at the end. It continues the open point of 143-4a in the Phase 143 section
+  below. Do it only if a phone check after 153-4 still shows a jump.
+- Open on a real iPhone: the checklist in the phase record. It includes a
+  portrait `.mov` file, which has no poster and so no recorded dimensions.
 
 ## Phase 150 — scrollpad: built, phone check open
 

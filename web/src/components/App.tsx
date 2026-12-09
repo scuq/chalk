@@ -5346,6 +5346,8 @@ export function App() {
               : undefined,
           });
           if (res.kind !== "uploaded") return false; // "waiting": key vanished mid-send
+          // 153-2: a sent message shows its final box at once, with no loading state.
+          attControllerRef.current?.rememberMeta(res.ref, res.meta);
           attachmentIDs.push(res.ref.id);
           attachmentRefs.push(res.ref);
           attachmentBindings.push({

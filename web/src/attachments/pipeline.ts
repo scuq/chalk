@@ -9,7 +9,8 @@
 //         locally (the sender never re-downloads their own blob) -> return the
 //         AttachmentRef for the optimistic message + the decrypted meta.
 //
-//   RECV  (AttachmentController): decrypt meta on demand; decrypt the inline
+//   RECV  (AttachmentController): decrypt meta on demand and keep it in memory
+//         for the session (153-2); decrypt the inline
 //         preview (no fetch -- it rides in the ref); fetch+cache+decrypt the
 //         full blob on demand (cache-first). The renderer turns the returned
 //         bytes into object URLs and revokes them.
@@ -168,6 +169,10 @@ export function wireRefToRef(w: AttachmentRefWireBase): AttachmentRef {
 export interface AttachmentController {
   /** decrypt enc_meta -> {name,mime,kind,...}, or null if the key isn't held. */
   decryptMeta(channelID: string, ref: AttachmentRef): Promise<AttachmentMeta | null>;
+  /** 153-2: the meta of a ref that was decrypted or remembered before, or undefined. Synchronous. */
+  peekMeta(ref: AttachmentRef): AttachmentMeta | undefined;
+  /** 153-2: store the meta of a ref, for example the sender's own meta after an upload. */
+  rememberMeta(ref: AttachmentRef, meta: AttachmentMeta): void;
   /** decrypt the inline preview (no network) -> bytes, or null. */
   loadPreviewBytes(channelID: string, ref: AttachmentRef): Promise<Uint8Array | null>;
   /** fetch (cache-first) + decrypt the full blob -> bytes, or null. */
@@ -179,12 +184,29 @@ export interface AttachmentController {
 
 /** makeAttachmentController binds the receive-side pipeline to a crypto instance. */
 export function makeAttachmentController(cc: ChannelCrypto): AttachmentController {
+  // 153-2: decrypted meta for this session only. The key holds the sealed
+  // enc_meta, so a ref that reuses an id with other sealed meta never gets
+  // the cached meta. A new login makes a new controller and an empty cache.
+  const metas = new Map<string, AttachmentMeta>();
+  const metaKey = (ref: AttachmentRef) => `${ref.id}:${ref.keyVersion}:${ref.encMetaB64}`;
   return {
     async decryptMeta(channelID, ref) {
+      const known = metas.get(metaKey(ref));
+      if (known) return known;
       const ct = safeDecode(ref.encMetaB64);
       if (!ct) return null;
       const pt = await cc.decryptBytesForChannel(channelID, ref.keyVersion, ct);
-      return pt ? decodeMeta(pt) : null;
+      const meta = pt ? decodeMeta(pt) : null;
+      if (meta) metas.set(metaKey(ref), meta);
+      return meta;
+    },
+
+    peekMeta(ref) {
+      return metas.get(metaKey(ref));
+    },
+
+    rememberMeta(ref, meta) {
+      metas.set(metaKey(ref), meta);
     },
 
     async loadPreviewBytes(channelID, ref) {

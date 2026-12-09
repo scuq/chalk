@@ -141,6 +141,7 @@ as-built rather than a contemporaneous plan.
 | 150 | scrollpad — the chat in a voice room scrolls like every other chat *(built, 150-1, desktop check done, phone check open)* | [PHASE-150-SCROLLPAD.md](phases/PHASE-150-SCROLLPAD.md) |
 | 151 | windows: a native C# app to replace the Electron build on Windows *(in progress, 151-1 to 151-14 built, with 151-3b, 151-4b, 151-6b, 151-6c, 151-6d, and 151-6e, v0.15.0 shipped, checklist and rehearsal open)* | [PHASE-151-WINDOWS.md](phases/PHASE-151-WINDOWS.md) |
 | 152 | persona — a silhouette on your call tile while your camera is off *(built, 152-1 and 152-2 in v0.15.3, 152-3 in v0.15.4, visual check open)* | [PHASE-152-PERSONA.md](phases/PHASE-152-PERSONA.md) |
+| 153 | mediabox — pictures, videos, and GIFs in the feed take their final size before the bytes arrive, and a portrait video leaves no empty area *(in progress, 153-1 to 153-4 built, 153-5 planned, phone checks open)* | [PHASE-153-MEDIABOX.md](phases/PHASE-153-MEDIABOX.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

@@ -5,8 +5,11 @@
 // that decision into UI:
 //   - image:    an <img> from the Giphy CDN. This is the ONE sanctioned
 //               third-party fetch, reached only because the LOCAL viewer
-//               enabled Giphy AND the host is allowlisted. On load failure it
-//               degrades to an inert notice (no retry loop, no re-fetch).
+//               enabled Giphy AND the host is allowlisted. The <img> sits in
+//               a fixed 4:3 frame (153-4), because the message carries only
+//               the URL and not the size of the GIF. On load failure the
+//               frame shows an inert notice (no retry loop, no re-fetch), so
+//               the row keeps its height.
 //   - unset:    inert chip + an "enable" affordance that opens the consent
 //               modal. Nothing is fetched.
 //   - disabled: inert chip; Giphy is off for this viewer. Nothing is fetched.
@@ -25,24 +28,30 @@ interface Props {
 export function GiphyView({ render, onRequestEnableGiphy }: Props) {
   const [failed, setFailed] = useState(false);
 
-  if (render.mode === "image" && !failed) {
+  if (render.mode === "image") {
     return (
-      <span class="chalk-giphy" data-testid="giphy-image">
-        <img
-          class="chalk-giphy-img"
-          src={render.url}
-          alt="Giphy GIF"
-          loading="lazy"
-          draggable={false}
-          onError={() => setFailed(true)}
-        />
+      <span class="chalk-giphy" data-testid={failed ? "giphy-blocked" : "giphy-image"} data-reason={failed ? "load_failed" : undefined}>
+        <span class="chalk-giphy-frame">
+          {failed ? (
+            <span class="chalk-giphy-blocked-text chalk-giphy-frame-notice">Giphy GIF failed to load</span>
+          ) : (
+            <img
+              class="chalk-giphy-img"
+              src={render.url}
+              alt="Giphy GIF"
+              loading="lazy"
+              draggable={false}
+              onError={() => setFailed(true)}
+            />
+          )}
+        </span>
         <span class="chalk-giphy-tag" aria-hidden="true">via Giphy</span>
       </span>
     );
   }
 
-  // Blocked, or an image that failed to load -> inert; no (further) fetch.
-  const reason = render.mode === "image" ? "load_failed" : render.reason;
+  // Blocked (not an image): inert, and nothing is fetched.
+  const reason = render.reason;
   return (
     <span
       class="chalk-giphy-blocked"
@@ -54,7 +63,6 @@ export function GiphyView({ render, onRequestEnableGiphy }: Props) {
         {reason === "unset" && "Giphy GIF — hidden until you enable Giphy"}
         {reason === "disabled" && "Giphy GIF — Giphy is off"}
         {reason === "bad_host" && render.url}
-        {reason === "load_failed" && "Giphy GIF failed to load"}
       </span>
       {reason === "unset" && onRequestEnableGiphy && (
         <button

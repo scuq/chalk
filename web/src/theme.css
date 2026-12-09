@@ -1677,7 +1677,8 @@ html {
   width: auto;
   max-width: min(720px, 100%);
   height: auto;
-  max-height: 70dvh;
+  /* 153-1: svh, not dvh. svh does not change when the browser bar moves. */
+  max-height: 70svh;
   object-fit: contain;
   border: 1px solid var(--chalk-border);
   border-radius: var(--chalk-radius);
@@ -1889,7 +1890,7 @@ html {
 }
 
 .chalk-attachment-img-placeholder {
-  /* 33-5: aspect-ratio rather than a fixed height, so the inline box the
+  /* 153-1: aspect-ratio rather than a fixed height, so the inline box the
      component computes from the real image dimensions can override it. A
      literal `height` would win over an inline aspect-ratio and the
      placeholder would keep its 120px, reintroducing the jump. These
@@ -1971,8 +1972,9 @@ html {
 
 /* -- 121-1: video -- a poster with a play badge, then the player ------ */
 /* The box is sized by the component from the poster's recorded dimensions
-   (the 33-5 rule), so poster, spinner and player all share one footprint
-   and the swap between them moves nothing. */
+   (153-1), so poster, spinner and player all share one footprint and the
+   swap between them moves nothing. The box owns the size: the player has no
+   limit of its own, or it would leave an empty area inside the box. */
 .chalk-attachment--video-inline {
   display: inline-block;
   max-width: 100%;
@@ -1988,14 +1990,20 @@ html {
 .chalk-attachment-video-box .chalk-attachment-video-poster {
   width: 100%;
   height: 100%;
+  /* 153-1: the box owns the height, so the poster takes the img limit off. */
+  max-height: none;
   filter: none;
+}
+/* 153-1: a video without recorded dimensions has no inline box style, so the
+   player keeps the old limits. */
+.chalk-attachment-video-box:not([style]) .chalk-attachment-video {
+  max-width: min(720px, 100%);
+  max-height: 70svh;
 }
 .chalk-attachment-video {
   display: block;
   width: 100%;
   height: 100%;
-  max-width: min(720px, 100%);
-  max-height: 70dvh;
   background: #000;
   border: 1px solid var(--chalk-border);
   border-radius: var(--chalk-radius);
@@ -7592,8 +7600,9 @@ body.chalk-resizing-y .chalk-composer-resizer {
    att-4c: Giphy -- gated render, search picker.
    =================================================================== */
 
-/* Rendered GIF in the feed (enabled + allowlisted). Capped like an inline
-   attachment image; the GIF keeps its aspect ratio. */
+/* Rendered GIF in the feed (enabled + allowlisted). The GIF sits in a fixed
+   4:3 frame (153-4), because the message carries only the URL and the box
+   cannot take the ratio of the GIF. */
 .chalk-giphy {
   /* Block-level so the width is definite: Safari resolves the img's
      percentage against a shrink-to-fit inline-flex as the "via Giphy" tag
@@ -7605,13 +7614,30 @@ body.chalk-resizing-y .chalk-composer-resizer {
   margin-top: var(--chalk-s1);
   max-width: 320px;
 }
-.chalk-giphy-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
+/* 153-4: a GIF with another ratio shows bars. A failed load shows its notice
+   in the same frame, so a failure does not change the row height. */
+.chalk-giphy-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(320px, 100%);
+  aspect-ratio: 4 / 3;
   border: 1px solid var(--chalk-border);
   border-radius: var(--chalk-radius);
   background: var(--chalk-bg-elev);
+  overflow: hidden;
+}
+.chalk-giphy-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.chalk-giphy-frame-notice {
+  padding: var(--chalk-s2);
+  color: var(--chalk-fg-muted);
+  font-size: var(--chalk-size-small);
+  text-align: center;
 }
 .chalk-giphy-tag {
   font-size: var(--chalk-size-small);

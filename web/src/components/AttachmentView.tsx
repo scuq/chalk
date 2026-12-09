@@ -29,7 +29,9 @@
 // pipeline/controller it drives are covered by the round-trip tests.
 
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { mediaBoxStyle } from "../attachments/box";
 import type { AttachmentController } from "../attachments/pipeline";
+import { isImageRef } from "../attachments/tiles";
 import {
   type AttachmentMeta,
   type AttachmentRef,
@@ -54,8 +56,12 @@ interface Props {
 type LoadState = "loading" | "ready" | "locked";
 
 export function AttachmentView({ channelID, att, controller, tile, onOpen }: Props) {
-  const [meta, setMeta] = useState<AttachmentMeta | null>(null);
-  const [metaState, setMetaState] = useState<LoadState>("loading");
+  // 153-2: a row seen before in this session starts with its meta, so its
+  // first frame already has the final box.
+  const [meta, setMeta] = useState<AttachmentMeta | null>(() => controller.peekMeta(att) ?? null);
+  const [metaState, setMetaState] = useState<LoadState>(() =>
+    controller.peekMeta(att) ? "ready" : "loading",
+  );
   const [previewURL, setPreviewURL] = useState<string | null>(null);
   const [fullURL, setFullURL] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -79,6 +85,13 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
   // Decrypt meta once (drives both image + file rendering).
   useEffect(() => {
     let alive = true;
+    // 153-2: a known meta needs no decrypt and no loading state.
+    const known = controller.peekMeta(att);
+    if (known) {
+      setMeta(known);
+      setMetaState("ready");
+      return;
+    }
     setMetaState("loading");
     void controller.decryptMeta(channelID, att).then((m) => {
       if (!alive) return;
@@ -120,7 +133,16 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
       void controller.loadFullBytes(channelID, att).then((bytes) => {
         if (!alive || !bytes) return;
         const url = trackURL(URL.createObjectURL(new Blob([asBytes(bytes)], { type: meta.mime })));
-        setFullURL(url);
+        // 153-3: decode the picture before it replaces the preview, so the
+        // swap shows no empty frame. A decode error still swaps.
+        const probe = new Image();
+        probe.src = url;
+        const ready = typeof probe.decode === "function" ? probe.decode() : Promise.resolve();
+        void ready
+          .catch(() => undefined)
+          .then(() => {
+            if (alive) setFullURL(url);
+          });
       });
     };
 
@@ -208,6 +230,21 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
   };
 
   if (metaState === "loading") {
+    // 153-2: a ref with a preview is a picture or a video. It shows the
+    // placeholder box, and not the small chip, so the row keeps its type
+    // when the meta arrives.
+    if (!tile && isImageRef(att)) {
+      return (
+        <div
+          class="chalk-attachment chalk-attachment--image"
+          data-testid="attachment-loading"
+          aria-label="decrypting attachment…"
+          aria-busy="true"
+        >
+          <div class="chalk-attachment-img-placeholder" />
+        </div>
+      );
+    }
     return (
       <div class="chalk-attachment chalk-attachment--loading" data-testid="attachment-loading">
         <span class="chalk-attachment-spinner" aria-hidden="true" />
@@ -228,20 +265,11 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
 
   if (meta.kind === "image") {
     const shownURL = fullURL ?? previewURL;
-    // 33-5: one box size shared by the placeholder and the image itself, so
-    // the swap costs no layout. Without it the placeholder's fixed 200x120
-    // grew to a full-width screenshot the moment the preview decrypted,
-    // shoving the feed down under whoever was reading it.
-    const imageBox =
-      meta.width && meta.height
-        ? {
-            width: "100%",
-            maxWidth: `min(${meta.width}px, 720px, 100%)`,
-            aspectRatio: `${meta.width} / ${meta.height}`,
-          }
-        : meta.width
-        ? { maxWidth: `min(${meta.width}px, 720px, 100%)` }
-        : undefined;
+    // 153-1: one box size, from mediaBoxStyle, shared by the placeholder and
+    // the image, so the swap costs no layout. Without it the placeholder's
+    // fixed 200x120 grew to a full-width screenshot the moment the preview
+    // decrypted, shoving the feed down under whoever was reading it.
+    const imageBox = mediaBoxStyle(meta.width, meta.height);
     return (
       <div
         class="chalk-attachment chalk-attachment--image"
@@ -257,7 +285,7 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
             // Never upscale past the image's real pixel width: cap at the
             // smallest of natural width, 720px, and the column width (responsive).
             //
-            // 33-5: when both dimensions are known the box is sized before
+            // 153-1: when both dimensions are known the box is sized before
             // the bytes decode (see imageBox). width:100% doesn't enlarge
             // anything -- max-width already caps at the natural width.
             // 101-1: in a tile the grid cell is the box; cover-crop via CSS.
@@ -290,16 +318,10 @@ export function AttachmentView({ channelID, att, controller, tile, onOpen }: Pro
   }
 
   if (meta.kind === "video") {
-    // Same box rule as the image (33-5): size it from the poster's recorded
-    // dimensions so the swap from poster to player costs no layout.
-    const videoBox =
-      meta.width && meta.height
-        ? {
-            width: "100%",
-            maxWidth: `min(${meta.width}px, 720px, 100%)`,
-            aspectRatio: `${meta.width} / ${meta.height}`,
-          }
-        : undefined;
+    // 153-1: the same box as the image. Size it from the recorded dimensions
+    // so the swap from poster to player costs no layout. Without a recorded
+    // height there is no box style, and the CSS limits apply to the player.
+    const videoBox = meta.height ? mediaBoxStyle(meta.width, meta.height) : undefined;
     const label = `${meta.name} (${humanSize(meta.size)})`;
     return (
       <div
