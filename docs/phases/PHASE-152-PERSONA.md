@@ -1,9 +1,9 @@
 # Phase 152 — persona: a silhouette for your call tile while your camera is off
 
 This phase lets a user choose the silhouette that other people see on their call tile while their camera is off.
-There are 14 silhouettes. Slices 152-1 and 152-2 are released. Slice 152-3 is built and not yet released. This document is the plan and the record of the slices.
+There are 14 silhouettes. Slices 152-1 and 152-2 shipped in v0.15.3. Slice 152-3 ships in v0.15.4. This document is the plan and the record of the slices.
 
-**Status:** built, three slices. Slices 152-1 and 152-2 shipped in v0.15.3 (9 December 2026). Slice 152-3 is built and not yet released. A visual check by the owner is open.
+**Status:** built, three slices. Slices 152-1 and 152-2 shipped in v0.15.3 (9 December 2026). Slice 152-3 ships in v0.15.4 (9 December 2026). A visual check by the owner is open.
 **Tags:** `#persona` → `tools/where.sh -g persona`
 
 ## The problem
@@ -54,7 +54,7 @@ The server stores a name, and the client draws the silhouette. The server never 
 
 1. 152-1 (shipped in v0.15.3, server): migration 0068, `PUT /api/auth/persona`, `UpdatePersona`, and the field on `/api/auth/me`, the directory, and the lookup. Tests: `internal/auth/persona_http_test.go` (`TestValidPersona` and `TestPersonaEndToEnd`) and `TestUsersUpdatePersona` in `test/integration/store_phase09b_test.go`.
 2. 152-2 (shipped in v0.15.3, client): the SVG files, the tool `tools/render-persona-paths.mjs`, the picker, and the tile. Tests: `web/src/avatars/personas.test.ts`, `web/src/auth/display-names.test.ts`, and `web/src/theme-voice-pane.test.ts`.
-3. 152-3 (built, not yet released, client and server): six more personas. See "Slice 152-3".
+3. 152-3 (ships in v0.15.4, client and server): six more personas. See "Slice 152-3".
 
 ### Slice 152-3: six more personas
 
