@@ -98,6 +98,19 @@ test("the typing wave carries one delay per letter, in order", () => {
   assert.ok(reduced.test(css), "reduced motion does not stop the typing wave");
 });
 
+test("the typing line sits on the footer border and reserves no space", () => {
+  const css = readFileSync(join(resolve(process.cwd(), "src"), "theme.css"), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = /\.chalk-typing\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(rule, /position:\s*absolute;/);
+  assert.match(rule, /right:\s*var\(--chalk-s4\);/);
+  assert.match(rule, /top:\s*calc\(-0\.5px - var\(--chalk-typing-h\) \/ 2\);/);
+  assert.doesNotMatch(rule, /\bleft:/);
+  assert.match(css, /\.chalk-typing:empty\s*\{\s*display:\s*none;/);
+  const reserves = [...css.matchAll(/\.chalk-main\s*\{([^}]*)\}/g)].filter((m) => /typing-h/.test(m[1]));
+  assert.equal(reserves.length, 0, "a .chalk-main rule still reserves the typing height");
+});
+
 test("the crowd line has no tintable name in it", () => {
   const segs = typingSegments(names(TYPING_MAX_NAMES + 1));
   assert.equal(segs.length, 1);

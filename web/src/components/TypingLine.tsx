@@ -53,9 +53,9 @@ export function TypingLine({ channelID, members, isDM, display }: Props): JSX.El
     if (!colorByHandle.has(key)) colorByHandle.set(key, rule.color);
   }
 
-  // The element stays in the tree with nothing to say. The footer is a grid
-  // row: letting it grow and shrink would resize the message pane under
-  // someone who is reading it.
+  // The element stays in the tree with nothing to say. The stylesheet hides
+  // an empty element (.chalk-typing:empty), so it takes no space and shows
+  // no background strip on the footer border.
   return (
     <div class="chalk-typing" aria-live="polite">
       {typingSegments(handles).map((seg, i) => {

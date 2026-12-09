@@ -216,6 +216,10 @@
   --chalk-s3: 12px;
   --chalk-s4: 16px;
   --chalk-s5: 24px;
+  /* 43-6: the height of the typing line. 43-11: the line is this tall, and
+     its top edge sits half this height above the footer border, so the
+     border runs through its middle. */
+  --chalk-typing-h: calc(1.6 * var(--chalk-size-small));
   --chalk-s6: 32px;
   /* 131-1: the call rail column, left of the sidebar while in a call. */
   --chalk-rail-w: 48px;
@@ -444,7 +448,8 @@ html {
      the search button in the pinned header. It collapses to 0 when the device
      hides its scrollbars. Mobile drops it either way -- touch scrollbars are
      overlays that fade out. */
-  padding: var(--chalk-s4) var(--chalk-scroll-lane, var(--chalk-s2)) var(--chalk-s4) 0;
+  padding: var(--chalk-s4) var(--chalk-scroll-lane, var(--chalk-s2))
+    var(--chalk-s2) 0;
 }
 
 /* 44-1: the footer holds everything you type, under the messages.
@@ -512,23 +517,36 @@ html {
   transition: transform 160ms ease-out;
 }
 
-/* 43-6: "alice is typing...". The row is reserved whether or not anyone is
-   typing -- the shell is a grid with a 1fr message pane, so a footer that
-   grew and shrank would resize the pane under someone reading it. nowrap +
-   ellipsis for the same reason: five handles that wrap to two lines would
-   reintroduce exactly the shift the reservation prevents.
+/* 43-6: "alice is typing...". The shell is a grid with a 1fr message pane,
+   so a footer that grew and shrank would resize the pane under someone
+   reading it. 43-11: the line therefore takes no layout space. It is
+   positioned against .chalk-footer, so nothing moves when it shows or
+   hides. It sits on the footer border, at the right edge. The page
+   background under it breaks the border line around the text. The pane
+   padding above the border and the footer padding below it are each
+   deeper than the half of the line that reaches into them, so the line
+   covers neither a message nor the composer. nowrap + ellipsis keep it to
+   one row: five handles that wrap to two lines would spill over the feed.
 
-   The reserved height and the line box are the same number so the row never
-   moves, and both leave room around the text: at 1.2 the glyphs filled the
-   box edge to edge, so overflow: hidden -- which is there for the ellipsis --
-   shaved ascenders and descenders and the line sat against the composer.
-   43-9: line-height fixed the clipping. The new margin-bottom rule adds the
-   row's missing bottom gap, so the row no longer sits against the
-   composer's top edge. */
+   The height and the line box are the same number, and both leave room
+   around the text: at line-height 1.2 the glyphs filled the box edge to
+   edge, so overflow: hidden -- which is there for the ellipsis -- shaved
+   ascenders and descenders.
+   43-9: line-height fixed the clipping. */
 .chalk-typing {
-  min-height: 1.6em;
-  line-height: 1.6;
-  margin-bottom: var(--chalk-s2);
+  position: absolute;
+  right: var(--chalk-s4);
+  max-width: calc(100% - 2 * var(--chalk-s4));
+  box-sizing: border-box;
+  /* 43-11: top is measured from the top of the footer's padding box, which
+     is under the 1px border. The offset moves the middle of the line to the
+     middle of the border. */
+  top: calc(-0.5px - var(--chalk-typing-h) / 2);
+  height: var(--chalk-typing-h);
+  line-height: var(--chalk-typing-h);
+  padding: 0 var(--chalk-s2);
+  background: var(--chalk-bg);
+  pointer-events: none;
   font-size: var(--chalk-size-small);
   color: var(--chalk-fg-dim);
   overflow: hidden;
@@ -536,30 +554,19 @@ html {
   text-overflow: ellipsis;
 }
 
-/* 43-9: this spacer reserves the row's left padding, the timestamp column,
-   and the column gap. That places the typing text at the same x position
-   as a sender name in a message row.
+/* 43-11: when nobody types, the element is empty. It then shows no
+   padding and no background strip on the border. */
+.chalk-typing:empty {
+  display: none;
+}
 
-   The rule uses a ::before instead of a padding-left on .chalk-typing. The
-   column widths are in ch, and ch resolves against the element's own font.
-   The typing line runs at size-small. A message row runs at size-base, so
-   the same ch value differs between them. The spacer sets its own font-size
-   to base, so its ch resolves the same as the row's. This does not change
-   the size of the typing text next to it.
-
-   This spacer runs on desktop only. A phone row has no left padding and an
-   auto-width time column, so the typing line already starts at the
-   timestamp's edge. */
-@media (min-width: 768px) {
-  .chalk-typing::before {
-    content: "";
-    display: inline-block;
-    font-size: var(--chalk-size-base);
-    width: calc(
-      var(--chalk-s2) + var(--chalk-msg-gutter) + var(--chalk-msg-time-col) +
-        var(--chalk-msg-col-gap)
-    );
-  }
+/* 43-11: three dots in the accent color start the line. They make it read
+   as a status and not as a message. */
+.chalk-typing::before {
+  content: "\2022\2022\2022";
+  margin-right: var(--chalk-s2);
+  letter-spacing: 1px;
+  color: var(--chalk-accent);
 }
 
 /* 43-10: the typing wave -- the word "typing..." ripples letter by letter
@@ -6779,16 +6786,12 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 /* Same vertical rhythm as .chalk-footer so the reply composer sits on the
    same baseline as the channel composer next to it; horizontal padding stays
-   s2 to line up with the panel body above. The extra padding-top term is the
-   typing line's reserved height (.chalk-typing: 1.6em at size-small) -- the
-   channel footer carries that row above its composer and this one doesn't,
-   so without it the two border-top lines sit at different heights.
-   43-9: the typing line's margin-bottom adds to that reserved height too,
-   so the calc now carries both terms. */
+   s2 to line up with the panel body above. The typing line takes no footer
+   height, so the two footers use the same padding and their border-top
+   lines sit at the same height. */
 .chalk-thread-panel-footer {
   border-top: 1px solid var(--chalk-border);
-  padding: calc(var(--chalk-s3) + 1.6 * var(--chalk-size-small) + var(--chalk-s2))
-    var(--chalk-s2) var(--chalk-s4);
+  padding: var(--chalk-s3) var(--chalk-s2) var(--chalk-s4);
 }
 
 /* Mobile thread layout lives in the mobile section at the end of this
@@ -10473,11 +10476,6 @@ body.chalk-resizing-y .chalk-composer-resizer {
    ============================================================ */
 
 @media (max-width: 767px), (pointer: coarse) and (max-device-width: 500px), (pointer: coarse) and (max-device-height: 500px) {
-  /* 145-1: a phone on its side also matches the 768px block of this rule. */
-  .chalk-typing::before {
-    content: none;
-  }
-
   /* -- shell ------------------------------------------------------- */
 
   /* 125-1: iOS Safari does not shrink 100dvh or the layout viewport when

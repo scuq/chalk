@@ -7904,6 +7904,19 @@ export function App() {
             controls beside it stay: they carry no text.
             149-5: The call view of a DM parks it the same way, so a draft
             survives. */}
+        {/* 43-11: the typing line sits on the top border of the footer (see
+            .chalk-typing), so it takes no footer height. It is a child of
+            the footer and not of footer-main. A transform on footer-main
+            during a swipe and during the chat-in animation would move the
+            anchor of the line. The line hides when the composer is parked. */}
+        {!(state.parked || (zuckerActive && zuckerScreen === "list") || showDMStage) && (
+          <TypingLine
+            channelID={state.activeChannelID}
+            members={activeChannel?.members}
+            isDM={!!activeChannel?.isDM}
+            display={selectChatPrefs(state.prefs)}
+          />
+        )}
         <div
           class={`chalk-footer-main ${state.parked || (zuckerActive && zuckerScreen === "list") || showDMStage ? "chalk-footer-main--parked" : ""}`}
           data-testid="footer-main"
@@ -7922,12 +7935,6 @@ export function App() {
               onDismiss={() => void dismissRosterNotices(state.activeChannelID!)}
             />
           )}
-          <TypingLine
-            channelID={state.activeChannelID}
-            members={activeChannel?.members}
-            isDM={!!activeChannel?.isDM}
-            display={selectChatPrefs(state.prefs)}
-          />
           <Composer
             toolStyle={selectChatPrefs(state.prefs).composerToolStyle}
             emoticons={selectChatPrefs(state.prefs).emoticons}

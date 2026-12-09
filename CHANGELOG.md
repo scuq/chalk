@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- The "is typing" line no longer reserves an empty row above the message box. It now sits on the right end of the line above the message box and shows three dots before the text. It takes no space, so nothing moves when it appears.
+
 ## v0.15.5 — 9 December 2026 — A compact title bar for the Windows app
 
 ### Added

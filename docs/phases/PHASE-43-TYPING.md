@@ -3,7 +3,7 @@
 *Backfilled record.* Written after the fact from the commit history and the
 changelog; the design notes are as-built, not a contemporaneous plan.
 
-**Status:** shipped, v0.3.45. 43-9 and 43-10 shipped in v0.8.24.
+**Status:** shipped, v0.3.45. 43-9 and 43-10 shipped in v0.8.24. 43-11 is in the code and has no release yet.
 **Tag:** `#typing` → `tools/where.sh -g typing`
 
 ## Why
@@ -33,6 +33,9 @@ a nuisance if it is not opt-out. Both were designed for:
 - **43-10** (v0.8.24) — the word "typing..." at the end of the line ripples
   letter by letter for as long as it shows, behind its own preference,
   independent of flair.
+- **43-11** — the line floats on the border above the composer, at the right
+  edge, with three accent-color dots before the text. It reserves no row, so
+  the dead space above the composer is gone.
 
 ### 43-9 design notes
 
@@ -56,6 +59,53 @@ edge there.
 gap above the composer. `.chalk-thread-panel-footer`'s padding-top calc
 carries the same term, so the channel composer and the thread composer stay
 level with each other.
+
+### 43-11 design notes
+
+Before this slice, the line was a reserved row in the footer, about 30 px
+high, and it was empty when nobody typed. Users saw dead space above the
+composer. The thread pane footer carried a matching padding term, so that its
+border sat at the same height as the channel footer border.
+
+The line is now absolutely positioned against `.chalk-footer`. It sits on the
+footer's top border, centered on it, at `right: var(--chalk-s4)`. It has
+`padding: 0 var(--chalk-s2)` and the page background, so the border line
+breaks around it. Three dots in the accent color (a `::before`) start the
+label. They make it read as a status and not as a message. `:empty` hides the
+element when nobody types.
+
+The line takes no layout space, so nothing moves when it appears. The footer
+is a grid row under a `1fr` message pane, so a footer that changed height
+would resize the pane under a reader. `.chalk-main` no longer reserves bottom
+padding for the line. Its bottom padding is `--chalk-s2` on desktop and on the
+phone. The thread pane footer lost the typing term, so both footers have the
+same padding.
+
+`TypingLine` is a child of the footer and not of
+`.chalk-footer-main`. During a swipe and during the chat-in animation,
+`.chalk-footer-main` has a transform, and a transform would move the anchor of
+the line.
+
+The slice removed the 43-9 `::before` spacer, which aligned the text with the
+sender-name column, and its phone override (`content: none`, 145-1).
+
+Measured in a real browser: the label runs from 9 px above the border to 10 px
+below it. The composer starts 13 px below the border on desktop and 14 px on
+the phone. The label covers neither a message nor the composer.
+
+Rejected: the label on the line of the sender names, as in 43-9. The owner saw
+a mockup first and asked for the right side with a dot marker, so that the line
+reads as a subtle status indicator and not as another chat message.
+
+Rejected: an idle status line, an always-visible row with text when nobody
+types. It keeps a row of empty height, which is the dead space this slice
+removes.
+
+Open checks, not done:
+
+- A Windows app window.
+- A real phone.
+- Several typists with long names, where the text ends in an ellipsis.
 
 ### 43-10 design notes
 
