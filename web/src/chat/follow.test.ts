@@ -3,7 +3,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { LEAVE_PX, REST_MS, ScrollPhase, bottomOffset, isScrollInput, leavesBottom } from "./follow.ts";
+import { LEAVE_PX, REST_MS, ScrollPhase, bottomOffset, isScrollInput, keepStep, leavesBottom } from "./follow.ts";
+
+test("growth above a reader who moves the feed is owed, not written", () => {
+  assert.deepEqual(keepStep(true, 120, 0), { write: 0, owed: 120 });
+  assert.deepEqual(keepStep(true, 80, 120), { write: 0, owed: 200 });
+});
+
+test("at rest the owed growth and the new drift are written in one step", () => {
+  assert.deepEqual(keepStep(false, 0, 200), { write: 200, owed: 0 });
+  assert.deepEqual(keepStep(false, 30, 200), { write: 230, owed: 0 });
+  assert.deepEqual(keepStep(false, 40, 0), { write: 40, owed: 0 });
+});
+
+test("a row that shrinks while the reader moves takes back what it owed", () => {
+  assert.deepEqual(keepStep(true, -120, 120), { write: 0, owed: 0 });
+});
 
 test("growth under a reader at the bottom does not leave it", () => {
   // A row grew by 350px. The distance to the end is 351px, but the reader moved 1px.

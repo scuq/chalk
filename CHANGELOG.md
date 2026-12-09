@@ -18,7 +18,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ### Fixed
 - A portrait video no longer leaves an empty area between the video and the line with the file name and the download button.
-- Pictures, videos, and GIFs in a conversation now take their final size at once, so the conversation moves less while they load. A GIF that fails to load keeps its place and shows a notice.
+- Pictures, videos, and GIFs in a conversation now take their final size at once, so the conversation moves less while they load. If something above you grows during a touch or a glide, the conversation puts you back where you were at rest. A GIF that fails to load keeps its place and shows a notice.
 - In the Windows app, the compact title bar no longer turns itself off if the app starts in a narrow window.
 
 ## v0.15.5 — 9 December 2026 — A compact title bar for the Windows app

@@ -3,6 +3,7 @@
 //
 // iOS takes back a scroll write during a touch or a glide. So the list writes
 // only at rest, and it looks at the view again after the write.
+// 153-5: this holds for a reader in the middle of the feed too.
 
 /** The time without a movement after which a glide is over. `scrollend` also fires inside a glide. */
 export const REST_MS = 150;
@@ -82,6 +83,24 @@ export function isScrollInput(type: string, key: string | undefined): boolean {
 export function bottomOffset(prev: number | null, top: number, end: number): number {
   if (prev === null || top >= end - 1) return end;
   return Math.min(prev, end);
+}
+
+/** A KeepStep is the result of keepStep. write is the scroll distance to write now, and owed is the distance still to write at rest. */
+export interface KeepStep {
+  write: number;
+  owed: number;
+}
+
+/**
+ * keepStep decides how to hold the row of a reader in the middle of the feed.
+ * drift is how far that row moved. owed is the drift that an earlier call kept back.
+ * If busy is true, a touch or a glide is on, so keepStep adds drift to owed and writes nothing.
+ * If busy is false, keepStep writes owed plus drift in one step and sets owed to zero.
+ * A negative drift cancels owed.
+ */
+export function keepStep(busy: boolean, drift: number, owed: number): KeepStep {
+  if (busy) return { write: 0, owed: owed + drift };
+  return { write: owed + drift, owed: 0 };
 }
 
 /**

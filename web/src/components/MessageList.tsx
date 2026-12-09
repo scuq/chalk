@@ -16,7 +16,7 @@ import {
   nextEmptyStreak,
   unreadRunFits,
 } from "../chat/history-paging";
-import { REST_MS, SETTLE_CHECKS, ScrollPhase, bottomOffset, isScrollInput, leavesBottom } from "../chat/follow"; // 143-4
+import { REST_MS, SETTLE_CHECKS, ScrollPhase, bottomOffset, isScrollInput, keepStep, leavesBottom } from "../chat/follow"; // 143-4
 import { findPlace, PLACE_WRITE_MS, type Place, type PlaceSpot } from "../chat/place"; // 143-2
 import type {
   LastSeenMap,
@@ -678,6 +678,38 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // somewhere other than the bottom -- the row they are reading from, and its
   // offset in the scrollport. See KeepAnchor.
   const keepRef = useRef<KeepAnchor | null>(null);
+  // 153-5: growth above the held row that the list has not written yet, in
+  // pixels, and the timer that writes it at rest.
+  const keepOwedRef = useRef(0);
+  const keepTimerRef = useRef<number | null>(null);
+  // 153-5: drop the owed growth and the timer, for example after a channel change.
+  const stopKeepSoon = () => {
+    if (keepTimerRef.current !== null) window.clearTimeout(keepTimerRef.current);
+    keepTimerRef.current = null;
+    keepOwedRef.current = 0;
+  };
+  // 153-5: write the owed growth once, when the scroll rests. The reader at
+  // the end of the feed does not need it, so that case drops it.
+  const keepSoon = () => {
+    if (keepTimerRef.current !== null) return;
+    keepTimerRef.current = window.setTimeout(() => {
+      keepTimerRef.current = null;
+      const sc = scrollParentOf(rootRef.current);
+      const owed = keepOwedRef.current;
+      if (!sc || owed === 0 || pinnedRef.current) {
+        keepOwedRef.current = 0;
+        return;
+      }
+      const now = performance.now();
+      if (!phaseRef.current.resting(now)) {
+        keepSoon();
+        return;
+      }
+      keepOwedRef.current = 0;
+      phaseRef.current.writing(now);
+      sc.scrollTop += owed;
+    }, REST_MS);
+  };
   // 143-4b: the row that a page pushed down, while the list still checks it.
   const checkedRowRef = useRef<KeepAnchor | null>(null);
   const rowTimersRef = useRef<number[]>([]);
@@ -1057,6 +1089,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       sc.removeEventListener("touchstart", onTouch);
       phase.touch(0, performance.now());
       stopSettle();
+      stopKeepSoon();
       stopRowChecks();
       sc.removeEventListener("scroll", onScroll);
       sc.removeEventListener("wheel", release);
@@ -1116,7 +1149,24 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
       }
       // 79-4: anchor released AND parked mid-feed -- the reader is reading.
       // The third state, and until now the one with no corrector at all.
-      restoreKeep(keepRef.current, scrollParentOf(el));
+      // 153-5: during a touch or a glide the drift is owed and not written,
+      // because WebKit can take back the write. The write comes at rest.
+      const sc = scrollParentOf(el);
+      const keep = keepRef.current;
+      if (!keep || !sc || !keep.row.isConnected) return;
+      const offset = keep.row.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      const step = keepStep(
+        phaseRef.current.busy(now),
+        keepDrift(keep.offset, offset),
+        keepOwedRef.current,
+      );
+      keepOwedRef.current = step.owed;
+      if (step.write !== 0) {
+        sc.scrollTop += step.write;
+      } else if (step.owed !== 0) {
+        keepRef.current = { row: keep.row, offset };
+        keepSoon();
+      }
     });
     const scroller = scrollParentOf(el);
     const targets = anchorWatchTargets(

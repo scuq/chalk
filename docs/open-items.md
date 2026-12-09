@@ -9,7 +9,7 @@ Latest release: **v0.15.5** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 153 is in progress. Slices 153-1 to 153-4 are built, and slice 153-5 is planned. The phone checks are open.
+Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
 Phase 150 is built. The phone check is open.
 Phase 149 is built, with all five slices. The browser checks are open.
 Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are built. The device run of 143-3 is recorded, and some device checks are open. The device check of 143-4a passed. The device check of 143-4b passed on 1 December 2026, with limits. The watch of the place at the bottom (test 2C) is open.
@@ -25,19 +25,28 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
-## Phase 153 — mediabox: IN PROGRESS, 153-1 to 153-4 built
+## Phase 153 — mediabox: IN PROGRESS, 153-1 to 153-5 built
 
 Pictures, videos, and GIFs in the feed take their final size before the bytes
 arrive, and a portrait video leaves no empty area under the player. Record in
 [phases/PHASE-153-MEDIABOX.md](phases/PHASE-153-MEDIABOX.md).
 
-- Slices 153-1 to 153-4 are built. A browser probe measured the boxes and
+- Slices 153-1 to 153-5 are built. A browser probe measured the boxes and
   the row heights.
-- Open, slice 153-5: the `ResizeObserver` branch in `MessageList.tsx` writes
-  the scroll position during a touch or a glide for a reader in the middle of
-  the feed. The plan gives this branch the same wait as the branch for a reader
-  at the end. It continues the open point of 143-4a in the Phase 143 section
-  below. Do it only if a phone check after 153-4 still shows a jump.
+- Slice 153-5: the `ResizeObserver` branch in `MessageList.tsx` for a reader in
+  the middle of the feed no longer writes during a touch or a glide. It owes
+  the growth and writes it once at rest, like the branch for a reader at the
+  end. A Chromium probe with iPhone 14 emulation showed 0 writes under a held
+  finger and a return within 2 px at rest. Chromium does not take back writes,
+  so the gain on iOS is not measured.
+- Open, device check of 153-5: images or a link preview that load above a
+  reader with a still finger and during a fling, on a real iPhone and on
+  Android.
+- Watch, Android trade-off: on a browser that does not take back writes,
+  growth above a held finger now stays visible until the finger lifts and the
+  scroll rests. Before 153-5 the list corrected it at once. Rows without a
+  reserved size, such as link previews and reactions, are the remaining
+  sources.
 - Open on a real iPhone: the checklist in the phase record. It includes a
   portrait `.mov` file, which has no poster and so no recorded dimensions.
 
@@ -195,9 +204,11 @@ the row where the reader was, and the scroll of the feed is measured. Record in
   finger. A real network was used only through the tunnel. The checks are in the
   phase doc.
 - Open point of 143-4a: the keep correction (a held row in mid-feed) is
-  unchanged, because no measurement shows what is right when pictures load above
-  a held finger. With a finger held still, growth does not follow until the
-  finger lifts. `ScrollProbe` stays until 2C is settled.
+  unchanged in 143, because no measurement showed what is right when pictures
+  load above a held finger. With a finger held still, growth does not follow
+  until the finger lifts. Slice 153-5 now holds the write until the scroll
+  rests. The device check of 153-5 is open. `ScrollProbe` stays until 2C is
+  settled.
 - `reentry-landing` failed in setup by a click timeout in some runs, on HEAD and
   on the 143 builds. The cause is unknown.
 
