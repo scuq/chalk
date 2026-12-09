@@ -245,6 +245,7 @@ export async function fetchMe(): Promise<MeResponse | null> {
     session_expires_at: string;
     auth_v2_enrolled?: boolean;
     avatar_frame?: string; // 115-6
+    persona?: string; // 152-2
   }
   const body = await parseResponse<MeRaw>(resp);
   return {
@@ -257,6 +258,7 @@ export async function fetchMe(): Promise<MeResponse | null> {
     sessionExpiresAt: body.session_expires_at,
     authV2Enrolled: body.auth_v2_enrolled ?? true,
     avatarFrame: body.avatar_frame ?? "",
+    persona: body.persona ?? "",
   };
 }
 

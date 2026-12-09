@@ -55,6 +55,9 @@ export interface UserLookupResult {
   // 115-6: the frame around their picture, "" for none. Optional so a
   // pre-115 server still parses.
   avatar_frame?: string;
+  // 152-2: the silhouette on their call tile while the camera is off, ""
+  // for the default. Optional so a pre-152 server still parses.
+  persona?: string;
 }
 
 // lookupUser hits GET /api/users/lookup?username=<name>. Returns the

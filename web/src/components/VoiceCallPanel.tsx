@@ -52,7 +52,8 @@ import {
 } from "../voice/pip";
 import { gridPlan, isCrowded, resolveStageMode, videoGrid, type VoiceLayout } from "../voice/grid";
 import { railTiles, type RailTile } from "../voice/rail-tiles";
-import { AudioOnlyIcon, CamIcon, DeafIcon, MicOffIcon, ScreenIcon } from "./VoiceBadges";
+import { usePersona } from "../auth/display-names"; // 152-2
+import { PersonaIcon, CamIcon, DeafIcon, MicOffIcon, ScreenIcon } from "./VoiceBadges";
 
 /** Stats refresh cadence while the drawer is open. Passive getStats reads
  * only (the Addendum D rule: nothing in-call may compete with media). */
@@ -73,6 +74,9 @@ interface Props {
   showLatency: boolean;
   /** 118-1: may a pop-out take the browser's floating window? Off = plain. */
   popoutsOnTop?: boolean;
+  /** 152-2: the persona of the caller. The directory omits the caller, so App
+   * passes me.persona. */
+  selfPersona?: string;
 }
 
 /**
@@ -125,6 +129,7 @@ export function VoiceCallPanel({
   keyReady,
   showLatency,
   popoutsOnTop,
+  selfPersona = "",
 }: Props) {
   const snap = useVoiceSession();
   // 30-5 stage focus: null = automatic; a key = user-pinned. View-local --
@@ -303,7 +308,8 @@ export function VoiceCallPanel({
   const videoTiles = stageTiles.filter((t) => t.hasLiveVideo);
   const audioTiles = stageTiles.filter((t) => !t.hasLiveVideo);
   // 133-17: one grid for everyone in "cards" and "mixed". Cameras come first,
-  // then the people without video, who show AudioOnlyFace.
+  // then the people without video. Their tile shows AudioOnlyFace, which
+  // draws the persona of the person.
   const mediaTiles = [...videoTiles, ...audioTiles];
   const mediaGrid = videoGrid(mediaTiles.length);
 
@@ -573,6 +579,7 @@ export function VoiceCallPanel({
                       onPopOut={popOutFor(t)}
                       poppedOut={isOut(t)}
                       snap={snap}
+                      selfPersona={selfPersona}
                     />
                   ))}
                 </div>
@@ -598,6 +605,7 @@ export function VoiceCallPanel({
                     onPopOut={popOutFor(t)}
                     poppedOut={isOut(t)}
                     snap={snap}
+                    selfPersona={selfPersona}
                   />
                 ))}
                 {Array.from({ length: grid.dummies }, (_, i) => (
@@ -622,6 +630,7 @@ export function VoiceCallPanel({
                       onPopOut={popOutFor(focused)}
                       poppedOut={isOut(focused)}
                       snap={snap}
+                      selfPersona={selfPersona}
                     />
                   </div>
                 )}
@@ -637,6 +646,7 @@ export function VoiceCallPanel({
                         onPopOut={popOutFor(t)}
                         poppedOut={isOut(t)}
                         snap={snap}
+                        selfPersona={selfPersona}
                       />
                     ))}
                   </div>
@@ -950,6 +960,7 @@ function StagePeer({
   onPopOut,
   poppedOut,
   snap,
+  selfPersona,
 }: {
   tile: StageTile;
   label: string;
@@ -969,6 +980,7 @@ function StagePeer({
   /** This tile already has a window open; the button puts it back. */
   poppedOut?: boolean;
   snap: VoiceSessionSnap;
+  selfPersona: string;
 }) {
   // 96-3: a screen tile now has prefs of its own (the share's program audio),
   // so it reads the same row -- just the other pair of fields.
@@ -976,6 +988,8 @@ function StagePeer({
   const screenMuted = !!pref?.screenMuted;
   const screenVolume = pref?.screenVolume ?? 1;
   const shownLabel = tile.isScreen ? `${label} — screen` : label;
+  const peerPersona = usePersona(tile.isSelf ? undefined : tile.userID);
+  const persona = tile.isSelf ? selfPersona : peerPersona;
   // 63-2: green dot = sound arriving from this tile right now. Camera tiles
   // only (a share's audio, when any, belongs to the person's camera tile);
   // self runs off the transmit gate -- the honest "what others hear".
@@ -1016,10 +1030,10 @@ function StagePeer({
       {tile.stream && !poppedOut ? (
         <>
           <VideoSurface stream={tile.stream} mirrored={tile.isSelf && !tile.isScreen} />
-          {!tile.hasLiveVideo && <AudioOnlyFace overlay />}
+          {!tile.hasLiveVideo && <AudioOnlyFace persona={persona} overlay />}
         </>
       ) : (
-        <AudioOnlyFace />
+        <AudioOnlyFace persona={persona} />
       )}
       {poppedOut && (
         <span class="chalk-voice-peer-out" data-testid="voice-tile-out" title={`${shownLabel} is showing in its own window`}>
@@ -1344,19 +1358,19 @@ function ExpandedTile({
 }
 
 /**
- * 133-17: the face of a tile without live video. It shows a black background
- * and the audio-only icon. It shows no name, because the label of the tile
- * carries the name. With `overlay`, the face sits over a video surface that
- * has no live video.
+ * 133-17, 152-2: the face of a tile without live video. It shows a black
+ * background and the persona of the person as a white silhouette. It shows no
+ * name, because the label of the tile carries the name. With `overlay`, the
+ * face sits over a video surface that has no live video.
  */
-function AudioOnlyFace({ overlay }: { overlay?: boolean }) {
+function AudioOnlyFace({ persona, overlay }: { persona: string; overlay?: boolean }) {
   return (
     <div
       class={"chalk-voice-avatar chalk-voice-audio-only" + (overlay ? " chalk-voice-avatar--overlay" : "")}
       data-testid="voice-audio-only"
       aria-hidden="true"
     >
-      <AudioOnlyIcon />
+      <PersonaIcon persona={persona} />
     </div>
   );
 }

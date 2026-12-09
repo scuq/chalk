@@ -55,7 +55,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     id: "identity",
     tab: "account",
     title: "identity",
-    keywords: ["username", "display name", "email", "role", "session"],
+    keywords: ["username", "display name", "email", "role", "session", "persona", "camera off"],
   },
   {
     id: "email",

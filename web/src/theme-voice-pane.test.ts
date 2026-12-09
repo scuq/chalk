@@ -100,12 +100,17 @@ test("133-17: audio-only people get a full-size black grid tile with an icon and
   const face = block(".chalk-voice-audio-only");
   assert.match(face, /background:\s*#000/);
   assert.match(face, /color:\s*#fff/);
-  // The icon of a grid tile scales with the tile. The bottom padding keeps the face above the label.
-  const gridFace = block(".chalk-voice-peer--grid .chalk-voice-audio-only");
-  assert.match(gridFace, /padding-bottom:/);
-  assert.match(block(".chalk-voice-peer--grid .chalk-voice-audio-only-icon"), /width:\s*clamp\([^;]*cqi[^;]*\)/);
+  // 152-2: the silhouette fills the tile, like a picture from a camera. It
+  // stands on the bottom edge of the tile, and the label lies over its
+  // shoulders.
+  const icon = block(".chalk-voice-audio-only-icon");
+  assert.match(icon, /position:\s*absolute/);
+  assert.match(icon, /width:\s*100%/);
+  assert.match(icon, /height:\s*9\d%/);
+  assert.match(icon, /bottom:\s*0/);
+  assert.match(block(".chalk-voice-audio-only.chalk-voice-avatar--overlay"), /position:\s*absolute/, "the overlay face still covers the video");
+  assert.doesNotMatch(css, /\.chalk-voice-peer--(grid|big|strip) \.chalk-voice-audio-only-icon/, "no per-tile icon sizes");
   assert.doesNotMatch(css, /chalk-voice-audio-only-name/, "the name is in the label only");
-  assert.ok(css.indexOf(".chalk-voice-peer--grid .chalk-voice-audio-only {") > css.indexOf(".chalk-voice-peer--grid .chalk-voice-avatar {"), "the grid face rule comes after the monogram rule");
   assert.match(block(".chalk-voice-peer--grid"), /aspect-ratio:\s*16 \/ 9/);
   assert.match(block(".chalk-voice-videos"), /grid-template-columns:\s*repeat\(var\(--voice-video-cols/);
   const panel = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceCallPanel.tsx"), "utf8");
@@ -115,7 +120,12 @@ test("133-17: audio-only people get a full-size black grid tile with an icon and
   assert.match(panel, /\(big \|\| grid\) && !pref\?\.muted/, "the volume slider rides grid tiles now");
   assert.doesNotMatch(panel, /chalk-voice-audio-only-name/, "the face shows no name");
   const badges = readFileSync(join(resolve(process.cwd(), "src"), "components", "VoiceBadges.tsx"), "utf8");
-  assert.match(badges, /class="chalk-voice-audio-only-icon"\s+viewBox="0 0 128 128"/);
+  assert.match(badges, /class="chalk-voice-audio-only-icon"\s+viewBox="0 0 128 128"\s+preserveAspectRatio="xMidYMax meet"/);
+  // 152-2: the face draws the persona of the tile's person. The self tile
+  // takes it from me, because the directory omits the caller.
+  assert.match(badges, /export function PersonaIcon\(\{ persona \}/);
+  assert.match(panel, /const persona = tile\.isSelf \? selfPersona : peerPersona;/);
+  assert.match(panel, /<PersonaIcon persona=\{persona\} \/>/);
 });
 
 test("133-10: the scratchpad explains itself when empty and keeps a one-line caption otherwise", async () => {

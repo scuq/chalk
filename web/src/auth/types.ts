@@ -188,6 +188,9 @@ export interface MeResponse {
   // 115-6: the frame around your own picture, "" for none. Optional for
   // the same reason as authV2Enrolled: the synthesized shapes omit it.
   avatarFrame?: string;
+  // 152-2: your own persona, "" for the default. Optional for the same
+  // reason as avatarFrame.
+  persona?: string;
 }
 
 // AuthState is the auth-related slice of AppState. It's spread into
@@ -388,6 +391,8 @@ export type AuthAction =
   | { kind: "auth_verify_email_succeeded"; userID: string; newEmail: string }
   // 115-6: PUT /api/auth/avatar-frame succeeded; patch me without a refetch.
   | { kind: "me_avatar_frame_set"; frame: string }
+  // 152-2: PUT /api/auth/persona succeeded. Patch me without a refetch.
+  | { kind: "me_persona_set"; persona: string }
   | { kind: "auth_verify_email_failed"; code: string; message: string }
   | { kind: "auth_verify_email_dismissed" }
   // InvitesPanel (in-chat) - listing + create + revoke:

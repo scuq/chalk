@@ -498,6 +498,7 @@ import {
 import { lookupUser } from "../auth/users";
 import { refreshDirectory, resetDisplayNames, useDisplayNames } from "../auth/display-names";
 import { setAvatarFrame } from "../auth/avatar-frame-api"; // 115-6
+import { setPersona } from "../auth/persona-api"; // 152-2
 import { DemoStrip } from "./DemoStrip"; // 139-1
 
 function classifyDevice(): "phone" | "tablet" | "desktop" {
@@ -7646,6 +7647,7 @@ export function App() {
                 keyReady={keyStatus[activeChannel.id] === "ready"}
                 showLatency={!!voicePrefs.showLatency}
                 popoutsOnTop={!!voicePrefs.popoutsOnTop} // 118-1
+                selfPersona={state.me?.persona ?? ""} // 152-2
               />
             )}
             <MessageList
@@ -8627,6 +8629,11 @@ export function App() {
           onSetAvatarFrame={async (frame) => {
             const stored = await setAvatarFrame(frame);
             dispatch({ kind: "me_avatar_frame_set", frame: stored });
+          }}
+          // 152-2: one PUT and a local patch, the same as for the frame.
+          onSetPersona={async (persona) => {
+            const stored = await setPersona(persona);
+            dispatch({ kind: "me_persona_set", persona: stored });
           }}
           avatarBusy={avatarBusy}
           chatPrefs={selectChatPrefs(state.prefs)}

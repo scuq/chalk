@@ -1064,6 +1064,8 @@ Rejected:
   `.chalk-voice-cards`, and `.chalk-voice-peer--card` are gone.
   `resolveStageMode` and the mode names are unchanged. `VoiceCallPanel.tsx`,
   `VoiceBadges.tsx`, `theme.css`, and `theme-voice-pane.test.ts`.
+  Phase 152 replaced the fixed `AudioOnlyIcon` with the persona of the user
+  (`PersonaIcon`). See [PHASE-152-PERSONA.md](PHASE-152-PERSONA.md).
   Follow-up before release: the name of a grid tile scales with the tile
   (`clamp` with `7cqi`), and so does the icon. The face has the classes
   `chalk-voice-avatar` and `chalk-voice-audio-only`. The older rule

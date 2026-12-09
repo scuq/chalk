@@ -55,6 +55,8 @@ import { PARKING_HOTKEY_LABEL } from "../parking-hotkey";
 import { NAME_STYLE_CHOICES, type NameStyle } from "../chat/channel-names"; // 106-3
 import { CHANNEL_SORT_CHOICES, type AutoSortMode } from "../chat/roster-order"; // 114-2
 import { AVATAR_FRAMES, normalizeFrame } from "../avatars/frames"; // 115-6
+import { PERSONAS, normalizePersona } from "../avatars/personas"; // 152-2
+import { PersonaIcon } from "./VoiceBadges"; // 152-2
 import { composerHelp, isMacPlatform } from "../chat/composer-keys";
 import { useIsMobile } from "../mobile";
 import { notifySounds } from "../notify";
@@ -115,6 +117,9 @@ interface Props {
   // device pref: the wearer chooses, everyone with flair on sees it. App
   // owns the request and the local patch; the panel shows and asks.
   onSetAvatarFrame?: (frame: string) => Promise<void>;
+  // 152-2: the silhouette that others see on your call tile while your
+  // camera is off. It is an account field, the same as the frame.
+  onSetPersona?: (persona: string) => Promise<void>;
   refreshing?: boolean;
   // 39-1: the running build, for the "about" section. From the welcome
   // frame, so empty until the socket is up.
@@ -281,6 +286,7 @@ export function ProfilePanel({
   onPickAvatar, // 112-2
   onRemoveAvatar,
   onSetAvatarFrame,
+  onSetPersona,
   avatarSet = false,
   avatarBusy = null,
   refreshing,
@@ -368,6 +374,8 @@ export function ProfilePanel({
   // 115-6: the frame picker's in-flight and failure state.
   const [frameBusy, setFrameBusy] = useState(false);
   const [frameError, setFrameError] = useState<string | null>(null);
+  const [personaBusy, setPersonaBusy] = useState(false); // 152-2
+  const [personaError, setPersonaError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string>("");
 
   useEffect(() => {
@@ -665,6 +673,63 @@ export function ProfilePanel({
                     everything else you send — so setting one sends a small
                     copy to each channel you are in, and nobody outside them
                     (the server included) can see it.
+                  </p>
+                </div>
+              )}
+
+              {/* 152-2: the persona. */}
+              {onSetPersona && (
+                <div class="chalk-profile-field">
+                  <span class="chalk-profile-label">camera off</span>
+                  <div
+                    class="chalk-profile-persona-picker"
+                    role="radiogroup"
+                    aria-label="your persona while your camera is off"
+                    data-testid="persona-picker"
+                  >
+                    {PERSONAS.map((p) => {
+                      const current = normalizePersona(me.persona);
+                      return (
+                        <label
+                          key={p.value}
+                          class={`chalk-profile-persona-option ${current === p.value ? "chalk-profile-persona-option--active" : ""}`}
+                          title={p.label}
+                        >
+                          <input
+                            type="radio"
+                            name="persona"
+                            value={p.value}
+                            checked={current === p.value}
+                            disabled={personaBusy}
+                            onChange={() => {
+                              setPersonaBusy(true);
+                              setPersonaError(null);
+                              onSetPersona(p.value)
+                                .catch((err) => {
+                                  setPersonaError(
+                                    err instanceof Error ? err.message : "could not save the persona",
+                                  );
+                                })
+                                .finally(() => setPersonaBusy(false));
+                            }}
+                            data-testid={`persona-option-${p.value}`}
+                          />
+                          <span class="chalk-profile-persona-swatch" aria-hidden="true">
+                            <PersonaIcon persona={p.value} />
+                          </span>
+                          <span class="chalk-profile-persona-name">{p.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {personaError && (
+                    <p class="chalk-auth-error" data-testid="persona-error">
+                      {personaError}
+                    </p>
+                  )}
+                  <p class="chalk-profile-hint">
+                    your tile in a call shows this while your camera is off.
+                    others see a change after they reload or reconnect.
                   </p>
                 </div>
               )}

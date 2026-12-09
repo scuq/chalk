@@ -36,11 +36,13 @@ import { listUserDirectory } from "./users";
 
 export type DisplayNameMap = Record<string, string>;
 export type AvatarFrameMap = Record<string, string>;
+export type PersonaMap = Record<string, string>;
 
 // Module-level, so the components that want the maps and any remount share
 // one directory rather than racing several.
 let cache: DisplayNameMap | null = null;
 let frames: AvatarFrameMap | null = null;
+let personas: PersonaMap | null = null; // 152-2
 let inflight: Promise<DisplayNameMap> | null = null;
 const listeners = new Set<() => void>();
 
@@ -50,13 +52,16 @@ function refresh(): Promise<DisplayNameMap> {
     .then((users) => {
       const map: DisplayNameMap = {};
       const fr: AvatarFrameMap = {};
+      const pe: PersonaMap = {};
       for (const u of users) {
         if (!u.user_id) continue;
         map[u.user_id] = u.display_name ?? "";
         fr[u.user_id] = u.avatar_frame ?? "";
+        pe[u.user_id] = u.persona ?? "";
       }
       cache = map;
       frames = fr;
+      personas = pe;
       for (const fn of listeners) fn();
       return map;
     })
@@ -85,6 +90,7 @@ export function refreshDirectory(): Promise<void> {
 export function resetDisplayNames(): void {
   cache = null;
   frames = null;
+  personas = null;
 }
 
 // useDisplayNames returns the map, empty until it arrives.
@@ -153,4 +159,25 @@ export function useAvatarFrame(userID: string | undefined): string {
     };
   }, [userID]);
   return frame;
+}
+
+// 152-2: personaFor returns the persona of one person from the cache. It
+// returns "" before the directory arrives, and for a person with the default.
+export function personaFor(userID: string | undefined): string {
+  return userID && personas ? (personas[userID] ?? "") : "";
+}
+
+// 152-2: usePersona returns the persona of one person, like useAvatarFrame.
+// It never fetches. It updates the component when the directory arrives.
+export function usePersona(userID: string | undefined): string {
+  const [persona, setPersona] = useState<string>(() => personaFor(userID));
+  useEffect(() => {
+    const fn = () => setPersona(personaFor(userID));
+    fn();
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  }, [userID]);
+  return persona;
 }

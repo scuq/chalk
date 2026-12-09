@@ -1918,6 +1918,14 @@ export function reducer(state: AppState, action: Action): AppState {
         me: state.me ? { ...state.me, avatarFrame: action.frame } : state.me,
       };
 
+    case "me_persona_set":
+      // 152-2: the same local patch as for the frame. The directory omits the
+      // caller, so me.persona is the only place that holds your own persona.
+      return {
+        ...state,
+        me: state.me ? { ...state.me, persona: action.persona } : state.me,
+      };
+
     case "auth_verify_email_failed":
       return {
         ...state,

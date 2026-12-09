@@ -1,3 +1,5 @@
+import { normalizePersona, personaPath } from "../avatars/personas";
+
 // 30-5 badge icons. They live here, not in Sidebar.tsx, so the hover card
 // can import them without a cycle (131-3). Tiny inline SVGs in currentColor
 // so they inherit the theme (the emoji variants 🔇/🎥 fight the green-on-black
@@ -92,23 +94,22 @@ export function ScreenIcon() {
   );
 }
 
-// 133-17: audio only. A filled silhouette of an anonymous agent: a fedora
-// with a hat band and a wide brim, a face with dark glasses, and a coat with
-// lapels. The call tile of a person without video shows it.
-export function AudioOnlyIcon() {
+// 152-2: PersonaIcon draws the persona of a person whose camera is off, as a
+// filled silhouette in currentColor. The figure stands on the bottom edge of
+// its box. The main call stage and the profile picker show it. An unknown or
+// empty name draws the default persona.
+export function PersonaIcon({ persona }: { persona: string }) {
   return (
     <svg
       class="chalk-voice-audio-only-icon"
       viewBox="0 0 128 128"
+      preserveAspectRatio="xMidYMax meet"
       fill="currentColor"
-      fill-rule="evenodd"
-      aria-label="audio only"
+      aria-label="camera off"
       role="img"
+      data-persona={normalizePersona(persona)}
     >
-      <path d="M32 43 L40 17 Q43 11 50 15 L64 21 L78 15 Q85 11 88 17 L96 43Z M36 32 L34 38 Q64 43 94 38 L92 32 Q64 37 36 32Z" />
-      <path d="M13 44 Q64 50 115 44 Q122 48 115 53 Q64 66 13 53 Q6 48 13 44Z" />
-      <path d="M33 59 Q64 65 95 59 L91 78 Q86 91 64 98 Q42 91 37 78Z M39 65 L59 67 L57 76 L44 74Z M69 67 L89 65 L84 74 L71 76Z" />
-      <path d="M10 114 L15 103 L35 85 L64 107 L93 85 L113 103 L118 114Z M35 93 L48 109 L55 109Z M93 93 L80 109 L73 109Z" />
+      <path fill-rule="evenodd" d={personaPath(persona)} />
     </svg>
   );
 }
