@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.3 — 9 December 2026 — A persona on your call tile while your camera is off
 
 ### Added
 - In your profile settings, you can choose the picture that others see on your call tile while your camera is off. You can choose from eight silhouettes, and the picture fills the tile. The default is the agent. Others see a change the next time they connect.
