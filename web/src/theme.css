@@ -217,12 +217,14 @@
   --chalk-s4: 16px;
   --chalk-s5: 24px;
   /* 43-6: the height of the typing line. 43-11: the line is this tall, and
-     its top edge sits half this height above the footer border, so the
-     border runs through its middle. */
+     its top edge sits half this height above the top edge of the composer
+     surface, so that edge runs through its middle. */
   --chalk-typing-h: calc(1.6 * var(--chalk-size-small));
   --chalk-s6: 32px;
   /* 154-1: the width of the fade at each end of the channel header bar. A phone sets it to 0px, which gives a flat bar. */
   --chalk-headfade: 48px;
+  /* 154-2: the height of the fade at the top of the composer surface, from the page color to the raised color. */
+  --chalk-surface-fade: 14px;
   /* 131-1: the call rail column, left of the sidebar while in a call. */
   --chalk-rail-w: 48px;
 
@@ -462,9 +464,9 @@ html {
    The sidebar now spans the footer row, so it is one column.
    align-items: end keeps the composer's buttons on the send button's row
    rather than floating beside the top of the field. On the phone the call
-   bar sits in the footer (135-5). */
+   bar sits in the footer (135-5). 154-2: the footer has no top border. The
+   ::before rule below paints its surface. */
 .chalk-footer {
-  border-top: 1px solid var(--chalk-border);
   padding: var(--chalk-s3) 0 var(--chalk-s4) 0;
   display: grid;
   /* 131-7: one column. The footer spans the main column only, and the
@@ -473,6 +475,33 @@ html {
   align-items: end;
   /* 91-1: anchor for the absolutely-positioned resize handle. */
   position: relative;
+}
+
+/* 154-2: the composer surface. The footer has no horizontal padding, so its
+   own background would stop at the edges of the composer. A background on a
+   wider footer box would move the resize handle (91-1) and the typing line.
+   The ::before layer therefore reaches the sidebar gap on the left and the
+   window edge on the right. It fades from --chalk-bg to --chalk-bg-elev, the
+   raised color of the sidebar. isolation: isolate keeps the layer above the
+   page and below the composer. */
+.chalk-footer {
+  isolation: isolate;
+}
+.chalk-footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--chalk-s3));
+  right: calc(-1 * var(--chalk-s4));
+  background: linear-gradient(to bottom, var(--chalk-bg), var(--chalk-bg-elev) var(--chalk-surface-fade));
+  pointer-events: none;
+}
+/* 154-2: with a thread open, the neighbor on the right is the thread panel
+   across a gap of s3. */
+.chalk-app--thread-open .chalk-footer::before {
+  right: calc(-1 * var(--chalk-s3));
 }
 
 /* 94-1: the footer itself needs it as much as its columns do. It is a grid
@@ -526,9 +555,9 @@ html {
    so a footer that grew and shrank would resize the pane under someone
    reading it. 43-11: the line therefore takes no layout space. It is
    positioned against .chalk-footer, so nothing moves when it shows or
-   hides. It sits on the footer border, at the right edge. The page
-   background under it breaks the border line around the text. The pane
-   padding above the border and the footer padding below it are each
+   hides. 154-2: it sits on the top edge of the composer surface, at the
+   right edge, and its page background straddles the top of the fade. The
+   pane padding above that edge and the footer padding below it are each
    deeper than the half of the line that reaches into them, so the line
    covers neither a message nor the composer. nowrap + ellipsis keep it to
    one row: five handles that wrap to two lines would spill over the feed.
@@ -543,9 +572,9 @@ html {
   right: var(--chalk-s4);
   max-width: calc(100% - 2 * var(--chalk-s4));
   box-sizing: border-box;
-  /* 43-11: top is measured from the top of the footer's padding box, which
-     is under the 1px border. The offset moves the middle of the line to the
-     middle of the border. */
+  /* 43-11: top is measured from the top of the footer's padding box. 154-2:
+     the offset puts the middle of the line on the top edge of the composer
+     surface. */
   top: calc(-0.5px - var(--chalk-typing-h) / 2);
   height: var(--chalk-typing-h);
   line-height: var(--chalk-typing-h);
@@ -560,7 +589,7 @@ html {
 }
 
 /* 43-11: when nobody types, the element is empty. It then shows no
-   padding and no background strip on the border. */
+   padding and no background strip on the composer surface. */
 .chalk-typing:empty {
   display: none;
 }
@@ -2334,10 +2363,10 @@ body.chalk-resizing-y .chalk-composer-resizer {
    Phase 113: day marks — which day am I reading?
    ============================================================ */
 
-/* The same shape as the unread divider (short lead-in, label, rule to the
-   right edge) in the border colour rather than the accent: this is a
-   structural marker, not an event, and it must not compete with "new
-   messages" where the two land on the same row. */
+/* A short vertical bar and an uppercase label, with no line (154-2). The
+   bar uses the dim accent, not the full accent: this is a structural
+   marker, not an event, and it must not compete with "new messages" where
+   the two land on the same row. */
 .chalk-day-divider {
   display: flex;
   align-items: center;
@@ -2374,24 +2403,27 @@ body.chalk-resizing-y .chalk-composer-resizer {
   pointer-events: none;
 }
 
-.chalk-day-divider::before,
-.chalk-day-divider::after {
-  content: "";
-  height: 1px;
-  background: var(--chalk-border);
+/* 154-2: the bar (3px) and the gap fill the marker gutter of a row, so the
+   label starts at the same x as the message times. The gutter is 0px on a
+   touch device, hence max(). */
+.chalk-day-divider {
+  padding-left: max(0px, calc(var(--chalk-msg-gutter) - 3px));
 }
 
 .chalk-day-divider::before {
-  flex: 0 0 var(--chalk-s4);
-}
-.chalk-day-divider::after {
-  flex: 1 1 auto;
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 1.1em;
+  background: var(--chalk-accent-dim);
 }
 
 .chalk-day-divider-label {
   color: var(--chalk-fg-muted);
   font-size: var(--chalk-size-small);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
+  /* 154-2: dayLabel() still returns lowercase text. The case is CSS only. */
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -6804,10 +6836,11 @@ body.chalk-resizing-y .chalk-composer-resizer {
 /* Same vertical rhythm as .chalk-footer so the reply composer sits on the
    same baseline as the channel composer next to it; horizontal padding stays
    s2 to line up with the panel body above. The typing line takes no footer
-   height, so the two footers use the same padding and their border-top
-   lines sit at the same height. */
+   height, so the two footers use the same padding and the tops of their
+   surfaces sit at the same height. 154-2: the panel has no gap to cover, so
+   the gradient of .chalk-footer::before is the background here. */
 .chalk-thread-panel-footer {
-  border-top: 1px solid var(--chalk-border);
+  background: linear-gradient(to bottom, var(--chalk-bg), var(--chalk-bg-elev) var(--chalk-surface-fade));
   padding: var(--chalk-s3) var(--chalk-s2) var(--chalk-s4);
 }
 
@@ -10746,6 +10779,11 @@ body.chalk-resizing-y .chalk-composer-resizer {
     padding: var(--chalk-s1) 0;
   }
 
+  /* 154-2: phone rows have no left padding. The bar sits at the row edge. */
+  .chalk-day-divider {
+    padding-left: 0;
+  }
+
   .chalk-message--no-time {
     grid-template-columns: 1fr;
   }
@@ -10843,6 +10881,13 @@ body.chalk-resizing-y .chalk-composer-resizer {
        on a 374px screen, hanging off the left edge. Stretch is what the
        stacked layout wanted all along. */
     align-items: stretch;
+  }
+
+  /* 154-2: the phone shell padding is s2. */
+  .chalk-footer::before,
+  .chalk-app--thread-open .chalk-footer::before {
+    left: calc(-1 * var(--chalk-s2));
+    right: calc(-1 * var(--chalk-s2));
   }
 
   /* 137-1: the row is one outlined box. The field is full width on top, and

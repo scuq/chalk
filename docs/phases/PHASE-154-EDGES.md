@@ -1,9 +1,9 @@
 # Phase 154 — edges: the desktop layout has no hard edges
 
-This phase removes two hard edges from the desktop layout. The sidebar now reaches the left window edge, and the channel header bar fades out at both ends. This document is the plan and the slice record.
+This phase removes hard edges from the desktop layout. The sidebar now reaches the left window edge, and the channel header bar fades out at both ends. Slice 154-2 removes the horizontal lines in the chat area. This document is the plan and the slice record.
 
-**Status:** built, 154-1. The desktop check is done in the Windows app. The macOS app has not been looked at after the change.
-**Tags:** `#themes` → `tools/where.sh -g themes`
+**Status:** built, 154-1 and 154-2. The desktop check is done in the Windows app. The macOS app has not been looked at after 154-1 or 154-2.
+**Tags:** `#themes` → `tools/where.sh -g themes`, `#daymarks` → `tools/where.sh -g daymarks`
 
 ## The problem
 
@@ -31,6 +31,36 @@ The bar fades to the page color and not to transparent. The bar is sticky. The `
 ## Slices
 
 1. 154-1 (built, client): the sidebar reaches the left window edge, and the channel header bar fades at both ends. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
+2. 154-2 (built, client): the day divider and the composer have no horizontal lines. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
+
+## Slice 154-2: no horizontal lines in the chat area
+
+### The problem
+
+An external design review named two faults. The day markers looked like terminal chapter markers, because a line ran across the chat on each side of the label. The composer looked like a separate strip, because a line ran above it. The review asked for an integrated surface and for no shadows.
+
+### The design
+
+All changes are in `web/src/theme.css`.
+
+- The day divider (`.chalk-day-divider`, phase 113) has no lines. Its `::before` is a bar, 3px wide and 1.1em tall, in `--chalk-accent-dim`. The `::after` rule is deleted. The label is uppercase through `text-transform`, with a letter spacing of 0.12em. `dayLabel()` still returns lowercase text, so `web/src/chat/daymarks.test.ts` still holds. The sticky pinning, the background, the `box-shadow` and the `pointer-events` of 113-2 do not change. The unread divider does not change.
+- The divider has `padding-left: max(0px, calc(var(--chalk-msg-gutter) - 3px))`. The bar and the flex gap fill the marker gutter of a row, so the label starts at the same x as the message times. The row padding on the left is s2 plus `--chalk-msg-gutter`. The gutter is 0px on a touch device, hence `max()`.
+- The phone block sets `padding-left: 0` for the divider, because phone rows have no left padding. The bar sits at the row edge, and the label starts a little right of the time.
+- `.chalk-footer` has no `border-top`. Its `::before` layer paints `linear-gradient(to bottom, var(--chalk-bg), var(--chalk-bg-elev) var(--chalk-surface-fade))`. It is absolute, with `z-index: -1`, and reaches s3 to the left (the gap to the sidebar) and s4 to the right (the shell padding, to the window edge). `isolation: isolate` on the footer keeps the layer above the page and below the composer.
+- With a thread open, the layer ends s3 to the right, because the thread panel is the neighbor across a gap of s3. The phone block sets s2 on both sides, which is the phone shell padding.
+- `.chalk-thread-panel-footer` has no `border-top`. It has the same gradient as its own background, because the panel has no gap to cover.
+- The new root token `--chalk-surface-fade` is 14px and stands next to `--chalk-headfade`. The gradient uses only theme tokens, so each theme, light themes included, gets its own pair of colors. The raised color is the color of the sidebar. No height changes and no shadow is added.
+- The typing line keeps its `--chalk-bg` background. It straddles the top of the fade.
+
+### What was rejected
+
+- A background on the footer box. The footer has no horizontal padding, so the background stops at the edges of the composer.
+- A wider footer box with a negative margin. It moves the resize handle (91-1) and the typing line, which are placed absolutely.
+- A `box-shadow` spread. The review asked for no shadows.
+
+### Status
+
+Built (client). The full verify chain passed. The owner checked the day divider, the composer surface, and the typing line in the Windows app.
 
 ## Manual checks
 
@@ -41,3 +71,10 @@ The check in the Windows app is done. The macOS app is open.
 3. Open a channel and look at the channel name bar. It fades at both ends.
 4. Scroll the feed so that text passes under the bar. No feed text shows through the bar ends.
 5. On a phone, look at the channel header. The bar is flat and has no fade.
+
+Open checks for 154-2. The Windows app check is done.
+
+6. In a light theme, look at the composer. The fade goes from the page color to the raised color, with no dark band.
+7. Open a thread. The composer surface ends at the thread panel gap, and the reply composer has the same fade.
+8. On a phone, look at the day marker and the composer. The bar sits at the row edge, and the fade reaches the screen edges.
+9. On the Mac, look at the day marker and the composer.

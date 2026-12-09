@@ -10,6 +10,12 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- Day markers in a conversation are now an uppercase day name with a small bar beside it. The name lines up with the message times, and no lines run across the chat.
+- The message box now sits on a slightly raised surface that fades in from the page color. The line above it is gone.
+
 ## v0.15.7 — 10 December 2026 — A sidebar to the window edge and a softer channel bar
 
 ### Changed

@@ -181,6 +181,12 @@ sticky — the row scrolls away with its message — so it solves half the probl
   the strip read, and compact mode overrides the token rather than the gap.
   The probe measures strip-bottom against next-row-top in both layouts.
 
+- **154-2 — the look changed.** The two horizontal lines described above are
+  gone. The divider is now a short vertical bar in `--chalk-accent-dim` and an
+  uppercase label (CSS only, so `dayLabel()` is unchanged). The label starts at
+  the same x as the message times. The behavior of 113-1 to 113-4 does not
+  change. See `docs/phases/PHASE-154-EDGES.md`.
+
 ## Left open
 
 - **The label is English and hand-rolled.** Deliberate — it matches
