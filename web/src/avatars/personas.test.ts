@@ -38,13 +38,14 @@ test("the server allowlist is \"\" and then the same personas in the same order"
   assert.deepEqual(server, ["", ...PERSONAS.map((p) => p.value)]);
 });
 
-// 152-2: the path data must match the SVG files. If this test fails, run
+// 152-2: the path data must match the SVG files. A file can have one
+// optional <title> element before the path. If this test fails, run
 // `node tools/render-persona-paths.mjs` from the repo root.
 test("persona-paths.ts matches the SVG files in avatars/personas/", () => {
   const dir = join(resolve(process.cwd(), "src"), "avatars", "personas");
   for (const { value } of PERSONAS) {
     const svg = readFileSync(join(dir, `${value}.svg`), "utf8");
-    const m = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 128 128" fill="currentColor"><path fill-rule="evenodd" d="([^"]+)"\/><\/svg>\s*$/.exec(svg);
+    const m = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 128 128" fill="currentColor">(?:<title>[a-z-]+<\/title>)?<path fill-rule="evenodd" d="([^"]+)"\/><\/svg>\s*$/.exec(svg);
     assert.ok(m, `${value}.svg is not one even-odd path on a 128 viewBox`);
     assert.equal(PERSONA_PATHS[value], m![1], `${value}: persona-paths.ts is stale`);
   }

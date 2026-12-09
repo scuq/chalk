@@ -16,7 +16,13 @@ export type Persona =
   | "agent-triceratops"
   | "indy-male"
   | "indy-female"
-  | "indy-cat";
+  | "indy-cat"
+  | "investigator-male"
+  | "investigator-female"
+  | "hacker-male"
+  | "hacker-female"
+  | "space-officer-male"
+  | "space-officer-female";
 
 export const DEFAULT_PERSONA: Persona = "agent-male";
 
@@ -29,6 +35,12 @@ export const PERSONAS: { value: Persona; label: string }[] = [
   { value: "indy-male", label: "explorer" },
   { value: "indy-female", label: "explorer, female" },
   { value: "indy-cat", label: "explorer cat" },
+  { value: "investigator-male", label: "investigator" },
+  { value: "investigator-female", label: "investigator, female" },
+  { value: "hacker-male", label: "hacker" },
+  { value: "hacker-female", label: "hacker, female" },
+  { value: "space-officer-male", label: "space officer" },
+  { value: "space-officer-female", label: "space officer, female" },
 ];
 
 /** normalizePersona maps anything to a persona this bundle can draw. */

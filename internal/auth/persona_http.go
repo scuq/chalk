@@ -42,6 +42,12 @@ var Personas = []string{
 	"indy-male",
 	"indy-female",
 	"indy-cat",
+	"investigator-male",
+	"investigator-female",
+	"hacker-male",
+	"hacker-female",
+	"space-officer-male",
+	"space-officer-female",
 }
 
 // ValidPersona reports whether v is a persona the server will store.

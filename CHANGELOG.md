@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Added
+- Your call tile while your camera is off has six more picture choices. You can choose an investigator, a hacker, or a space officer, each as a man or a woman.
+
 ## v0.15.3 — 9 December 2026 — A persona on your call tile while your camera is off
 
 ### Added
