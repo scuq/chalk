@@ -4,8 +4,8 @@ A plan for a native Windows app, written in C# on .NET 10, that wraps the chalk 
 It replaces the Electron build (phase 104) on Windows only.
 Phase 138 ([PHASE-138-MACOS.md](PHASE-138-MACOS.md)) did the same for macOS, and this phase follows its design.
 
-**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-4b, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, 151-10, 151-11, 151-12, 151-13, 151-13b, and 151-14 are built. Version v0.15.0 shipped the native app on 8 December 2026. The rehearsal of the update paths is open.**
-One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10, and 138 at 151-4b (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. The owner checked slice 151-3 by hand on 8 December 2026, and a probe closed the last open check (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, and the job `native-windows` ran on GitHub for the release v0.15.0 (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal of the update paths is open (see "Open: rehearsal"). Slice 151-4b measured the sound devices in the virtual machine, and the checks on real hardware are open (see "Result of 151-4b"). Slice 151-11 removed the `win32` code from `desktop/` (see "Result of 151-11"). Slice 151-12 gave the title bar the colors of the theme, and it is not measured on Windows 10 or on real hardware (see "Result of 151-12"). Slices 151-13 and 151-13b added an opt-in compact title bar. They ran in the virtual machine, and the owner accepted them (see "Result of 151-13"). Slice 151-14 made the compact title bar the default, and it ran in the virtual machine (see "Result of 151-14").
+**Status: in progress. Slices 151-1, 151-2, 151-3, 151-3b, 151-4, 151-4b, 151-5, 151-6, 151-6b, 151-6c, 151-6d, 151-6e, 151-7, 151-8, 151-9, 151-10, 151-11, 151-12, 151-13, 151-13b, 151-14, and 151-15 are built. Version v0.15.0 shipped the native app on 8 December 2026. The rehearsal of the update paths is open.**
+One item of the manual checklist of 151-1 is open: a redirect away from the server. The ten app slices build in a Windows 11 ARM64 virtual machine. The tests pass: 90 at 151-6d, 125 at 151-8, and 128 at 151-10, and 138 at 151-4b (8 December 2026). A full signup of a new account ran in the app against a local chalkd. An automated probe checked the bridge, the permissions, and page recovery in slice 151-2. A call with a second account ran in an automated probe (see "Result of 151-2"). Automated probes signed in the existing Windows test account with a password and a TOTP code several times on 8 December 2026. Passkeys are deferred. The owner checked slice 151-3 by hand on 8 December 2026, and a probe closed the last open check (see "Result of 151-3"). The owner checked the server screen of slice 151-3b and accepted it. Slice 151-5 has two checks open by hand (see "Result of 151-5"). Slice 151-4 has three signals not measured on real hardware (see "Result of 151-4"). Slice 151-6b has one check open: the frame rate that a peer receives (see "Result of 151-6b"). The owner checked the frame of slice 151-6c by hand (see "Result of 151-6c"). The owner checked slice 151-6d with a camera tile and a screen share tile (see "Result of 151-6d"). Slice 151-7 ran in the virtual machine, and the job `native-windows` ran on GitHub for the release v0.15.0 (see "Result of 151-7"). Slices 151-8 and 151-9 ran in the virtual machine (see "Result of 151-8" and "Result of 151-9"). Slice 151-10 closed three gaps found by a parity review (see "Result of 151-10"). The rehearsal of the update paths is open (see "Open: rehearsal"). Slice 151-4b measured the sound devices in the virtual machine, and the checks on real hardware are open (see "Result of 151-4b"). Slice 151-11 removed the `win32` code from `desktop/` (see "Result of 151-11"). Slice 151-12 gave the title bar the colors of the theme, and it is not measured on Windows 10 or on real hardware (see "Result of 151-12"). Slices 151-13 and 151-13b added an opt-in compact title bar. They ran in the virtual machine, and the owner accepted them (see "Result of 151-13"). Slice 151-14 made the compact title bar the default, and it ran in the virtual machine (see "Result of 151-14"). Slice 151-15 made the window buttons narrower and gave the compact header the normal header height (see "Result of 151-15").
 **Tag:** `#windows` → `tools/where.sh -g windows` (this file and `windows/`).
 
 Decisions from the owner:
@@ -216,6 +216,7 @@ Slices 151-6b, 151-6d, and 151-6e change only the web client, so they have a bul
 | 151-13 | The shell part of an opt-in compact title bar. With the option on, the main window has no title bar. The shell stores the option, draws a top resize edge, and runs the minimize, maximize, and close requests of the page. | built and measured in the virtual machine, accepted by the owner on 9 December 2026 |
 | 151-13b | The page part of the compact title bar. The chalk header moves the window and holds the three window buttons. The appearance settings get the check box. | built and measured in the virtual machine, accepted by the owner on 9 December 2026. The snap layout menu and the full-width layout check are open |
 | 151-14 | The compact title bar is the default, and the check box turns it off. The page claims the frame only while the chalk header is on screen. | built and measured in the virtual machine on 9 December 2026, Windows 10 and real hardware open |
+| 151-15 | The three window buttons of the compact title bar are 20 px wide, and the compact header has the normal header height. | built and measured in the virtual machine on 10 December 2026, Windows 10, real hardware, and the full-width layout open |
 
 The owner approved this build order on 8 December 2026. The slice numbers do not change.
 
@@ -233,6 +234,7 @@ The owner approved this build order on 8 December 2026. The slice numbers do not
 12. 151-12
 13. 151-13 and 151-13b
 14. 151-14
+15. 151-15
 
 The Electron app has no native sound-device signal either, because both apps use the `devicechange` event of Chromium.
 Slice 151-4b therefore adds a new capability, and parity does not need it.
@@ -829,7 +831,7 @@ Design of the page (151-13b):
   The option is on, the window is not fullscreen, and the layout is not the phone layout.
 - In the phone layout the shell brings the native bar back, and the option stays on.
 - `App.tsx` sets the root attribute `data-win-frame="compact"` and shows `WindowControls` at the end of the header.
-- `web/src/theme.css` makes the header a drag area, gives the clickable parts in it `app-region: no-drag`, and styles the three buttons. Each button is 46 px by 32 px. The close button turns red on hover.
+- `web/src/theme.css` makes the header a drag area, gives the clickable parts in it `app-region: no-drag`, and styles the three buttons. Each button is 20 px by 32 px (46 px by 32 px before 151-15). The close button turns red on hover.
 - `ProfilePanel.tsx` shows the check box only in the Windows app.
 
 Decisions from the owner:
@@ -904,6 +906,39 @@ Open:
 - A check on Windows 10 and on real hardware.
 - The identity setup and admin screens are not checked one by one. They follow the same rule: no header, no claim.
 - The open items of 151-13b stay open.
+
+## Result of 151-15
+
+Status: built and measured in the Windows 11 ARM64 virtual machine at 150% scale on 10 December 2026.
+The web client passes 2268 of 2268 tests.
+Only `web/src/theme.css` changed. The app loads the page from the server, so the shell has no change.
+
+Problem:
+
+- The three window buttons of the compact title bar took 138 px at the right end of the header.
+- The compact header had less padding than the header on the other platforms, so it was lower.
+- The season scene (phase 129) shows in the middle of the header and needs the normal height.
+
+Design:
+
+- `.chalk-window-control` is 20 px wide, with 5 px on each side of the 10 px glyph. The height stays 32 px. The three buttons take 60 px.
+- The owner tried two other sizes first. A size of 28 px by 28 px left too much gap between the buttons. A size of 20 px by 24 px sat too low.
+- The owner accepted the smaller click target.
+- `.chalk-window-controls` has a margin of `--chalk-s2` to the left, so the gap to the user menu is 8 px and not 12 px.
+- The rule for `.chalk-header` in the compact frame no longer sets `padding-top` and `padding-bottom`. The header has the normal padding, as in the macOS app and in the browser.
+- The buttons sit at the vertical center of the taller header.
+- The hover colors, the red close hover, the glyphs, and the negative right margin that reaches the window edge do not change.
+- The 4 px resize edge of the shell does not change.
+
+Measured in the virtual machine:
+
+- The owner ran the app with the Christmas season scene in the header and accepted the result.
+
+Open:
+
+- A check on Windows 10 and on real hardware.
+- A check in the full-width layout.
+- The snap layout menu on the maximize button stays open, as in 151-13b.
 
 ## Result of 151-8
 
@@ -1086,10 +1121,10 @@ Open: the rehearsal of the update paths with a real release on GitHub. The first
 ## Paperwork
 
 - `docs/tags.md` has the line `#windows` for phase 151.
-- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-14 are built.
+- `docs/phase-log.md` has the in-progress row for phase 151. It says that slices 151-1 to 151-15 are built.
 - `docs/open-items.md` lists phase 151 under "Next candidates".
 - `docs/phases/PHASE-138-MACOS.md` now says that Electron stays for Linux, and that phase 151 replaces it on Windows.
-- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added. Slice 151-4b has two entries: one fixed and one added. Slice 151-11 has none, because users see no change. Slice 151-12 has one entry under Added. Slices 151-13 and 151-13b have one entry under Added. Slice 151-14 has two entries: one changed and one fixed.
+- `CHANGELOG.md` has one entry for the native app, from slice 151-7. Slice 151-9 changed that entry: the app updates itself and takes over the server list. Slice 151-8 has none. Slice 151-6b has one entry, because the web client changed. Slice 151-6c has none. Slice 151-6d has one entry, because the web client changed. Slice 151-6e has two entries: one added and one fixed. Slice 151-10 has four entries under Added. Slice 151-4b has two entries: one fixed and one added. Slice 151-11 has none, because users see no change. Slice 151-12 has one entry under Added. Slices 151-13 and 151-13b have one entry under Added. Slice 151-14 has two entries: one changed and one fixed. Slice 151-15 has one entry under Changed.
 - Slice 151-4b gave `docs/phases/PHASE-122-MICSWAP.md` and its entry in `docs/open-items.md` the Windows test result.
 
 ## Verification

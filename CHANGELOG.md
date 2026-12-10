@@ -10,11 +10,12 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.8 — 10 December 2026 — Calmer chat lines and a tighter Windows title bar
 
 ### Changed
 - Day markers in a conversation are now an uppercase day name with a small bar beside it. The name lines up with the message times, and no lines run across the chat.
 - The message box now sits on a slightly raised surface that fades in from the page color. The line above it is gone.
+- In the Windows app, the minimize, maximize, and close buttons are narrower and sit close together at the right edge. The header now has the same height as on the other platforms, so the seasonal scene has room.
 
 ## v0.15.7 — 10 December 2026 — A sidebar to the window edge and a softer channel bar
 

@@ -14400,11 +14400,10 @@ html[data-flair-rest][data-flair-banner]
 :root[data-win-frame="compact"] .chalk-header {
   -webkit-app-region: drag;
   app-region: drag;
-  /* The header is the top row of the window, so it keeps only a small padding.
+  /* 151-15: The header keeps its normal padding. The bar has the same height as
+     on the other platforms, and the season scene (129) has room in the header.
      The shell keeps a 4 px resize edge above it. */
   align-items: center;
-  padding-top: var(--chalk-s1);
-  padding-bottom: var(--chalk-s1);
 }
 
 :root[data-win-frame="compact"] .chalk-header button,
@@ -14417,13 +14416,14 @@ html[data-flair-rest][data-flair-banner]
 }
 
 /* 151-13b: the three window buttons at the right end of the header.
-   They reach the right edge of the window through the side padding of .chalk-app,
-   and have the size of the buttons of a Windows title bar. */
+   They reach the right edge of the window through the side padding of .chalk-app.
+   151-15: Each button is 20 px wide, so the three take little room. The glyph
+   is 10 px wide, with 5 px on each side. */
 .chalk-window-controls {
   display: inline-flex;
   align-items: center;
   align-self: stretch;
-  margin-left: var(--chalk-s3);
+  margin-left: var(--chalk-s2);
   margin-right: calc(-1 * var(--chalk-s4));
 }
 
@@ -14431,7 +14431,7 @@ html[data-flair-rest][data-flair-banner]
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
+  width: 20px;
   height: 32px;
   padding: 0;
   border: none;
