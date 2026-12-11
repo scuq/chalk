@@ -526,6 +526,10 @@ if (VOICE) {
       await A.locator("[data-testid='voice-layout-toggle']").click();
       await A.waitForTimeout(800);
       await A.screenshot({ path: OUT + 'vs-all-cams.png' });
+      await A.locator('.chalk-voice-peer--grid:not(.chalk-voice-peer--self)').first().hover().catch((e) => log('hover', e));
+      await A.waitForTimeout(300);
+      await A.screenshot({ path: OUT + 'vs-all-cams-hover.png' });
+      await A.mouse.move(0, 0);
       await toPhone(A, 760, 'lounge');
       await A.screenshot({ path: OUT + 'vs-all-cams-phone.png' });
       await A.setViewportSize({ width: 1280, height: 800 });
