@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.9 — 11 December 2026 — Compact call tile bars and the camera-off picture mid-call
 
 ### Fixed
 - In a call, when another person turns their camera off, you now see their picture for the camera-off state. Before, you saw a black tile until you reloaded the page.
