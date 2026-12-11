@@ -223,7 +223,7 @@
   --chalk-s6: 32px;
   /* 154-1: the width of the fade at each end of the channel header bar. A phone sets it to 0px, which gives a flat bar. */
   --chalk-headfade: 48px;
-  /* 154-2: the height of the fade at the top of the composer surface, from the page color to the raised color. */
+  /* 154-2: the height of the fade at the top of the composer surface, from the page color to the raised color. 154-3: the call panel uses the same height at both ends. */
   --chalk-surface-fade: 14px;
   /* 131-1: the call rail column, left of the sidebar while in a call. */
   --chalk-rail-w: 48px;
@@ -8124,12 +8124,17 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 /* ---- Phase 30 (30-5): Discord-style call panel -------------------------- */
 
+/* 154-3: The panel has no border and no radius, because the call tiles have their own borders. Its background is the raised surface of the 154-2 composer. It fades in at the top and out at the bottom, because chat follows below it. */
 .chalk-voice-panel {
-  border: 1px solid var(--chalk-border);
   padding: var(--chalk-s3);
   margin-bottom: var(--chalk-s3);
-  background: var(--chalk-bg-elev);
-  border-radius: var(--chalk-radius-lg);
+  background: linear-gradient(
+    to bottom,
+    var(--chalk-bg),
+    var(--chalk-bg-elev) var(--chalk-surface-fade),
+    var(--chalk-bg-elev) calc(100% - var(--chalk-surface-fade)),
+    var(--chalk-bg)
+  );
 }
 
 .chalk-voice-lobby {

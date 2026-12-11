@@ -142,7 +142,7 @@ as-built rather than a contemporaneous plan.
 | 151 | windows: a native C# app to replace the Electron build on Windows *(in progress, 151-1 to 151-15 built, with 151-3b, 151-4b, 151-6b, 151-6c, 151-6d, and 151-6e, v0.15.0 shipped, checklist and rehearsal open)* | [PHASE-151-WINDOWS.md](phases/PHASE-151-WINDOWS.md) |
 | 152 | persona — a silhouette on your call tile while your camera is off *(built, 152-1 and 152-2 in v0.15.3, 152-3 in v0.15.4, 152-4 not yet released, visual check open)* | [PHASE-152-PERSONA.md](phases/PHASE-152-PERSONA.md) |
 | 153 | mediabox — pictures, videos, and GIFs in the feed take their final size before the bytes arrive, and a portrait video leaves no empty area *(in progress, 153-1 to 153-5 built, device checks open)* | [PHASE-153-MEDIABOX.md](phases/PHASE-153-MEDIABOX.md) |
-| 154 | edges — on the desktop, the sidebar reaches the left window edge, and the channel header bar fades out at both ends, and the day markers and the composer have no horizontal lines *(built, 154-1 and 154-2, Windows app checked, macOS app not checked)* | [PHASE-154-EDGES.md](phases/PHASE-154-EDGES.md) |
+| 154 | edges — on the desktop, the sidebar reaches the left window edge, and the channel header bar fades out at both ends, and the day markers and the composer have no horizontal lines, and the call panel has no outer border and fades at both ends *(built, 154-1 to 154-3, not released; Windows app checked for 154-1 and 154-2, macOS app not checked)* | [PHASE-154-EDGES.md](phases/PHASE-154-EDGES.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

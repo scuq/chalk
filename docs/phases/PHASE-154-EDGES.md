@@ -1,8 +1,8 @@
 # Phase 154 — edges: the desktop layout has no hard edges
 
-This phase removes hard edges from the desktop layout. The sidebar now reaches the left window edge, and the channel header bar fades out at both ends. Slice 154-2 removes the horizontal lines in the chat area. This document is the plan and the slice record.
+This phase removes hard edges from the desktop layout. The sidebar now reaches the left window edge, and the channel header bar fades out at both ends. Slice 154-2 removes the horizontal lines in the chat area. Slice 154-3 removes the outer border of the call panel. This document is the plan and the slice record.
 
-**Status:** built, 154-1 and 154-2. The desktop check is done in the Windows app. The macOS app has not been looked at after 154-1 or 154-2.
+**Status:** built, 154-1, 154-2, and 154-3. Not released. The desktop check for 154-1 and 154-2 is done in the Windows app. The macOS app has not been looked at after 154-1 or 154-2. The owner has not viewed 154-3. The agent took and looked at the automated interface-sweep screenshots of a voice room with two people, in the dark and light themes.
 **Tags:** `#themes` → `tools/where.sh -g themes`, `#daymarks` → `tools/where.sh -g daymarks`
 
 ## The problem
@@ -33,6 +33,8 @@ The bar fades to the page color and not to transparent. The bar is sticky. The `
 1. 154-1 (built, client): the sidebar reaches the left window edge, and the channel header bar fades at both ends. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
 2. 154-2 (built, client): the day divider and the composer have no horizontal lines. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
 
+3. 154-3 (built, client): the call panel has no border and no radius, and fades at both ends. The code is in `web/src/theme.css`. The agent looked at the interface-sweep screenshots in the dark and light themes. The owner check is open.
+
 ## Slice 154-2: no horizontal lines in the chat area
 
 ### The problem
@@ -62,6 +64,31 @@ All changes are in `web/src/theme.css`.
 
 Built (client). The full verify chain passed. The owner checked the day divider, the composer surface, and the typing line in the Windows app.
 
+## Slice 154-3: the call panel has one border level
+
+### The problem
+
+The call panel (`.chalk-voice-panel`) is the box around the call tiles, the scratchpad caption bar, and the call error line. It had a 1px border, a rounded corner, and a flat `--chalk-bg-elev` background. The call tiles have their own borders. So each tile showed two borders, one from the panel and one from the tile.
+
+### The design
+
+All changes are in `web/src/theme.css`. The test is the last test in `web/src/theme-voice-pane.test.ts`.
+
+- `.chalk-voice-panel` has no `border` and no `border-radius`. The call tiles keep their own borders.
+- The background is a vertical `linear-gradient`. It goes from `--chalk-bg` to `--chalk-bg-elev` over `--chalk-surface-fade` at the top. It goes back to `--chalk-bg` over the same height at the bottom.
+- This is the raised surface of the 154-2 composer. The composer fades only at its top, because it sits at the bottom of the window. The panel fades at both ends, because chat follows below it.
+- The comment on `--chalk-surface-fade` now names the call panel.
+- The direct message call view uses the same panel, so it has the same change.
+
+### What was rejected
+
+- Keep the border and remove only the radius. Two lines still run around each tile.
+- A fade at the top only, like the composer. The bottom edge of the panel then makes a hard edge against the chat.
+
+### Status
+
+Built (client). The owner has not viewed the result. The agent took the voice screenshots of the interface sweep, in the dark and light themes, with two people in the voice room, and looked at them. The owner check of a voice room and a direct message call in both themes is open.
+
 ## Manual checks
 
 The check in the Windows app is done. The macOS app is open.
@@ -78,3 +105,9 @@ Open checks for 154-2. The Windows app check is done.
 7. Open a thread. The composer surface ends at the thread panel gap, and the reply composer has the same fade.
 8. On a phone, look at the day marker and the composer. The bar sits at the row edge, and the fade reaches the screen edges.
 9. On the Mac, look at the day marker and the composer.
+
+Open checks for 154-3. The owner has not done them. Only the automated screenshots are checked.
+
+10. In the dark theme and in a light theme, open a voice room and join the call. The panel has no outline, and each call tile has one border.
+11. Look at the top and bottom of the panel. Both ends fade to the page color, with no hard edge.
+12. Start a call in a direct message. The call view has the same panel look.

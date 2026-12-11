@@ -174,3 +174,10 @@ test("155-1: a grid tile label is one row, and the volume slider shows on hover 
   assert.match(block(".chalk-voice-peer--grid .chalk-voice-volume"), /order:\s*1/);
   assert.match(css, /@media \(hover: hover\) \{\s*\.chalk-voice-peer--grid:not\(:hover\):not\(:focus-within\) \.chalk-voice-volume \{\s*display:\s*none/);
 });
+
+test("154-3: the call panel has no outer border, only a raised surface that fades in at both ends", () => {
+  const panel = block(".chalk-voice-panel");
+  assert.doesNotMatch(panel, /border:/);
+  assert.match(panel, /linear-gradient\(\s*to bottom,\s*var\(--chalk-bg\),\s*var\(--chalk-bg-elev\) var\(--chalk-surface-fade\)/);
+  assert.match(panel, /calc\(100% - var\(--chalk-surface-fade\)\),\s*var\(--chalk-bg\)\s*\)/);
+});
