@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- On the call tiles of other people, the dark bar at the bottom is now one row, like your own tile. The mute button sits beside the name, and the volume slider shows when you point at the tile or move the focus into it. On a touch screen the slider stays visible.
+
 ## v0.15.8 — 10 December 2026 — Calmer chat lines and a tighter Windows title bar
 
 ### Changed

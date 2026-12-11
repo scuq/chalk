@@ -8467,19 +8467,31 @@ body.chalk-resizing-y .chalk-composer-resizer {
 }
 
 /* 133-17: the volume slider sits on grid tiles too, because an all-audio call
-   has no spotlight, and the spotlight needs live video. The label wraps, and
-   the slider has a row of its own. */
+   has no spotlight, and the spotlight needs live video.
+   155-1: The mute-for-me button and the screen-share buttons sit in the name
+   row, and the first button moves to the right edge. The slider has a row of
+   its own at the end of the label. If the device has hover, the slider shows
+   only when the pointer is over the tile or focus is inside the tile. A touch
+   device always shows the slider. */
 .chalk-voice-peer--grid .chalk-voice-peer-label {
   flex-wrap: wrap;
 }
 .chalk-voice-peer--grid .chalk-voice-peer-audio {
-  flex-basis: 100%;
-  margin-left: 0;
+  display: contents;
+}
+.chalk-voice-peer--grid .chalk-voice-peer-audio > button:first-of-type {
+  margin-left: auto;
 }
 .chalk-voice-peer--grid .chalk-voice-volume {
-  flex: 1 1 auto;
+  order: 1;
+  flex: 1 0 100%;
   width: auto;
   min-width: 0;
+}
+@media (hover: hover) {
+  .chalk-voice-peer--grid:not(:hover):not(:focus-within) .chalk-voice-volume {
+    display: none;
+  }
 }
 
 .chalk-voice-peer--grid:hover {

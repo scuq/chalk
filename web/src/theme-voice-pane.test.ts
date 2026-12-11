@@ -166,3 +166,11 @@ test("133-12: a tile under 220px hides its pop-out and mute-for-me buttons, so t
   assert.match(block(".chalk-voice-peer--grid"), /container-type:\s*inline-size/);
   assert.match(css, /@container \(max-width: 220px\) \{\s*\.chalk-voice-peer--grid \.chalk-voice-popout,\s*\.chalk-voice-peer--grid \.chalk-voice-localmute \{\s*display:\s*none/);
 });
+
+test("155-1: a grid tile label is one row, and the volume slider shows on hover or focus", () => {
+  assert.match(block(".chalk-voice-peer--grid .chalk-voice-peer-audio"), /display:\s*contents/);
+  assert.doesNotMatch(block(".chalk-voice-peer--grid .chalk-voice-peer-audio"), /flex-basis:\s*100%/);
+  assert.match(block(".chalk-voice-peer--grid .chalk-voice-peer-audio > button:first-of-type"), /margin-left:\s*auto/);
+  assert.match(block(".chalk-voice-peer--grid .chalk-voice-volume"), /order:\s*1/);
+  assert.match(css, /@media \(hover: hover\) \{\s*\.chalk-voice-peer--grid:not\(:hover\):not\(:focus-within\) \.chalk-voice-volume \{\s*display:\s*none/);
+});
