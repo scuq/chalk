@@ -2,7 +2,7 @@
 
 This phase removes hard edges from the desktop layout. The sidebar now reaches the left window edge, and the channel header bar fades out at both ends. Slice 154-2 removes the horizontal lines in the chat area. Slice 154-3 removes the outer border of the call panel. This document is the plan and the slice record.
 
-**Status:** built, 154-1, 154-2, and 154-3. Not released. The desktop check for 154-1 and 154-2 is done in the Windows app. The macOS app has not been looked at after 154-1 or 154-2. The owner has not viewed 154-3. The agent took and looked at the automated interface-sweep screenshots of a voice room with two people, in the dark and light themes.
+**Status:** built, 154-1, 154-2, and 154-3. 154-1 shipped in v0.15.7 and 154-2 in v0.15.8 (both 10 December 2026). 154-3 ships in v0.15.10 (11 December 2026). The desktop check for 154-1 and 154-2 is done in the Windows app. The macOS app has not been looked at after 154-1 or 154-2. The owner viewed the interface-sweep screenshots of 154-3 (a voice room with two people, dark and light themes) and approved them. The check of a DM call and the check in the macOS app are open.
 **Tags:** `#themes` → `tools/where.sh -g themes`, `#daymarks` → `tools/where.sh -g daymarks`
 
 ## The problem
@@ -30,10 +30,10 @@ The bar fades to the page color and not to transparent. The bar is sticky. The `
 
 ## Slices
 
-1. 154-1 (built, client): the sidebar reaches the left window edge, and the channel header bar fades at both ends. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
-2. 154-2 (built, client): the day divider and the composer have no horizontal lines. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it.
+1. 154-1 (built, client): the sidebar reaches the left window edge, and the channel header bar fades at both ends. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it. It shipped in v0.15.7.
+2. 154-2 (built, client): the day divider and the composer have no horizontal lines. The code is in `web/src/theme.css`. The owner viewed the result in the Windows app and approved it. It shipped in v0.15.8.
 
-3. 154-3 (built, client): the call panel has no border and no radius, and fades at both ends. The code is in `web/src/theme.css`. The agent looked at the interface-sweep screenshots in the dark and light themes. The owner check is open.
+3. 154-3 (built, client): the call panel has no border and no radius, and fades at both ends. The code is in `web/src/theme.css`. The owner viewed the interface-sweep screenshots in the dark and light themes and approved them. The check of a DM call is open. It ships in v0.15.10.
 
 ## Slice 154-2: no horizontal lines in the chat area
 
@@ -87,7 +87,7 @@ All changes are in `web/src/theme.css`. The test is the last test in `web/src/th
 
 ### Status
 
-Built (client). The owner has not viewed the result. The agent took the voice screenshots of the interface sweep, in the dark and light themes, with two people in the voice room, and looked at them. The owner check of a voice room and a direct message call in both themes is open.
+Built (client). The owner viewed the voice screenshots of the interface sweep, in the dark and light themes, with two people in the voice room, and approved them. The live check of a direct message call, and the check in the macOS app, are open. 154-3 ships in v0.15.10 (11 December 2026).
 
 ## Manual checks
 
@@ -106,7 +106,7 @@ Open checks for 154-2. The Windows app check is done.
 8. On a phone, look at the day marker and the composer. The bar sits at the row edge, and the fade reaches the screen edges.
 9. On the Mac, look at the day marker and the composer.
 
-Open checks for 154-3. The owner has not done them. Only the automated screenshots are checked.
+Open checks for 154-3. The owner approved the voice room screenshots. The live check of a DM call (check 12) and the check in the macOS app stay open.
 
 10. In the dark theme and in a light theme, open a voice room and join the call. The panel has no outline, and each call tile has one border.
 11. Look at the top and bottom of the panel. Both ends fade to the page color, with no hard edge.

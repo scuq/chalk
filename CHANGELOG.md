@@ -10,12 +10,10 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.10 — 11 December 2026 — A call panel without an outline
 
 ### Changed
 - The call panel in a voice room and in a direct message call has no outline now. Before, the panel and each call tile had a border, so you saw two lines around each tile. The panel now fades in at the top and out at the bottom. The call tiles keep their own borders.
-
----
 
 ## v0.15.9 — 11 December 2026 — Compact call tile bars and the camera-off picture mid-call
 
