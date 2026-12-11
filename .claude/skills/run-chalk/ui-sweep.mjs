@@ -52,6 +52,12 @@
 //                   one line for each step on standard output. A line shows
 //                   ok or CLIPPED for each of four viewport sizes. CLIPPED
 //                   means that a tile goes past the stage edge.
+//                   After the all-cams step, the sweep screenshots a hovered
+//                   remote tile (vs-all-cams-hover.png). Then bob turns his
+//                   camera off and on again. For each state, the sweep prints
+//                   a line "bob cam off" or "bob cam on" with the face or
+//                   video result of each remote tile, and writes
+//                   vs-bob-cam-off.png and vs-bob-cam-on.png.
 //                   Use --users=5 to get three or more cameras.
 //   --groups        After general, random, and quiet, create six channels in
 //                   channel groups: frontend and backend in "dev", tracks in
@@ -530,6 +536,15 @@ if (VOICE) {
       await A.waitForTimeout(300);
       await A.screenshot({ path: OUT + 'vs-all-cams-hover.png' });
       await A.mouse.move(0, 0);
+      const faces = () => A.evaluate(() => [...document.querySelectorAll('.chalk-voice-peer--grid:not(.chalk-voice-peer--self)')].map((e) => (e.querySelector('.chalk-voice-peer-name')?.textContent ?? '?') + '=' + (e.querySelector('.chalk-voice-audio-only') ? 'face' : 'video')).join(','));
+      await B.locator("[data-testid='call-rail-cam']").click().catch((e) => log('B cam off', e));
+      await A.waitForTimeout(3000);
+      console.log('bob cam off  ', await faces());
+      await A.screenshot({ path: OUT + 'vs-bob-cam-off.png' });
+      await B.locator("[data-testid='call-rail-cam']").click().catch((e) => log('B cam on', e));
+      await A.waitForTimeout(4000);
+      console.log('bob cam on   ', await faces());
+      await A.screenshot({ path: OUT + 'vs-bob-cam-on.png' });
       await toPhone(A, 760, 'lounge');
       await A.screenshot({ path: OUT + 'vs-all-cams-phone.png' });
       await A.setViewportSize({ width: 1280, height: 800 });

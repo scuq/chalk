@@ -120,12 +120,22 @@ test("camera off gives no live video, for self and for a peer", () => {
     camOn: true,
     tiles: { "bob:d1": remote("bob", "d1", fakeStream([{}])) },
   });
-  tiles = railTiles(on, roster, "me", "d1");
+  tiles = railTiles(on, [part("me"), part("bob", "d1", { videoOn: true })], "me", "d1");
   assert.equal(tiles[0].hasLiveVideo, true);
   assert.equal(tiles[1].hasLiveVideo, true);
   // camOn is the switch for self: a live track with the camera off stays dark.
   tiles = railTiles({ ...on, camOn: false }, roster, "me", "d1");
   assert.equal(tiles[0].hasLiveVideo, false);
+});
+
+test("152-4: a peer who turns the camera off mid-call gets the face, though the track stays live", () => {
+  const snap = snapOf({ tiles: { "bob:d1": remote("bob", "d1", fakeStream([{}])) } });
+  let tiles = railTiles(snap, [part("me"), part("bob", "d1", { videoOn: true })], "me", "d1");
+  assert.equal(tiles[1].hasLiveVideo, true);
+  tiles = railTiles(snap, [part("me"), part("bob", "d1", { videoOn: false })], "me", "d1");
+  assert.equal(tiles[1].hasLiveVideo, false, "the sender keeps a live black track; the roster flag decides");
+  tiles = railTiles(snap, [part("me"), part("bob", "d1", { videoOn: true })], "me", "d1");
+  assert.equal(tiles[1].hasLiveVideo, true, "the camera comes back without a reload");
 });
 
 test("the stage builds its tiles with railTiles and keeps no copy of its own", async () => {

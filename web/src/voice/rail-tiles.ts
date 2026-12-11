@@ -73,13 +73,16 @@ export function railTiles(
     if (seen.has(key)) continue;
     seen.add(key);
     const t = snap.tiles[key];
+    // 152-4: A sender with the camera off keeps its video track live, and the
+    // track sends black. The roster flag `videoOn` and a live track must both
+    // be true before the tile shows video. If not, the tile shows the persona.
     out.push({
       key,
       userID: p.userID,
       deviceID: p.deviceID,
       isSelf: false,
       stream: t?.stream ?? null,
-      hasLiveVideo: !!t && liveVideo(t.stream, false),
+      hasLiveVideo: !!t && p.videoOn && liveVideo(t.stream, false),
       isScreen: false,
       hasAudio: false,
       connState: t?.connState ?? "connecting",

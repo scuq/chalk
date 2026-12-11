@@ -12,6 +12,9 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Fixed
+- In a call, when another person turns their camera off, you now see their picture for the camera-off state. Before, you saw a black tile until you reloaded the page.
+
 ### Changed
 - On the call tiles of other people, the dark bar at the bottom is now one row, like your own tile. The mute button sits beside the name, and the volume slider shows when you point at the tile or move the focus into it. On a touch screen the slider stays visible.
 

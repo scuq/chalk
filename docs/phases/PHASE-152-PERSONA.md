@@ -1,9 +1,9 @@
 # Phase 152 — persona: a silhouette for your call tile while your camera is off
 
 This phase lets a user choose the silhouette that other people see on their call tile while their camera is off.
-There are 14 silhouettes. Slices 152-1 and 152-2 shipped in v0.15.3. Slice 152-3 ships in v0.15.4. This document is the plan and the record of the slices.
+There are 14 silhouettes. Slices 152-1 and 152-2 shipped in v0.15.3. Slice 152-3 ships in v0.15.4. Slice 152-4 is built and not yet released. This document is the plan and the record of the slices.
 
-**Status:** built, three slices. Slices 152-1 and 152-2 shipped in v0.15.3 (9 December 2026). Slice 152-3 ships in v0.15.4 (9 December 2026). A visual check by the owner is open.
+**Status:** built, four slices. Slices 152-1 and 152-2 shipped in v0.15.3 (9 December 2026). Slice 152-3 ships in v0.15.4 (9 December 2026). Slice 152-4 is not yet released. A visual check by the owner is open, and one item is open (see "Open items").
 **Tags:** `#persona` → `tools/where.sh -g persona`
 
 ## The problem
@@ -56,6 +56,8 @@ The server stores a name, and the client draws the silhouette. The server never 
 2. 152-2 (shipped in v0.15.3, client): the SVG files, the tool `tools/render-persona-paths.mjs`, the picker, and the tile. Tests: `web/src/avatars/personas.test.ts`, `web/src/auth/display-names.test.ts`, and `web/src/theme-voice-pane.test.ts`.
 3. 152-3 (ships in v0.15.4, client and server): six more personas. See "Slice 152-3".
 
+4. 152-4 (built, client): a remote tile shows the persona when the sender turns the camera off mid-call. See "Slice 152-4".
+
 ### Slice 152-3: six more personas
 
 Slice 152-3 adds six personas that are sci-fi figures. The user supplied them as SVG files.
@@ -67,6 +69,27 @@ Slice 152-3 adds six personas that are sci-fi figures. The user supplied them as
 - The schema does not change, because the column holds a name of 24 characters at most. The default persona is still `agent-male`.
 - Decision by the user: the ids and labels are generic. The files came with the names of characters. The user chose generic names, so the picker, the API, and the page markup do not carry them.
 
+### Slice 152-4: camera off in a call shows the persona
+
+Problem: when a remote person turned the camera off during a call, the other people saw a black tile and not the persona. A reload on the viewing side fixed it.
+
+The sender keeps the published video track live when the camera goes off. The track is a canvas capture that paints black. The device is released, but the track is not removed or replaced. On the viewer, the track stays `readyState` "live". The viewer chose video or persona from `readyState` only.
+
+Fix: in the roster branch of `railTiles` (`web/src/voice/rail-tiles.ts`), a remote camera tile shows video only if the roster flag `videoOn` is true and the track is live. The roster already carried this flag for every participant, and the client showed it only as a small camera flag. Media that has no roster entry yet keeps the track-only check, because no flag is known yet. The tile of the caller is unchanged and still uses `camOn`.
+
+Tests: `web/src/voice/rail-tiles.test.ts`. The test "camera off gives no live video" now passes `videoOn: true` for the "on" case. The new test "152-4: a peer who turns the camera off mid-call gets the face, though the track stays live" covers the bug.
+
+Browser check: the voice sweep of `.claude/skills/run-chalk/ui-sweep.mjs` has two new steps after all-cams. Bob turns the camera off and then on. With the fix, the tile of bob shows the persona after off and video after on, with no reload.
+
+Rejected:
+
+- Change the sender to `replaceTrack(null)` or remove the track. This needs a new negotiation, and older clients would still send black.
+- Listen for the `mute` event of the track. Chrome does not fire it for a black canvas.
+
+## Open items
+
+- A person changes their persona during a call. The others see the new persona only after their websocket reconnects or after a reload. The user directory has no push, and `App.tsx` calls `refreshDirectory` on connect only. Slice 152-4 does not fix this.
+
 ## Manual checklist (open)
 
 1. The owner looks at the stage tile of a person with the camera off. Check that the silhouette fills the tile, stands on the bottom edge, and has the label over its shoulders.
@@ -74,3 +97,4 @@ Slice 152-3 adds six personas that are sci-fi figures. The user supplied them as
 3. With two accounts in one call, one account chooses another persona. The other account sees the change after a reload or a reconnect.
 4. On the call rail and the phone call sheet, the tile still shows the picture or the letter.
 5. The dev database holds one throwaway user from the first run of `TestUsersUpdatePersona`. Delete it. The test now deletes its own user.
+6. With two accounts in one call, one account turns the camera off and on. The other account sees the persona, then the video, with no reload.

@@ -52,8 +52,10 @@ The voice sweep does these steps:
 2. Screenshot the speaking highlight from bob's view.
 3. Send a scratchpad note.
 4. Turn on one, two, three, and then all cameras, and then force the tiles grid. Measure each step at 1280x800, 1229x790, 1229x700, and 1440x900.
-5. Start a screen share and screenshot it from both views.
-6. Screenshot bob's phone view.
+5. Screenshot a hovered remote tile (`vs-all-cams-hover.png`).
+6. Turn bob's camera off and then on. Print the `bob cam off` and `bob cam on` lines, which show `face` or `video` for each remote tile. Screenshot both states (`vs-bob-cam-off.png`, `vs-bob-cam-on.png`).
+7. Start a screen share and screenshot it from both views.
+8. Screenshot bob's phone view.
 
 Use `--users=5` to cover three or more cameras.
 
