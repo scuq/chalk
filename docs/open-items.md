@@ -592,6 +592,12 @@ is a history layer, and the sidebar and the sheet call the same handlers.
   effect on the phone list, which sorts by newest activity. The channel header
   image has a desktop dialog as its editor. The nick colour of a friend is in
   the friend-row menu of the sidebar.
+- **The 156 device checks are open.** The live probe used an iPhone 14 and a
+  Pixel 7 emulation with touch holds sent through CDP. Not tested on a real
+  iPhone (Safari) or a real Android phone (Chrome): a long press near the
+  bottom opens the sheet, no accidental delete, a tap right after it opens
+  does nothing, a hold on a reaction opens the reactors sheet, iOS shows no
+  text callout, and Android shows no second menu.
 - **The 135-8 device checks are open.** The live probe used a mouse long press
   with emulation. Not tested on a device: a finger long press on iOS and on
   Android, and the iOS text-selection callout.

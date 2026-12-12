@@ -7,6 +7,10 @@
 // OS chrome that ignores the theme. This replaces it with one card, opened by
 // hover, by keyboard focus, or by a press on touch.
 //
+// 156-2: On the phone layout (the sheet prop), a press on a chip opens
+// ReactorsSheet at the bottom of the screen and not the card. The sheet lists
+// all names. Keyboard focus does not open the card in that layout.
+//
 // The state lives here, per message, rather than in MessageList: only one chip
 // can be under the pointer at a time, and a card left open on another row is
 // closed by the same pointerdown that opens the new one.
@@ -15,7 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Message, ReactionSet } from "../state/types";
 import { aggregate, reactorList, reactorSummary, type ReactorList } from "../chat/reactions";
 import { clampMenuPosition } from "../chat/message-menu";
-import { LONG_PRESS_MS, pressWandered } from "../chat/press";
+import { LONG_PRESS_MS, pressWandered, sheetArmed } from "../chat/press";
 
 // How long the pointer has to rest on a chip before the card opens. Short
 // enough to feel like an answer to pointing at it, long enough that sweeping
@@ -33,6 +37,8 @@ interface Props {
   /** userID → handle for this channel, built once per render by MessageList. */
   handleByUser: Map<string, string>;
   onToggle: (m: Message, emoji: string) => void;
+  // 156-2: When true, a press on a chip opens ReactorsSheet and not the card.
+  sheet?: boolean;
 }
 
 interface OpenCard {
@@ -43,8 +49,10 @@ interface OpenCard {
   anchor: { left: number; top: number; bottom: number };
 }
 
-export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle }: Props) {
+export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle, sheet }: Props) {
   const [card, setCard] = useState<OpenCard | null>(null);
+  // 156-2: The emoji whose reactors sheet is open, or null.
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
 
   // One timer for both gestures: they are mutually exclusive (a device does
   // not hover and press at once) and both end the same way.
@@ -109,7 +117,11 @@ export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle }
             onMouseLeave={close}
             // Keyboard reaches the chips already -- they are buttons in the
             // feed's tab order -- so focus opens the card with no delay.
-            onFocus={(e) => open(e.currentTarget as HTMLElement, t.emoji, t.count, who)}
+            // 156-2: Not in the sheet layout. A tap focuses the button, and
+            // the card then flashed.
+            onFocus={(e) => {
+              if (!sheet) open(e.currentTarget as HTMLElement, t.emoji, t.count, who);
+            }}
             onBlur={close}
             onPointerDown={(e) => {
               if (e.pointerType === "mouse") return; // hover covers desktop
@@ -123,7 +135,9 @@ export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle }
               pressOrigin.current = { x: e.clientX, y: e.clientY };
               openTimer.current = window.setTimeout(() => {
                 pressFired.current = true;
-                open(el, t.emoji, t.count, who);
+                // 156-2: The sheet shows all names of all emojis.
+                if (sheet) setSheetFor(t.emoji);
+                else open(el, t.emoji, t.count, who);
               }, LONG_PRESS_MS);
             }}
             onPointerMove={(e) => {
@@ -132,6 +146,17 @@ export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle }
             }}
             onPointerUp={cancelPending}
             onPointerCancel={cancelPending}
+            // 156-2: While a press on this chip is pending or has fired, stop
+            // the contextmenu event. Android sends it on a long press, and it
+            // would open the message menu on top of the reactors sheet. A
+            // right-click with a mouse starts no press, so it still opens the
+            // row menu.
+            onContextMenu={(e) => {
+              if (pressOrigin.current || pressFired.current) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }}
             aria-pressed={t.mine}
             aria-label={`${t.emoji}, reacted by ${reactorSummary(who)}`}
             data-testid={`reaction-${message.id}-${t.emoji}`}
@@ -142,6 +167,15 @@ export function ReactionBar({ message, sets, ownUserID, handleByUser, onToggle }
         );
       })}
       {card && <ReactionWho card={card} onClose={close} />}
+      {sheetFor && (
+        <ReactorsSheet
+          tallies={tallies}
+          first={sheetFor}
+          handleOf={(u) => handleByUser.get(u)}
+          ownUserID={ownUserID}
+          onClose={() => setSheetFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -218,6 +252,71 @@ function ReactionWho({ card, onClose }: { card: OpenCard; onClose: () => void })
       {card.who.more > 0 && (
         <div class="chalk-reaction-who-more">and {card.who.more} more</div>
       )}
+    </div>
+  );
+}
+
+// 156-2: The reactors of one message as a bottom sheet. Each emoji has a
+// group with its count and all names. The group of the pressed emoji (first)
+// is at the top. A tap on the backdrop closes the sheet after the arming delay
+// (SHEET_ARM_MS). Escape also closes it.
+function ReactorsSheet({
+  tallies,
+  first,
+  handleOf,
+  ownUserID,
+  onClose,
+}: {
+  tallies: ReturnType<typeof aggregate>;
+  first: string;
+  handleOf: (userID: string) => string | undefined;
+  ownUserID?: string | null;
+  onClose: () => void;
+}) {
+  const openedAt = useRef(performance.now());
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const ordered = [...tallies.filter((t) => t.emoji === first), ...tallies.filter((t) => t.emoji !== first)];
+
+  return (
+    <div
+      class="chalk-msgsheet-backdrop"
+      data-testid="reactors-sheet"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (sheetArmed(openedAt.current, performance.now())) onClose();
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div
+        class="chalk-pcall-sheet chalk-msgsheet"
+        role="dialog"
+        aria-label="who reacted"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span class="chalk-pcall-grip" aria-hidden="true" />
+        {ordered.map((t) => (
+          <section key={t.emoji} class="chalk-reactors-group" data-testid={`reactors-${t.emoji}`}>
+            <div class="chalk-pcall-sheet-head chalk-reactors-head">
+              <span aria-hidden="true">{t.emoji}</span>
+              <span>{t.count === 1 ? "1 reaction" : `${t.count} reactions`}</span>
+            </div>
+            {reactorList(t.userIDs, handleOf, ownUserID, Infinity).names.map((n, i) => (
+              <div key={i} class="chalk-reactors-name">{n}</div>
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

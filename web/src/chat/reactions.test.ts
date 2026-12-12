@@ -105,6 +105,13 @@ test("a long reactor list is capped and the rest counted", () => {
   assert.equal(out.more, 4);
 });
 
+test("the phone sheet lists every reactor", () => {
+  const ids = Array.from({ length: REACTOR_LIST_MAX + 4 }, (_, i) => `user-${i}`);
+  const out = reactorList(ids, handleOf, null, Infinity);
+  assert.equal(out.names.length, REACTOR_LIST_MAX + 4);
+  assert.equal(out.more, 0);
+});
+
 test("no reactors lists nothing", () => {
   assert.deepEqual(reactorList([], handleOf, ME), { names: [], more: 0 });
   assert.equal(reactorSummary({ names: [], more: 0 }), "");

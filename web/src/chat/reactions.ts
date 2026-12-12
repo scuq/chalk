@@ -20,7 +20,7 @@ export interface ReactionTally {
   emoji: string;
   count: number;
   mine: boolean;
-  /** Reactor user ids, in first-seen order -- for the hover tooltip. */
+  /** Reactor user ids, in first-seen order -- for the hover card and the phone sheet. */
   userIDs: string[];
 }
 
@@ -77,7 +77,7 @@ export const REACTOR_LIST_MAX = 12;
 
 export interface ReactorList {
   names: string[];
-  /** Reactors beyond REACTOR_LIST_MAX, summarised rather than listed. */
+  /** Reactors beyond the limit (`max`), summarised rather than listed. */
   more: number;
 }
 
@@ -87,14 +87,18 @@ export interface ReactorList {
  * An id with no handle falls back to its last 8 characters rather than to a
  * word like "someone": a member who has left the channel is not in the roster,
  * and two of them must not read as the same person.
+ *
+ * 156-2: `max` is the number of names to list. The default is REACTOR_LIST_MAX.
+ * The phone sheet passes Infinity, so it lists all names and `more` is 0.
  */
 export function reactorList(
   userIDs: readonly string[],
   handleOf: (userID: string) => string | undefined,
   selfUserID: string | null | undefined,
+  max: number = REACTOR_LIST_MAX,
 ): ReactorList {
   const names = userIDs
-    .slice(0, REACTOR_LIST_MAX)
+    .slice(0, max)
     .map((u) =>
       selfUserID && u === selfUserID ? "you" : handleOf(u) || u.slice(-8),
     );

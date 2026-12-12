@@ -6598,6 +6598,73 @@ body.chalk-resizing-y .chalk-composer-resizer {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 156-1: The message menu and the reactors as a bottom sheet on the phone.
+   The sheet reuses the .chalk-pcall-sheet classes of the phone list sheet.
+   The backdrop has the layer of .chalk-msgmenu, so the emoji picker (z-index
+   70) stays above it. The reduced-motion rule is separate from the call view
+   block, because theme-phone-call.test.ts pins the selectors of that block. */
+.chalk-msgsheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.6);
+}
+.chalk-msgsheet {
+  max-height: 80%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: chalk-pcall-in 160ms ease-out;
+}
+.chalk-msgsheet-quick {
+  display: flex;
+  justify-content: space-around;
+  padding: var(--chalk-s2) var(--chalk-s2);
+  border-bottom: 1px solid var(--chalk-border);
+}
+.chalk-msgsheet-quick .chalk-msgmenu-quick-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.4em;
+}
+.chalk-msgsheet-group {
+  display: flex;
+  flex-direction: column;
+  padding: var(--chalk-s1) 0;
+}
+.chalk-msgsheet-group--owner {
+  margin-top: var(--chalk-s3);
+  border-top: 1px solid var(--chalk-border);
+}
+.chalk-msgsheet-item--delete {
+  color: var(--chalk-error);
+}
+/* 156-2: The groups of the reactors sheet: one head and the names per emoji. */
+.chalk-reactors-head {
+  display: flex;
+  align-items: center;
+  gap: var(--chalk-s2);
+}
+.chalk-reactors-group + .chalk-reactors-group {
+  margin-top: var(--chalk-s2);
+}
+.chalk-reactors-name {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--chalk-s4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--chalk-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chalk-msgsheet {
+    animation: none;
+  }
+}
 .chalk-reaction-who-more {
   color: var(--chalk-fg-dim);
 }
@@ -10879,6 +10946,28 @@ body.chalk-resizing-y .chalk-composer-resizer {
   .chalk-message-reactions,
   .chalk-messages--no-time .chalk-message-reactions {
     padding-left: var(--chalk-s2);
+  }
+
+  /* 156-2: Chips are 32 px high, and the ::before extends the hit area to
+     44 px. A press shows no text selection and no iOS callout. */
+  .chalk-message-reactions {
+    gap: var(--chalk-s2);
+    margin-top: 6px;
+  }
+
+  .chalk-reaction {
+    position: relative;
+    min-height: 32px;
+    padding: 2px 10px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .chalk-reaction::before {
+    content: "";
+    position: absolute;
+    inset: -6px -3px;
   }
 
   /* -- composer ------------------------------------------------------ */

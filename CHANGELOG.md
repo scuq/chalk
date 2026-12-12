@@ -10,6 +10,16 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- On a phone, the message actions now open as a sheet at the bottom of the screen. The sheet has the time, the quick reactions, and the actions in large rows. Edit and delete sit in a separate group. The sheet ignores taps for a short time after it opens.
+- On a phone, the reactions under a message are easier to hit. They have more space between them and a larger touch area.
+
+### Fixed
+- On a phone, a long press near the bottom of the screen could put "delete" under your finger, and a tap right after it opened the delete question. The delete action is now never under your finger.
+- On a phone, a long press on a reaction now shows the names of everyone who reacted. The sheet lists every reaction on the message. Before, the card showed at most 12 names.
+
 ## v0.15.10 — 11 December 2026 — A call panel without an outline
 
 ### Changed

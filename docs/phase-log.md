@@ -143,6 +143,7 @@ as-built rather than a contemporaneous plan.
 | 152 | persona — a silhouette on your call tile while your camera is off *(built, 152-1 and 152-2 in v0.15.3, 152-3 in v0.15.4, 152-4 not yet released, visual check open)* | [PHASE-152-PERSONA.md](phases/PHASE-152-PERSONA.md) |
 | 153 | mediabox — pictures, videos, and GIFs in the feed take their final size before the bytes arrive, and a portrait video leaves no empty area *(in progress, 153-1 to 153-5 built, device checks open)* | [PHASE-153-MEDIABOX.md](phases/PHASE-153-MEDIABOX.md) |
 | 154 | edges — on the desktop, the sidebar reaches the left window edge, and the channel header bar fades out at both ends, and the day markers and the composer have no horizontal lines, and the call panel has no outer border and fades at both ends *(built, 154-1 to 154-3, 154-1 in v0.15.7, 154-2 in v0.15.8, 154-3 ships in v0.15.10; Windows app checked for 154-1 and 154-2, macOS app not checked)* | [PHASE-154-EDGES.md](phases/PHASE-154-EDGES.md) |
+| 156 | longpress — on the phone, the message menu is a bottom sheet and a long press on a reaction lists everyone who reacted *(built, 156-1 and 156-2, not yet released, device checks open)* | [PHASE-156-LONGPRESS.md](phases/PHASE-156-LONGPRESS.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

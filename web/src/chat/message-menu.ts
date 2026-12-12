@@ -89,8 +89,9 @@ export interface Size {
  * The menu is position:fixed (it has to be -- the feed is an overflow:auto
  * scroller that would otherwise clip it), so this works in viewport
  * coordinates. Past the bottom edge it flips ABOVE the anchor rather than
- * merely sliding up, so the pointer never lands on an item it did not aim
- * for; the right edge slides instead, where there is no such hazard. The
+ * merely sliding up. This suits a mouse pointer. With a touch point (156-1),
+ * the flip puts the last item next to the finger, so the phone layout uses a
+ * bottom sheet and not this function. The right edge slides instead. The
  * final clamp wins over both, for a menu taller or wider than the viewport
  * itself. */
 export function clampMenuPosition(p: Point, size: Size, viewport: Size): { left: number; top: number } {

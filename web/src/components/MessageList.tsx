@@ -31,6 +31,7 @@ import { verifyLabel, verifyTitle } from "../chat/verify"; // 83-2
 import { LONG_PRESS_MS, pressWandered } from "../chat/press";
 import { MessageMenu } from "./MessageMenu";
 import { ReactionBar } from "./ReactionBar";
+import { useIsMobile } from "../mobile";
 import { AttachmentGroup } from "./AttachmentGroup";
 import { Avatar } from "./Avatar"; // 112-3
 import { Logo } from "./Logo";
@@ -950,6 +951,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     },
     [handleByUser, ownHandle, ownUserID, ownDevice],
   );
+
+  // 156-1: The phone layout, and not the pointer type, picks the sheets for
+  // the message menu and the reactors.
+  const isMobile = useIsMobile();
 
   const openMenu = useCallback((m: Message, x: number, y: number) => {
     setMenu({ id: m.id, x, y });
@@ -2010,6 +2015,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
                 ownUserID={ownUserID}
                 handleByUser={handleByUser}
                 onToggle={onToggleReaction}
+                sheet={isMobile}
               />
             );
           })()}
@@ -2088,6 +2094,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
             when={m.ts.toLocaleString()}
             x={menu.x}
             y={menu.y}
+            sheet={isMobile}
             onClose={closeMenu}
             onQuickReact={(emoji) => {
               closeMenu();
