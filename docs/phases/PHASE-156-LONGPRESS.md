@@ -2,7 +2,7 @@
 
 This phase changes two long-press results on the phone layout. The message menu is a bottom sheet, and a long press on a reaction opens a sheet with all reactors. This document is the plan and the slice record.
 
-**Status:** built, 156-1 and 156-2. Not released. The device checks are open.
+**Status:** built, 156-1 and 156-2. Both ship in v0.15.11 (12 December 2026). The device checks are open.
 **Tags:** `#reactions` → `tools/where.sh -g reactions`, `#mobile` → `tools/where.sh -g mobile`
 
 ## The problem

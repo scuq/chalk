@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.11 — 12 December 2026 — Phone sheets for message actions and who reacted
 
 ### Changed
 - On a phone, the message actions now open as a sheet at the bottom of the screen. The sheet has the time, the quick reactions, and the actions in large rows. Edit and delete sit in a separate group. The sheet ignores taps for a short time after it opens.
