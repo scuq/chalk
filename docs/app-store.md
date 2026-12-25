@@ -184,6 +184,8 @@ Phase 162 is built: the server (slice 162-1), the message menu and the dialog (s
 The review notes below claim the report function.
 The report function covers the report and the timely answer of the operator. It does not cover the block of a user by a user.
 The block button is still open, and the review notes make no claim about it.
+The owner decided on 2026-12-25 to build a block function (phase 163, [phases/PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md)).
+The server part is built (slice 163-1). The block button in the client is slice 163-2, and it stays open until that slice is built.
 
 ## Export compliance
 

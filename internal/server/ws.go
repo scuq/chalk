@@ -979,6 +979,16 @@ func (h *WSHandler) handleSend(
 			h.sendError(ctx, c, f.Ref, proto.ErrCodeNotAMember, "not a member of channel")
 			return
 		}
+		// 163-1: a DM refuses the sender whom the other member blocked.
+		dmBlocked, bErr := h.store.DMRecipientBlocked(ctx, channelID, userID)
+		if bErr != nil {
+			h.sendError(ctx, c, f.Ref, proto.ErrCodeInternal, "block check: "+bErr.Error())
+			return
+		}
+		if dmBlocked {
+			h.sendError(ctx, c, f.Ref, proto.ErrCodeDMBlocked, "the other member of this direct message has blocked you")
+			return
+		}
 
 		// Phase 25: reject a key_version ABOVE the channel's current version (a
 		// client can't send under a version that doesn't exist yet). Current and

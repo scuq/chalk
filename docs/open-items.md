@@ -1256,6 +1256,17 @@ same space.
   reporter of the outcome. The block button of a user for another user does not
   exist in the client. Guideline 1.2 asks for it, and it stays open. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
+- **Block a user** (163, in progress). Apple guideline 1.2 expects a way to
+  block abusive users. The server part is built on 2026-12-25 (163-1) and is
+  not committed: a DM refuses a send from a user whom the other member blocked
+  (`dm_blocked`), and a push does not reach a blocker. The client slices are
+  not started: the block actions in the message menu, the friends panel, and
+  the roster name menu, with the friend-remove fix (163-2), and the collapse of
+  messages from a blocked user and the stop of their in-app notifications
+  (163-3). Open: a blocked user can still add the blocker to a channel with
+  `add_member`, edits and reactions in a DM are not refused, and a block has
+  no visible effect for a user who shares no channel. See
+  [phases/PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**
 - **Database-credential hardening** (99, [phases/PHASE-99-DBCREDS.md](phases/PHASE-99-DBCREDS.md)):

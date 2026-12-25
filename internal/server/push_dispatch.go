@@ -85,6 +85,8 @@ type pushData interface {
 	channel(ctx context.Context, id uuid.UUID) (pushChannel, error)
 	members(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	online(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	// 163-1: the users in userIDs who blocked sender. See store.BlockersOf.
+	blockers(ctx context.Context, sender uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	handle(ctx context.Context, userID uuid.UUID) (string, error)
 	subscriptions(ctx context.Context, userIDs []uuid.UUID, isDM bool, keys []string) ([]store.PushSubscription, error)
 	badges(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID]int, error)
@@ -174,8 +176,9 @@ func (d *pushDispatcher) run(ctx context.Context) {
 
 // dispatch sends the pushes for one message event.
 // It sends none for the default channel or for the chat of a voice room.
-// If the read of the message, channel, members, presence, or subscriptions
-// fails, it logs and returns.
+// It sends none to a member who blocked the sender (phase 163-1).
+// If the read of the message, channel, members, presence, blocks, or
+// subscriptions fails, it logs and returns.
 // If the read of the sender handle or the badges fails, it logs and sends
 // the push without them.
 func (d *pushDispatcher) dispatch(ctx context.Context, ev pubsub.Event) {
@@ -205,9 +208,23 @@ func (d *pushDispatcher) dispatch(ctx context.Context, ev pubsub.Event) {
 		d.logger.Printf("push: presence: %v", err)
 		return
 	}
-	var away []uuid.UUID
+	var offline []uuid.UUID
 	for _, uid := range members {
 		if uid != msg.SenderUserID && !online[uid] {
+			offline = append(offline, uid)
+		}
+	}
+	if len(offline) == 0 {
+		return
+	}
+	blockedBy, err := d.data.blockers(ctx, msg.SenderUserID, offline)
+	if err != nil {
+		d.logger.Printf("push: blocks: %v", err)
+		return
+	}
+	var away []uuid.UUID
+	for _, uid := range offline {
+		if !blockedBy[uid] {
 			away = append(away, uid)
 		}
 	}
@@ -368,6 +385,10 @@ func (s storePushData) online(ctx context.Context, userIDs []uuid.UUID) (map[uui
 		return map[uuid.UUID]bool{}, nil
 	}
 	return s.pr.OnlineUsers(ctx, userIDs)
+}
+
+func (s storePushData) blockers(ctx context.Context, sender uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return s.st.BlockersOf(ctx, sender, userIDs)
 }
 
 func (s storePushData) handle(ctx context.Context, userID uuid.UUID) (string, error) {

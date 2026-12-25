@@ -36,6 +36,17 @@ type fakePushData struct {
 	touched   []uuid.UUID
 	dueWakes  []store.DueReminderWake // 87-8: claimed once, then empty
 	claimErr  error
+	blockedBy map[uuid.UUID]bool
+}
+
+func (f *fakePushData) blockers(_ context.Context, _ uuid.UUID, users []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := map[uuid.UUID]bool{}
+	for _, u := range users {
+		if f.blockedBy[u] {
+			out[u] = true
+		}
+	}
+	return out, nil
 }
 
 func (f *fakePushData) message(context.Context, time.Time, uuid.UUID) (store.Message, error) {
@@ -235,6 +246,22 @@ func TestPushDispatchSkips(t *testing.T) {
 	f.d.dispatch(context.Background(), f.event)
 	if len(f.sender.sent) != 0 {
 		t.Fatal("pushed although everyone is online")
+	}
+}
+
+// 163-1: a member who blocked the sender gets no push, and the dispatcher
+// does not look up the subscriptions of that member.
+func TestPushDispatchSkipsBlocker(t *testing.T) {
+	f := newPushFixture()
+	f.data.blockedBy = map[uuid.UUID]bool{f.bob: true}
+	f.d.dispatch(context.Background(), f.event)
+	if len(f.sender.sent) != 0 {
+		t.Fatalf("bob blocked the sender but got %d pushes", len(f.sender.sent))
+	}
+	for _, u := range f.data.gotUsers {
+		if u == f.bob {
+			t.Fatal("subscriptions asked for the blocker")
+		}
 	}
 }
 

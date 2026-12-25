@@ -228,6 +228,7 @@ const (
 	ErrCodeNotFriends        = "not_friends"
 	ErrCodeAlreadyFriends    = "already_friends"
 	ErrCodeFriendshipBlocked = "friendship_blocked"
+	ErrCodeDMBlocked         = "dm_blocked" // the other member of a DM blocked the sender
 	ErrCodeCannotSelfFriend  = "cannot_self_friend"
 	ErrCodeNoPendingRequest  = "no_pending_request"
 	ErrCodeInvalidState      = "invalid_state"
