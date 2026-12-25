@@ -12,6 +12,9 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- You can now delete your account yourself. Open your profile, select security, and select delete account. Type your user name, and then give your password and a two-factor code. Your direct messages are deleted for both people. A channel that you own passes to another member. Your messages in other channels stay, shown without your name. This device forgets your keys.
+
 ### Fixed
 - An administrator can now delete a user who has direct messages. Before, the delete failed and the user stayed. Now chalk deletes the direct messages of the user for both people. A channel that the user owned passes to another member. If no other member remains, chalk deletes the channel. Messages that the user sent in other channels stay. The other members now see the user leave, and a call shows the user leaving.
 

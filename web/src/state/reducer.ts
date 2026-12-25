@@ -377,6 +377,20 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     }
 
+    // 161-3: adopt the new owner. The state does not change if the channel is
+    // unknown, if createdBy is empty, or if the owner is the same.
+    case "channel_owner_set": {
+      const ch = state.channels[action.channelID];
+      if (!ch || !action.createdBy || ch.createdBy === action.createdBy) return state;
+      return {
+        ...state,
+        channels: {
+          ...state.channels,
+          [action.channelID]: { ...ch, createdBy: action.createdBy },
+        },
+      };
+    }
+
     case "channel_added": {
       const ch = action.channel;
       if (state.channels[ch.id]) {

@@ -36,7 +36,9 @@ type deleteAccountRequest struct {
 //     the answer is 409 step_up_unavailable.
 //  4. [HTTPDeps.requireStepUp] must accept the password proof and a live TOTP
 //     code. Its errors are 401 invalid_credentials, totp_required, and
-//     invalid_totp, and 429 totp_locked.
+//     invalid_totp, and 429 totp_locked. If [HTTPDeps.ReviewMode] is true,
+//     only the password proof is necessary, and its error is 401
+//     invalid_credentials.
 //
 // Check 3 closes two carve-outs of requireStepUp. That function lets an
 // account with no user_auth row pass with no proof, and an account with an
@@ -79,7 +81,14 @@ func (d *HTTPDeps) handleDeleteAccount(w http.ResponseWriter, r *http.Request, s
 		writeError(w, http.StatusInternalServerError, "lookup_failed", "internal error")
 		return
 	}
-	if !d.requireStepUp(w, r, logPrefix, su.UserID, req.stepUpFields) {
+	// 161-2: on a review instance the reviewer has no TOTP code, so the
+	// deletion takes the password proof alone. This is the same rule as the
+	// 139-1 password login. Check 3 above still applies.
+	if d.ReviewMode {
+		if !checkStepUpProof(w, ua, req.stepUpFields) {
+			return
+		}
+	} else if !d.requireStepUp(w, r, logPrefix, su.UserID, req.stepUpFields) {
 		return
 	}
 
@@ -108,8 +117,8 @@ func (d *HTTPDeps) handleDeleteAccount(w http.ResponseWriter, r *http.Request, s
 	if d.OnAccountDeleted != nil {
 		d.OnAccountDeleted(ad)
 	}
-	d.secLog("account_deleted user=%s left=%d handed_over=%d purged=%d ip=%s",
-		su.UserID, len(ad.Left), len(ad.HandedOver), len(ad.Purged), clientIPString(r))
+	d.secLog("account_deleted user=%s left=%d handed_over=%d purged=%d review=%t ip=%s",
+		su.UserID, len(ad.Left), len(ad.HandedOver), len(ad.Purged), d.ReviewMode, clientIPString(r))
 	ClearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }

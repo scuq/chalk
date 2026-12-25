@@ -1211,18 +1211,19 @@ same space.
   - The main page shows the right-click menu of WebView2. Electron showed none.
   - Printing is not measured: Ctrl+P, and the print of the recovery phrase in a child window.
   - The server list holds 20 servers at most, and Electron has no limit. A Release build drops http addresses, also on import, and Electron allows http to loopback.
-- **Self-service account deletion** (161, in progress). Apple guideline 5.1.1(v)
-  says that an app that lets a user create an account must also let the user
-  delete it in the app. Slice 161-1 is built: the store routine, migration
-  0069, and a store test. It also fixed the admin purge for a user with a DM.
-  Slice 161-2 is built: the endpoint `DELETE /api/auth/account` and the
-  announcements to the other members. The admin purge gives the same
-  announcements. Slice 161-3 (the web page) is not started, so the iOS app
-  still has no way to delete an account. Slice 161-3 must also make the web
-  client adopt `created_by` from a `member_removed` summary. Open decision: on
-  the review instance of phase 139 the reviewer has no TOTP code, so the
-  reviewer cannot pass the step-up of the deletion. If the deletion must
-  accept the password alone there is not decided. See
+- **Self-service account deletion** (161, built, manual checks open). Apple
+  guideline 5.1.1(v) says that an app that lets a user create an account must
+  also let the user delete it in the app. All three slices are built. The store
+  routine and migration 0069 (161-1) also fixed the admin purge for a user with
+  a DM. The endpoint `DELETE /api/auth/account` and the announcements to the
+  other members (161-2) come with the same announcements in the admin purge.
+  The web page (161-3) is **Profile**, **Security**, **delete account**. The
+  iOS app shows it because it loads the server page. On the review instance of
+  phase 139 the deletion accepts the password alone (decided 2026-12-25),
+  because the reviewer has no TOTP code. Open: delete an account in the iOS
+  app on a device, on a review instance with the password alone, and while the
+  user is in a voice call. Confirm that the other members see the departure
+  and the new owner, and that the next send rotates the key. See
   [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.

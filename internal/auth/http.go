@@ -188,7 +188,8 @@ type HTTPDeps struct {
 	// 139-1: ReviewMode is true only on a review instance for app review.
 	// cmd/chalkd sets it at startup from [ResolveReviewMode]. When true,
 	// password login gives a session without the TOTP step, and
-	// /api/auth/config reports review_mode=true. Nothing else changes.
+	// /api/auth/config reports review_mode=true. Account deletion also
+	// accepts the password proof alone (161-2). Nothing else changes.
 	ReviewMode bool
 
 	// OnGuestJoined is called after a FIRST redemption materializes a guest,

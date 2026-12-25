@@ -10555,6 +10555,12 @@ body.chalk-resizing-y .chalk-composer-resizer {
   cursor: not-allowed;
 }
 
+/* 161-3: the Continue button of the delete-account view. */
+.chalk-auth-button--danger:not(:disabled) {
+  color: var(--chalk-error);
+  border-color: var(--chalk-error);
+}
+
 .chalk-auth-checklist {
   list-style: none;
   margin: 0;

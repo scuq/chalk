@@ -396,6 +396,8 @@ import { UnsupportedBrowserScreen } from "../auth/UnsupportedBrowserScreen";
 import { cryptoSupported } from "../crypto/support";
 import { MigrationScreen } from "../auth/MigrationScreen"; // 31-9
 import {
+  clearIdentity,
+  clearSpaceKeys,
   listVerifications,
   loadIdentity,
   loadVerification,
@@ -3975,6 +3977,11 @@ export function App() {
             channelID: cid,
             pending: p.channel.rotation_pending ?? false,
           });
+          // 161-3: after an account deletion the server hands the channels of
+          // the user to another member. The new owner is in created_by.
+          if (p.channel.created_by) {
+            dispatch({ kind: "channel_owner_set", channelID: cid, createdBy: p.channel.created_by });
+          }
           break;
         }
         if (p.kind === "rotate_needed" && p.channel) {
@@ -6258,6 +6265,27 @@ export function App() {
       await logoutAPI();
     } catch (err) {
       console.error("logout API call failed:", err);
+    }
+    clearLocalSession(false);
+  };
+
+  // 161-3: the server deleted the account, and with it the sessions and the
+  // cookie. So this handler makes no logout call. It clears the local session
+  // and also forgets the keys of the account.
+  const handleAccountDeleted = () => clearLocalSession(true);
+
+  // 161-3: the local teardown that logout and an account deletion share. If
+  // forgetAccount is true, it also deletes the identity of this user and all
+  // cached space keys from IndexedDB, because the account no longer exists.
+  // Logout keeps them.
+  const clearLocalSession = (forgetAccount: boolean) => {
+    if (forgetAccount) {
+      if (state.user?.id) {
+        void clearIdentity(state.user.id).catch((err) =>
+          console.error("clear identity failed:", err),
+        );
+      }
+      void clearSpaceKeys().catch((err) => console.error("clear space keys failed:", err));
     }
     // Phase 9.6f: clear the localStorage device_id so the next
     // sign-in (potentially a different user on this browser) gets
@@ -8626,6 +8654,8 @@ export function App() {
           emailChange={state.emailChange}
           serverSealed={clientRef.current?.isSealed() ?? false}
           pushEnabled={state.authConfig?.push_enabled ?? false}
+          reviewMode={state.authConfig?.review_mode ?? false}
+          onAccountDeleted={handleAccountDeleted}
           pushClient={() => clientRef.current}
           onClose={() => dispatch({ kind: "close_panel" })}
           onEmailChangeDraft={(value) =>

@@ -1289,6 +1289,9 @@ export type Action =
   // Everything derived from those messages goes with them.
   | { kind: "voice_purged"; channelID: string }
   | { kind: "channel_rotation_pending_set"; channelID: string; pending: boolean }
+  // 161-3: the server handed a channel to a new owner after the old owner
+  // deleted their account. The new owner arrives in the member_removed summary.
+  | { kind: "channel_owner_set"; channelID: string; createdBy: string }
   // Phase 11c-2 PR 4: optimistic local updates on add/remove member.
   | { kind: "channel_member_added"; channelID: string; userID: string; handle: string }
   // 82-8: dismiss the "who joined" notice for one channel.

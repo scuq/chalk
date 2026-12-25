@@ -1,6 +1,6 @@
 // chalk-web -- phase31-slice31-8 account-security section for ProfilePanel.
 //
-// Three actions, each an expandable sub-view:
+// Four actions, each an expandable sub-view:
 //
 //   change password   current pw -> new pw (policy checklist + confirm).
 //                     Derives the CURRENT KEK, unwraps the seed entropy from
@@ -18,6 +18,13 @@
 //                     For accounts whose wrap was purged (recovery reset) or
 //                     never uploaded. Phrase checksum is validated locally;
 //                     the definitive key-match check happens at next unlock.
+//
+//   delete account   161-3: two views. The first shows what the deletion
+//                     does, and the user types their user name. The second
+//                     asks for the password and a two-factor code (the
+//                     password alone on a review instance), and calls
+//                     DELETE /api/auth/account. The link shows only if the
+//                     parent gives onAccountDeleted.
 
 import { useMemo, useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
@@ -38,7 +45,8 @@ import { mnemonicToEntropy } from "../crypto/bip39";
 import { cleanEnteredPhrase } from "../crypto/identity-setup";
 import { prelogin, fetchSeedWraps } from "../auth/login-v2-api";
 import { putSeedWrap, SignupApiError } from "../auth/signup-v2-api";
-import { changePassword, totpEnroll, totpConfirm } from "../auth/security-api";
+import { changePassword, deleteAccount, totpEnroll, totpConfirm } from "../auth/security-api";
+import { deleteAccountError, deleteNameMatchesUsername } from "../auth/delete-account";
 import type { StepUpProof } from "../auth/stepup";
 import { StepUpPrompt } from "./StepUpPrompt";
 import { submitWhen } from "../auth/form";
@@ -46,9 +54,15 @@ import { HiddenUsername } from "../auth/HiddenUsername";
 
 interface Props {
   username: string;
+  /** 161-3: true on a review instance. The deletion then asks for the password alone, with no two-factor code. */
+  reviewMode?: boolean;
+  /** 161-3: called after the server deleted the account. If absent, the "delete account" link does not show. */
+  onAccountDeleted?: () => void;
 }
 
-type View = "idle" | "password" | "totp" | "relink";
+// 161-3: "delete" is the view where the user types their user name.
+// "delete-confirm" is the step-up view that sends the deletion.
+type View = "idle" | "password" | "totp" | "relink" | "delete" | "delete-confirm";
 
 const POLICY_LABELS: Record<string, string> = {
   length: `at least ${PASSWORD_MIN_LENGTH} characters`,
@@ -59,7 +73,7 @@ const POLICY_LABELS: Record<string, string> = {
 };
 const STRENGTH_LABELS = ["", "weak", "okay", "good", "excellent"] as const;
 
-export function SecurityPanel({ username }: Props) {
+export function SecurityPanel({ username, reviewMode = false, onAccountDeleted }: Props) {
   const [view, setView] = useState<View>("idle");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");   // success banner
@@ -81,12 +95,16 @@ export function SecurityPanel({ username }: Props) {
   const [relinkPw, setRelinkPw] = useState("");
   const [relinkPhrase, setRelinkPhrase] = useState("");
 
+  // delete state
+  const [deleteName, setDeleteName] = useState("");
+
   const policy = useMemo(() => checkPasswordPolicy(newPw), [newPw]);
   const strength = useMemo(() => estimateStrength(newPw), [newPw]);
   const confirmMatches = confirmPw.length > 0 && confirmPw === newPw;
   const canChangePassword = !busy && curPw.length > 0 && policy.ok && confirmMatches;
   const canConfirmTOTP = !busy && code.trim().length === 6;
   const canRelink = !busy && relinkPw.length > 0 && relinkPhrase.trim().length > 0;
+  const deleteNameMatches = deleteNameMatchesUsername(deleteName, username);
 
   const qrDataURL = useMemo(() => {
     if (!provisioningURI) return "";
@@ -252,6 +270,28 @@ export function SecurityPanel({ username }: Props) {
     }
   };
 
+  // ---- delete account -----------------------------------------------------
+
+  // 161-3: sends the deletion. This function catches every error and shows
+  // it in the error banner of the panel. If it threw, StepUpPrompt would
+  // replace the message with a general text. After confirm_mismatch the user
+  // goes back to the name view. After a success, the parent clears the
+  // local session.
+  const onDeleteAccount = async (stepUp: StepUpProof) => {
+    setErr("");
+    setBusy(true);
+    try {
+      await deleteAccount({ ...stepUp, confirm_username: deleteName.trim() });
+      setDeleteName("");
+      onAccountDeleted?.();
+    } catch (e) {
+      setErr(deleteAccountError(e));
+      if (e instanceof SignupApiError && e.code === "confirm_mismatch") setView("delete");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // ---- render -------------------------------------------------------------
 
   return (
@@ -273,7 +313,53 @@ export function SecurityPanel({ username }: Props) {
           <button class="chalk-auth-link" type="button" onClick={() => open("relink")}>
             re-link encryption phrase
           </button>
+          {onAccountDeleted && (
+            <>
+              {" · "}
+              <button class="chalk-auth-link" type="button" data-testid="security-delete-open"
+                onClick={() => { setDeleteName(""); open("delete"); }}>
+                delete account
+              </button>
+            </>
+          )}
         </div>
+      )}
+
+      {view === "delete" && (
+        <form data-testid="security-delete"
+          onSubmit={submitWhen(deleteNameMatches && !busy, () => setView("delete-confirm"))}>
+          <p class="chalk-auth-subtitle">
+            Deleting your account cannot be undone. Your direct messages are
+            deleted for both sides. Channels you own pass to another member,
+            and a channel with nobody else in it is deleted. Your messages in
+            other channels stay, shown without your name. This device forgets
+            your keys.
+          </p>
+          <label class="chalk-auth-label">
+            type your user name ({username}) to confirm
+            <input class="chalk-auth-input" type="text" name="confirm-username" id="security-delete-username"
+              value={deleteName} autocomplete="off" autocapitalize="off" spellcheck={false}
+              onInput={(e) => setDeleteName((e.target as HTMLInputElement).value)} />
+          </label>
+          <button class="chalk-auth-button chalk-auth-button--danger" type="submit"
+            disabled={!deleteNameMatches || busy}
+            data-testid="security-delete-continue">
+            Continue
+          </button>
+          <button class="chalk-auth-link" type="button" onClick={() => open("idle")}>cancel</button>
+        </form>
+      )}
+
+      {view === "delete-confirm" && (
+        <StepUpPrompt
+          username={username}
+          action="delete your account"
+          needsCode={!reviewMode}
+          busy={busy}
+          onConfirm={onDeleteAccount}
+          onCancel={() => open("idle")}
+          testid="security-delete-stepup"
+        />
       )}
 
       {view === "password" && (

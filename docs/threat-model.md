@@ -72,8 +72,9 @@ once and referenced below rather than hedged in every section.
   table `review_instance` must have its row. The migration leaves the table
   empty. No migration and no HTTP endpoint writes the row. The planned
   `chalkctl review init` (slice 139-2) is the only writer. If the env var is
-  set and the row is missing, chalkd does not start. Step-up, the recovery reset,
-  and signup enrollment still need TOTP. See
+  set and the row is missing, chalkd does not start. Account deletion on that
+  instance also takes the password alone (phase 161). Step-up, the recovery
+  reset, and signup enrollment still need TOTP. See
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **Voice and video** ship (phase 30) and are E2E encrypted by WebRTC's DTLS,
   with the peer fingerprints signed by each side's Ed25519 identity key and

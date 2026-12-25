@@ -2,7 +2,7 @@
 
 This phase lets a user delete their own account in the app. It also fixes the admin purge for a user with a DM. This document is the plan and the slice record.
 
-**Status:** in progress: 161-1 and 161-2 built (2026-12-25, not committed); 161-3 not started.
+**Status:** built: 161-1, 161-2, and 161-3 (2026-12-25). 161-3 is not committed. The manual checks under "Open checks" are open.
 **Tags:** `#accountdelete` → `tools/where.sh -g accountdelete`
 
 ## The problem
@@ -30,7 +30,7 @@ The user chose these rules on 2026-12-25. Self-service deletion and the admin pu
   1. The body must be JSON with no unknown fields (400 `bad_json`).
   2. `confirm_username` must equal the username of the session, with no case difference and no space at the ends (400 `confirm_mismatch`).
   3. The account must have a `user_auth` row and a confirmed TOTP secret (409 `step_up_unavailable`). This closes the two carve-outs of `requireStepUp`. It lets an account with no `user_auth` row pass with no proof, and an account with an unconfirmed TOTP secret pass with the password alone. A deletion cannot be undone, so it never takes those paths.
-  4. `requireStepUp` (`internal/auth/stepup.go`) must accept the password proof and a live TOTP code (401 `invalid_credentials`, `totp_required`, or `invalid_totp`, or 429 `totp_locked`).
+  4. `requireStepUp` (`internal/auth/stepup.go`) must accept the password proof and a live TOTP code (401 `invalid_credentials`, `totp_required`, or `invalid_totp`, or 429 `totp_locked`). If `HTTPDeps.ReviewMode` is true, only `checkStepUpProof` runs, and the password proof alone is enough (401 `invalid_credentials`). `checkStepUpProof` is the password part of `requireStepUp`, moved into its own function. See "Decision: review mode".
 
   Then the handler calls `PurgeUser`. The instance admin gets 409 `cannot_delete_admin`. A user row that is gone gets 401 `invalid_session`. After the commit, the handler closes the websockets (`Kicker.CloseConnsForUser`), calls the hook `HTTPDeps.OnAccountDeleted`, writes the security-log line `account_deleted`, clears the cookie, and answers 204. The sessions go with the user row through the cascade, so the old cookie gets 401 on the next request.
 
@@ -45,16 +45,40 @@ The user chose these rules on 2026-12-25. Self-service deletion and the admin pu
 
   The admin purge handler calls the hook after the commit. It also closes the sockets of the user a second time. The first close, before the purge, stays. The second catches a socket that reconnected while the purge ran. The blacklist step does not change.
 
-- **161-3 web page (not started).** A "Delete account" section in `web/src/components/SecurityPanel.tsx`. It uses `StepUpPrompt`, and the user types the handle to confirm. After the delete, the page clears the IndexedDB caches and signs out. The iOS app shows the section because it loads the server page in a `WKWebView`.
+- **161-3 web page (built).** A "delete account" link in `web/src/components/SecurityPanel.tsx`, in the security part of **Profile**. The link shows only if the parent gives `onAccountDeleted`. The iOS app shows it because the app loads the server page in a `WKWebView`. The page has two views:
+  1. The view "delete" shows what the deletion does. The user types their user name. **Continue** is available only if the typed name matches the user name. `deleteNameMatchesUsername` in `web/src/auth/delete-account.ts` does this test with the same rule as the check `confirm_username` of the server: no space at the ends, no case difference, and not empty.
+  2. The view "delete-confirm" shows `StepUpPrompt` with the action "delete your account". It asks for the password and a two-factor code. If `reviewMode` is true, it asks for the password alone, as the decision in "Decision: review mode" says. `reviewMode` comes from `review_mode` in the auth config.
 
-  The slice must also fix a known gap of 161-2. The web client does not adopt `created_by` from a `member_removed` summary. `App.tsx` updates only the roster and the rotation flag there, and the `channel_event` "updated" path adopts only names. Until a member reconnects and lists the channels again, their client still shows the deleted user as the owner. 161-3 fixes this on the client.
+  `deleteAccount` in `web/src/auth/security-api.ts` sends `DELETE /api/auth/account` with the proof and `confirm_username`. A 204 answer has no body and counts as success. `onDeleteAccount` catches every error and shows `deleteAccountError(e)` in the error banner of the panel, because `StepUpPrompt` would replace a thrown error with a general text. Each message says that the account was not deleted, or says what the user must do. After `confirm_mismatch`, the panel goes back to the name view.
 
-## Open decision
+  After a success, `App.tsx` calls `clearLocalSession(true)`. This is the local teardown of the logout. It also deletes the identity of this user and all cached space keys from IndexedDB, because the account no longer exists. It makes no logout call, because the server already deleted the sessions and cleared the cookie. A normal logout calls `clearLocalSession(false)` and keeps the keys, as before.
 
-On a review instance (`HTTPDeps.ReviewMode`, phase 139), password login skips TOTP, and the reviewer gets no TOTP code. The reviewer cannot pass the step-up of the deletion. Not decided: if the deletion must accept the password alone in review mode. The user decides. Until then the endpoint has no review-mode path.
+  The slice fixes the gap of 161-2. The web client now adopts `created_by` from a `member_removed` summary. The action `channel_owner_set` sets the new owner. The state does not change for an unknown channel, an empty owner, or the same owner. Until a member reconnects, their client no longer shows the deleted user as the owner.
+
+  Tests: `web/src/auth/delete-account.test.ts` and `web/src/state/reducer-owner.test.ts`.
+
+  Checked in a real browser on 2026-12-25, with a probe against a dev stack. The probe registered a user and checked these facts:
+  - The security part offers "delete account".
+  - **Continue** stays unavailable with no name and with a wrong name. It becomes available for the name in other letter case with spaces at the ends.
+  - Outside review mode, the step-up asks for the two-factor code.
+  - A wrong password shows "That password is incorrect. Your account was not deleted." and the session stays.
+  - The correct password and code delete the account. The app shows the login screen, and `GET /api/auth/me` answers 401.
+  - The page has no errors.
+
+  The probe did not check review mode, the iOS app on a device, or the view of another member after the deletion.
+
+## Decision: review mode
+
+Decided on 2026-12-25. On a review instance (`HTTPDeps.ReviewMode`, phase 139), the deletion accepts the password proof alone. This follows the 139-1 login rule: an account with a confirmed TOTP secret gets a session without the TOTP step. Check 3 (a `user_auth` row and a confirmed TOTP secret) still applies. The security-log line `account_deleted` has `review=true` or `review=false`. Outside review mode nothing changes.
+
+Reason: the App Store reviewer gets no TOTP code, because PHASE-139 rejects a TOTP secret in the review notes. Apple checks that the reviewer can delete the account (guideline 5.1.1(v)).
+
+Rejected: the strict rule in every mode. The review notes would then tell the reviewer to sign up for a new account and delete that one.
 
 ## Open checks
 
 - Delete an account in the iOS app on a device.
+- On a review instance, delete an account with the password alone, as the reviewer does.
 - Confirm that the remaining members see the departure, and that the next send rotates the key.
+- Delete an account that owns a channel. Confirm that the remaining members see the new owner.
 - Delete an account while it is in an active voice call. Confirm that the other people in the call see the user leave.

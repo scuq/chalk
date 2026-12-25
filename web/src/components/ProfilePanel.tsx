@@ -94,6 +94,10 @@ interface Props {
   serverSealed?: boolean;
   /** 65-8: the push_enabled value from /api/auth/config. If false or absent, the push part shows nothing. */
   pushEnabled?: boolean;
+  /** 161-3: true on a review instance (review_mode from /api/auth/config). The account deletion then asks for the password alone. */
+  reviewMode?: boolean;
+  /** 161-3: called after the server deleted the account. If absent, the security part has no "delete account" link. */
+  onAccountDeleted?: () => void;
   /** 65-8: returns the live connection, or null if it does not exist yet. If absent, the push part is not mounted. */
   pushClient?: () => PushClient | null;
   onClose: () => void;
@@ -248,6 +252,8 @@ export function ProfilePanel({
   emailChange,
   serverSealed,
   pushEnabled,
+  reviewMode,
+  onAccountDeleted,
   pushClient,
   theme,
   onSetTheme,
@@ -2307,7 +2313,13 @@ export function ProfilePanel({
               one-time recovery code. Distinct from the 24-word decryption
               phrase, which is client-only and unlocks message history. */}
           {/* 31-8: password / two-factor / phrase-link management. */}
-          {show("security") && <SecurityPanel username={me.username} />}
+          {show("security") && (
+            <SecurityPanel
+              username={me.username}
+              reviewMode={!!reviewMode}
+              onAccountDeleted={onAccountDeleted}
+            />
+          )}
           {/* 83-9: the pinned server identity, readable outside the wall. */}
           {show("serveridentity") && <ServerIdentityCard sealed={!!serverSealed} />}
 

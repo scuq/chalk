@@ -149,3 +149,54 @@ func TestDeleteAccount(t *testing.T) {
 		t.Fatalf("old session after delete: GET /api/auth/me = %d, want 401", me.StatusCode)
 	}
 }
+
+// 161-2: DELETE /api/auth/account on a review instance.
+//
+// In review mode the deletion takes the password proof alone. A request with
+// no proof and a request with a wrong proof must answer 401
+// invalid_credentials, delete nothing, and announce nothing. A request with
+// the correct proof and no TOTP code must answer 204, delete the user row,
+// and call OnAccountDeleted once.
+//
+// Requires CHALK_TEST_DATABASE_URL like the other end-to-end tests.
+func TestDeleteAccountReviewMode(t *testing.T) {
+	var announced int
+	env := setupStepUpEnvWith(t, func(d *auth.HTTPDeps) {
+		d.ReviewMode = true
+		d.OnAccountDeleted = func(store.AccountDeletion) { announced++ }
+	})
+
+	status, code := errCodeOf(t, env.deleteAccount(t, map[string]any{
+		"confirm_username": env.username,
+	}))
+	if status != http.StatusUnauthorized || code != "invalid_credentials" {
+		t.Fatalf("no password proof: got %d %q, want 401 invalid_credentials", status, code)
+	}
+	status, code = errCodeOf(t, env.deleteAccount(t, map[string]any{
+		"confirm_username": env.username,
+		"auth_proof_b64":   "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+	}))
+	if status != http.StatusUnauthorized || code != "invalid_credentials" {
+		t.Fatalf("wrong password proof: got %d %q, want 401 invalid_credentials", status, code)
+	}
+	if announced != 0 {
+		t.Fatal("a refused request announced a deletion")
+	}
+
+	resp := env.deleteAccount(t, map[string]any{
+		"confirm_username": env.username,
+		"auth_proof_b64":   env.proofB64,
+	})
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete with the password alone in review mode = %d, want 204", resp.StatusCode)
+	}
+	var n int
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM users WHERE username = $1`, env.username).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("user row count = %d (err %v), want 0", n, err)
+	}
+	if announced != 1 {
+		t.Fatalf("announced %d times, want 1", announced)
+	}
+}

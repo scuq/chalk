@@ -12,6 +12,7 @@ Decisions from the operator:
 - The review instance runs on the production host, at `chalk-a.abyle.org`.
 - The review instance has its own database.
 - Password login on that instance has no TOTP step.
+- Account deletion on that instance takes the password alone (phase 161).
 - Voice is on, so the reviewer can test a call.
 - The instance has an on/off switch.
 - The operator creates the three demo users, the reviewer account, and the demo content by hand in the browser.
@@ -80,11 +81,13 @@ If the env var reaches production by mistake, the result is an outage that anyon
 Review mode does not change these:
 
 - The password is still necessary. `VerifyAuthProof` runs first.
-- TOTP stays necessary for step-up: a password change, a TOTP replacement, a recovery phrase regeneration, and a passkey add or delete.
+- TOTP stays necessary for step-up, except account deletion (phase 161): a password change, a TOTP replacement, a recovery phrase regeneration, and a passkey add or delete.
 - TOTP stays necessary for the recovery reset, for signup enrollment, and for the second step of passkey login.
 
 Review mode skips only the second step of password login.
 It does so only for an account with a confirmed TOTP secret.
+One addition comes from phase 161: account deletion (`DELETE /api/auth/account`) takes the password proof alone.
+It also needs an account with a confirmed TOTP secret.
 An account without one takes the normal path, and the TOTP step refuses it.
 The security log line for a skipped step has `method=password-review`.
 
@@ -213,7 +216,7 @@ Not started.
 
 - Close the open decision at 136-5 in `PHASE-136-IOS.md`.
 - Add the `docs/phase-log.md` index row. The `CHANGELOG.md` entry exists since 139-2.
-- Write the text for the App Store Connect review notes. It has the server address, the user name, the password, the three demo users, and the steps to start a call.
+- Write the text for the App Store Connect review notes. It has the server address, the user name, the password, the three demo users, and the steps to start a call. It also tells the reviewer where to delete the account: **Profile**, **Security**, **Delete account** (slice 161-3). The deletion needs only the password.
 
 ## Manual checklist
 
@@ -237,6 +240,5 @@ The operator does these after slices 139-1 to 139-3 ship. Steps 3 to 6 and the n
 ## Risk outside this phase
 
 Apple guideline 5.1.1(v) says that an app that lets a user create an account must also let the user delete it in the app.
-chalk has no self-service account deletion. A search of `web/src` and `internal` found none.
-The reviewer can create an account in the iOS app, so Apple can reject the app, whatever the review instance does.
-Phase 161 builds it (see [PHASE-161-ACCOUNT.md](PHASE-161-ACCOUNT.md)). Until slice 161-3 ships, the risk stays open.
+chalk had no self-service account deletion. Phase 161 builds it (see [PHASE-161-ACCOUNT.md](PHASE-161-ACCOUNT.md)). The user deletes the account in **Profile**, **Security**, **delete account**. The iOS app shows it because it loads the server page.
+The reviewer can create an account in the iOS app, so Apple can reject the app if the deletion does not work. The check of the deletion in the iOS app on a device is open.

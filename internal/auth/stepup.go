@@ -64,6 +64,20 @@ func (d *HTTPDeps) requireStepUp(
 		return false
 	}
 
+	if !checkStepUpProof(w, ua, f) {
+		return false
+	}
+
+	if !ua.TOTPConfirmed() {
+		return true // initial enrollment: nothing to prove yet
+	}
+	return d.verifyLiveTOTP(w, r, logPrefix, userID, strings.TrimSpace(f.TOTPCode))
+}
+
+// checkStepUpProof reports whether f holds the password proof of the account
+// ua. If the proof is missing or wrong, it writes 401 invalid_credentials and
+// returns false. It does not check TOTP.
+func checkStepUpProof(w http.ResponseWriter, ua store.UserAuth, f stepUpFields) bool {
 	proof, derr := base64.StdEncoding.DecodeString(f.AuthProofB64)
 	if derr != nil || len(proof) == 0 {
 		writeError(w, http.StatusUnauthorized, "invalid_credentials",
@@ -75,11 +89,7 @@ func (d *HTTPDeps) requireStepUp(
 			"that password is incorrect")
 		return false
 	}
-
-	if !ua.TOTPConfirmed() {
-		return true // initial enrollment: nothing to prove yet
-	}
-	return d.verifyLiveTOTP(w, r, logPrefix, userID, strings.TrimSpace(f.TOTPCode))
+	return true
 }
 
 // revokeOtherSessions signs every other device out after a factor changed,
