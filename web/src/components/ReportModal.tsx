@@ -12,7 +12,7 @@
 //   target  -- the message to report, or null. When null, nothing renders.
 //   onClose -- called on cancel, close, escape, and click-outside. None of
 //              these closes the dialog while a send is in flight.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
@@ -53,14 +53,19 @@ function ReportModalBody({ target, onClose }: { target: ReportTarget; onClose: (
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  // Escape closes the dialog, unless a send is in flight.
+  // Escape closes the dialog, unless a send is in flight. The listener reads
+  // busy through a ref. A listener that closes over busy is registered again
+  // only after the next paint, so an Escape right after an error still saw
+  // busy as true and the dialog did not close.
+  const busyRef = useRef(false);
+  busyRef.current = busy;
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onClose();
+      if (e.key === "Escape" && !busyRef.current) onClose();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, busy]);
+  }, [onClose]);
 
   const hasText = target.text.trim().length > 0;
 

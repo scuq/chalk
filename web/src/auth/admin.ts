@@ -12,6 +12,9 @@
 //   POST   /api/admin/blacklist
 //   DELETE /api/admin/blacklist/{email}
 //
+//   GET    /api/admin/reports           (162-3)
+//   POST   /api/admin/reports/{id}/resolve
+//
 //   GET    /api/admin/settings          (129-3)
 //   PUT    /api/admin/settings
 //
@@ -216,6 +219,77 @@ export async function removeFromBlacklist(email: string): Promise<void> {
   const resp = await fetch(`/api/admin/blacklist/${encodeURIComponent(email)}`, {
     method: "DELETE",
     credentials: "same-origin",
+  });
+  await parseEmpty(resp);
+}
+
+// ---- reports (162-3) ---------------------------------------------------
+
+/** ReportStatus is the filter of listReports. The server default is "open". */
+export type ReportStatus = "open" | "resolved" | "all";
+
+/**
+ * AdminReport mirrors the server's Report JSON. After an account is deleted,
+ * its id (reporter_id, reported_user_id, resolved_by) is null and its
+ * username is "". After the channel is deleted, channel_name is "".
+ * resolved_at is null while the report is open. excerpt is the message text
+ * as the reporter's app gave it, and "" if the reporter did not share it.
+ */
+export interface AdminReport {
+  id: string;
+  reporter_id: string | null;
+  reporter_username: string;
+  reported_user_id: string | null;
+  reported_username: string;
+  channel_id: string;
+  channel_name: string;
+  message_id: string;
+  message_ts: string;
+  reason: string;
+  note: string;
+  excerpt: string;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  resolution: string;
+}
+
+export interface ListReportsResponse {
+  reports: AdminReport[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** listReports fetches one page of reports. It rejects with an ApiError if the call fails. */
+export async function listReports(params: {
+  status?: ReportStatus;
+  limit?: number;
+  offset?: number;
+}): Promise<ListReportsResponse> {
+  const qs = new URLSearchParams();
+  if (params.status !== undefined) qs.set("status", params.status);
+  if (params.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params.offset !== undefined) qs.set("offset", String(params.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const resp = await fetch(`/api/admin/reports${suffix}`, {
+    method: "GET",
+    credentials: "same-origin",
+  });
+  return parseResponse<ListReportsResponse>(resp);
+}
+
+/**
+ * resolveReport marks one report resolved and records the resolution text.
+ * It rejects with an ApiError if the call fails, for example with
+ * already_resolved if another administrator resolved the report first.
+ */
+export async function resolveReport(id: string, resolution: string): Promise<void> {
+  const resp = await fetch(`/api/admin/reports/${encodeURIComponent(id)}/resolve`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resolution }),
   });
   await parseEmpty(resp);
 }

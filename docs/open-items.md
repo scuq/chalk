@@ -1174,8 +1174,9 @@ same space.
   checked against the page of Apple. Open: the screenshots, the entries in App
   Store Connect, the upload of 0.16.0, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
-  The client has no function to report content and no button to block a user,
-  and Apple can reject the app for this. Phase 162 builds the report function.
+  The client has a function to report a message (phase 162), and the review
+  notes claim it. The client has no button to block a user, and Apple can
+  reject the app for this.
   Guideline 4.2 stays a risk. The privacy label is decided (2026-12-25): the
   manifest declares six data types (see `docs/app-store.md`).
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
@@ -1242,16 +1243,18 @@ same space.
   and the new owner, and that the next send rotates the key. See
   [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
-- **Report a message** (162, in progress). Apple guideline 1.2 expects a way
+- **Report a message** (162, shipped). Apple guideline 1.2 expects a way
   to report offensive content. A member reports one message to the operator,
   and can choose to share its decrypted text. The server stores a shared text
-  in plaintext, as the reporter gave it, and cannot check it. Slice 162-1
-  (server: migration 0070, the store, and the routes) is built on 2026-12-25.
-  Slice 162-2 (client: the menu item and the dialog) is built on 2026-12-25
-  and is not committed. Until 162-3 is built, the operator reads reports only
-  through the admin API (`GET /api/admin/reports`). Open: the admin panel
-  (162-3), the look of the dialog in the phone sheet, the retention of
-  resolved reports, and a report in the review notes after 162-3 is built. The block button of guideline 1.2 stays open. See
+  in plaintext, as the reporter gave it, and cannot check it. All three slices
+  are built on 2026-12-25: the server (162-1), the menu item and the dialog
+  (162-2), and the reports tab of the admin panel (162-3). The operator lists
+  and resolves reports there, and goes to the sender in the users tab to block
+  or delete the account. Open: the look of the dialog in the phone sheet and of
+  the tab on a phone width, the retention of resolved reports, no notice to the
+  administrator of a new report, no count badge on the tab, and no word to the
+  reporter of the outcome. The block button of a user for another user does not
+  exist in the client. Guideline 1.2 asks for it, and it stays open. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**

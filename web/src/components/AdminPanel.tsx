@@ -6,7 +6,7 @@
 // the panel mounts, so we don't gate again here.
 //
 // Three responsibilities:
-//   1. Tab switcher (users / blacklist).
+//   1. Tab switcher (users / blacklist / reports / settings).
 //   2. Data-loading effects: when a tab becomes active or its
 //      pagination/search changes, fire the right API call.
 //   3. Render the active tab + the (shared) ConfirmModal for the
@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { AdminUsersTab } from "./AdminUsersTab";
 import { AdminBlacklistTab } from "./AdminBlacklistTab";
 import { AdminSettingsTab } from "./AdminSettingsTab"; // 129-3
+import { AdminReportsTab } from "./AdminReportsTab";
 import { ConfirmModal } from "./ConfirmModal";
 import {
   listUsers,
@@ -30,6 +31,8 @@ import {
   removeFromBlacklist,
   getSettings,
   putSettings,
+  listReports,
+  resolveReport,
   type InstanceSettings,
 } from "../auth/admin";
 import { ApiError } from "../auth/api";
@@ -224,6 +227,55 @@ export function AdminPanel({
     state.blacklist.refreshTick,
   ]);
 
+  useEffect(() => {
+    if (state.activeTab !== "reports") return undefined;
+    let cancelled = false;
+    const run = async () => {
+      dispatch({ kind: "admin_reports_load_start" });
+      try {
+        const resp = await listReports({
+          status: state.reports.status,
+          limit: state.reports.limit,
+          offset: state.reports.offset,
+        });
+        if (cancelled) return;
+        dispatch({
+          kind: "admin_reports_load_succeeded",
+          reports: resp.reports,
+          total: resp.total,
+          limit: resp.limit,
+          offset: resp.offset,
+        });
+      } catch (err) {
+        if (cancelled) return;
+        dispatch({ kind: "admin_reports_load_failed", message: describeError(err) });
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    state.activeTab,
+    state.reports.status,
+    state.reports.limit,
+    state.reports.offset,
+    state.reports.refreshTick,
+  ]);
+
+  const onReportResolve = async (id: string, resolution: string): Promise<boolean> => {
+    dispatch({ kind: "admin_reports_resolve_start", id });
+    try {
+      await resolveReport(id, resolution.trim());
+      dispatch({ kind: "admin_reports_resolve_succeeded", id });
+      return true;
+    } catch (err) {
+      dispatch({ kind: "admin_reports_resolve_failed", id, message: describeError(err) });
+      return false;
+    }
+  };
+
   // ---- User-action handlers -----------------------------------------
 
   // For block/unblock: fire immediately, no confirm modal (block is
@@ -386,6 +438,16 @@ export function AdminPanel({
           <button
             type="button"
             role="tab"
+            aria-selected={state.activeTab === "reports"}
+            class={`chalk-admin-tab-btn ${state.activeTab === "reports" ? "chalk-admin-tab-btn--active" : ""}`}
+            onClick={() => dispatch({ kind: "admin_tab_change", tab: "reports" })}
+            data-testid="admin-tab-reports"
+          >
+            reports
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={state.activeTab === "settings"}
             class={`chalk-admin-tab-btn ${state.activeTab === "settings" ? "chalk-admin-tab-btn--active" : ""}`}
             onClick={() => dispatch({ kind: "admin_tab_change", tab: "settings" })}
@@ -432,6 +494,20 @@ export function AdminPanel({
             onRemoveErrorDismiss={() =>
               dispatch({ kind: "admin_blacklist_remove_error_dismissed" })
             }
+          />
+        )}
+        {state.activeTab === "reports" && (
+          <AdminReportsTab
+            state={state.reports}
+            onStatusChange={(status) => dispatch({ kind: "admin_reports_status_change", status })}
+            onPageChange={(offset) => dispatch({ kind: "admin_reports_page_change", offset })}
+            onRefresh={() => dispatch({ kind: "admin_reports_refresh" })}
+            onResolve={onReportResolve}
+            onResolveErrorDismiss={() => dispatch({ kind: "admin_reports_resolve_error_dismissed" })}
+            onFindUser={(username) => {
+              dispatch({ kind: "admin_users_search_change", q: username });
+              dispatch({ kind: "admin_tab_change", tab: "users" });
+            }}
           />
         )}
         {state.activeTab === "settings" && (

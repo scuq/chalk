@@ -4324,6 +4324,8 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 .chalk-admin-tabs {
   display: flex;
+  /* 162-3: four tabs overflow a phone width without a wrap. */
+  flex-wrap: wrap;
   gap: var(--chalk-s2);
   margin-left: auto;
 }
@@ -4675,6 +4677,100 @@ body.chalk-resizing-y .chalk-composer-resizer {
 
 .chalk-admin-confirm-body p:last-child {
   margin-bottom: 0;
+}
+
+/* 162-3: the reports tab. One card for each report. */
+.chalk-admin-report-filter {
+  display: flex;
+  gap: var(--chalk-s1);
+  margin-left: auto;
+}
+
+.chalk-admin-reports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chalk-s3);
+}
+
+.chalk-admin-report {
+  border: 1px solid var(--chalk-border);
+  border-radius: var(--chalk-radius);
+  padding: var(--chalk-s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--chalk-s2);
+}
+
+.chalk-admin-report--resolved {
+  opacity: 0.75;
+}
+
+.chalk-admin-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chalk-s2);
+}
+
+.chalk-admin-report-reason {
+  color: var(--chalk-fg-bright);
+}
+
+.chalk-admin-report-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--chalk-s1) var(--chalk-s3);
+  margin: 0;
+}
+
+.chalk-admin-report-facts dt {
+  color: var(--chalk-fg-dim);
+  font-size: var(--chalk-size-small);
+}
+
+.chalk-admin-report-facts dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--chalk-s2);
+}
+
+.chalk-admin-report-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex-basis: 100%;
+}
+
+.chalk-admin-report-excerpt {
+  border-left: 2px solid var(--chalk-border);
+  padding-left: var(--chalk-s2);
+}
+
+.chalk-admin-report-facts .chalk-admin-row-action {
+  opacity: 1;
+}
+
+.chalk-admin-report-resolve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chalk-s2);
+}
+
+.chalk-admin-report-resolve-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--chalk-s2);
+}
+
+@media (max-width: 640px) {
+  .chalk-admin-report-facts {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Utility class for inline dim text (used in table cells for "—") */

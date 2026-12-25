@@ -25,7 +25,13 @@ design at git `731eac5`). The claims are now exactly these:
    form). An attacker may read the database, filesystem data,
    backups, logs and snapshots, and such access yields **no** message
    plaintext, message keys, channel space keys, or *user* identity
-   private keys — none ever exist server-side. Three things are
+   private keys — none ever exist server-side, with one exception for
+   plaintext: the text of one message that a reporter chose to share in a
+   report to the operator (phase 162). A report holds that text only if the
+   reporter ticks an opt-in box, which is off by default. This is a
+   disclosure by a recipient, who could always copy or screenshot the
+   message, and not a read by the server. Details in "A server reading
+   message content *by accident*" below. Three things are
    explicitly **equivalent to a malicious chalkd** and outside this
    claim: altering chalkd's executable code or live control flow;
    **altering the authorization state chalkd consumes** (membership
@@ -41,7 +47,8 @@ design at git `731eac5`). The claims are now exactly these:
    server-identity private key lives there, its holder *is* the
    server to every pinned client, and clients auto-reshare to the
    roster the server presents (the R19 finding). The clean model:
-   a DB dump, stolen disk or backup opens nothing; live chalkd
+   a DB dump, stolen disk or backup opens nothing (except text a reporter
+   shared in a report); live chalkd
    compromise, authorization-table modification, or server-key theft
    is a lost trusted endpoint. Stored *cryptographic* objects —
    ciphertexts, wraps, identity records — remain tamper-evident and
@@ -263,13 +270,16 @@ backups, logs, an idle admin browsing tables, or a stolen database dump do
 not expose message content. This is the guarantee that genuinely holds today,
 and it is the one most compromises actually involve.
 
-One exception exists, by choice of a user (phase 162). A member can report a
-message to the operator and can share its decrypted text with the report. The
-server then stores that text in plaintext, as the reporter gave it. The server
-cannot check it against the ciphertext, so a reporter can alter it. The
-operator can read it, and so can anyone who reads the database, a backup, or
-a log of the database. It stays after either account is deleted. The reporter
-decides for each report. A report without the text holds no plaintext. See
+One exception exists, by choice of a user (phase 162). It is the exception
+that claim 2 states. A member can report a message to the operator and can
+share its decrypted text with the report, up to 4000 code points. The server
+then stores that text in plaintext in the table `message_reports` (column
+`excerpt`), as the reporter's client gave it. The server cannot check it
+against the ciphertext, so a reporter can alter it. The operator can read it,
+and so can anyone who reads the database, a backup, or a log of the database.
+It stays after either account is deleted, and no retention limit exists yet.
+The reporter decides for each report. A report without the text holds no
+plaintext. See
 [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
 
 The server still sees metadata in every case:
@@ -440,7 +450,8 @@ problem (Cloudflare or similar).
 ### Compelled access to the server
 
 A subpoena yields metadata, ciphertext, wrapped keys, and credential hashes —
-not plaintext message bodies. This is claim 2 doing its job, and it covers
+not plaintext message bodies. The one exception is report text that a
+reporter chose to share (see claim 2). This is claim 2 doing its job, and it covers
 the common compelled case (hand over the data) and the common intrusion case
 (read the storage). An operator compelled to *act* — to make chalkd lie — is
 the actively-malicious-chalkd case above, outside the revised trust model:

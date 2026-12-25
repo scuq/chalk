@@ -2,7 +2,7 @@
 
 This phase lets a user report one message to the operator of the server. This document is the plan and the slice record.
 
-**Status:** in progress. Slice 162-1 (server) is built (2026-12-25, committed). Slice 162-2 (client) is built (2026-12-25, not committed). Slice 162-3 (admin panel) is not started.
+**Status:** built (2026-12-25). All three slices work. Slices 162-1 and 162-2 are committed. Slice 162-3 (admin panel) is not committed. Open checks remain (see "Open checks").
 **Tags:** `#report` → `tools/where.sh -g report`
 
 ## The problem
@@ -49,12 +49,12 @@ The foreign keys of the report table use `ON DELETE SET NULL`. A deletion of an 
 | Slice | What | Status |
 | --- | --- | --- |
 | 162-1 | Server: migration `0070_message_reports.sql`, `internal/store/reports.go`, `internal/auth/reports_http.go`, and tests. | built, 2026-12-25 |
-| 162-2 | Client: a report action in the message menu (desktop popover and phone sheet), and a dialog with the reason, a note, and a check box to share the message text. | built, 2026-12-25, not committed |
-| 162-3 | Admin panel: a reports tab with open and resolved lists, a resolve action with a note, and links to the block and delete actions. | not started |
+| 162-2 | Client: a report action in the message menu (desktop popover and phone sheet), and a dialog with the reason, a note, and a check box to share the message text. | built, 2026-12-25 |
+| 162-3 | Admin panel: a reports tab with open and resolved lists, a resolve action with a note, and a link to the sender in the users tab. | built, 2026-12-25, not committed |
 
 ### 162-1 Server
 
-Built on 2026-12-25, not committed.
+Built on 2026-12-25.
 
 - `migrations/0070_message_reports.sql`: the table `message_reports`.
   - `reporter_id`, `reported_user_id`, and `resolved_by` reference `users` with `ON DELETE SET NULL`.
@@ -69,7 +69,7 @@ Built on 2026-12-25, not committed.
 
 ### 162-2 Client
 
-Built on 2026-12-25, not committed.
+Built on 2026-12-25.
 
 - `web/src/chat/report.ts`: the reasons, the limits, `buildReport`, `reportMessage`, and `reportErrorMessage`.
   - The limits mirror the server (`REPORT_NOTE_MAX` is 1000, `REPORT_EXCERPT_MAX` is 4000).
@@ -105,9 +105,50 @@ Verified: `tsc`, the web tests (2327 pass), and the build. A browser probe on th
 
 Not checked: the phone sheet, which shows the same items through the same code path, and the stored row. The refusal of a second report shows that a row exists. The test of the store in 162-1 covers the stored excerpt.
 
+### 162-3 Admin panel
+
+Built on 2026-12-25, not committed.
+
+- `web/src/auth/admin.ts`: the types `ReportStatus`, `AdminReport`, and `ListReportsResponse`, and the calls `listReports` (`GET /api/admin/reports`) and `resolveReport` (`POST /api/admin/reports/{id}/resolve`).
+  - `AdminReport` mirrors the report JSON of the server. After an account is deleted, `reporter_id`, `reported_user_id`, and `resolved_by` are null, and the usernames and the channel name are empty. `resolved_at` is null while the report is open.
+- `web/src/state/types.ts` and `web/src/state/reducer.ts`: the tab `reports`, the state `AdminReportsState` (list, page, status filter, refresh counter, pending resolve, errors), and the `admin_reports_*` actions.
+  - The filter starts as `open`. A change of the filter starts at the first page.
+  - A resolve loads the list again, whether it worked or not.
+  - `route_to_chat` resets the state of the tab.
+- `web/src/components/AdminPanel.tsx`: a button for the tab between blacklist and settings, the effect that loads the list, and the handler `onReportResolve`. The handler returns true on success, so the tab closes its form. On a failure the form stays.
+- `web/src/components/AdminReportsTab.tsx`: the tab. The tab exports `reasonLabel` and `RESOLUTION_MAX` (1000, as on the server).
+- `web/src/theme.css`: the rules `.chalk-admin-report*`, and a wrap of `.chalk-admin-tabs`, because four tabs overflow a phone width.
+- Tests: `web/src/state/reducer-admin-reports.test.ts` and `web/src/auth/admin-reports.test.ts`.
+
+Decisions of 162-3:
+
+- A report is a card and not a table row, because the note and the shared text are long.
+  A card shows the reason, the report time, the status, the sender, the channel, and the send time. It also shows the reporter, the note, and the message text.
+  A resolved card also shows the resolution and its time.
+- The card says that the shared text is the text that the reporter's app gave, and that the server cannot check it against the encrypted message. A report with no text shows "not shared by the reporter".
+- The resolve form is inline in the card. The resolution is optional. It is the record of what the administrator did. One card at a time has the form, and its state is local to the tab.
+- Block, soft-delete, and purge stay in the users tab. The card has "find in users", which sets the search of the users tab to the username of the sender and opens that tab. The admin panel has no select by id, so this is a search. Other users whose names contain the text show too. A deleted account has no "find in users".
+- The list loads again after a failed resolve. A failure is usually another administrator who resolved the report first (`already_resolved`), so the list must catch up.
+
+A fix to 162-2: the Escape listener of `ReportModal.tsx` read `busy` from its closure. `useEffect` registers the listener again after the next paint, so an Escape right after an error still saw `busy` as true, and the dialog did not close. The listener now reads `busy` through `busyRef`. The probe of 162-3 found this.
+
+Verified: `tsc`, the web tests (2336 pass), and the build. A browser probe against a throwaway database (dropped afterwards) checked these cases:
+
+- The reporter, made administrator, sees the open report with the reason label, the sender, the reporter, the note, and the shared text.
+- "find in users" opens the users tab, searched for the sender, and the list shows the row.
+- A resolve with a note removes the report from the open list.
+- The resolved list shows the resolution.
+- The same user can report the message again after the resolution.
+- All checks of 162-2, including Escape.
+
+Not checked: the tab on a phone width. The change is CSS only: the tabs wrap, and the facts grid is one column under 640 px.
+
 ## Open checks
 
-- Slice 162-3 is not built. Until it is built, the operator reads reports only through the admin API (`GET /api/admin/reports`). Also, the review notes of the App Store submission make no claim about a report function.
-- The look of the report item and the dialog in the phone sheet is not checked by hand.
+- The look of the report item and the dialog in the phone sheet is not checked by hand. The reports tab on a phone width is not checked either.
 - The retention of resolved reports is not limited. A resolved report, with its excerpt, stays until the operator deletes the row.
+- The administrator gets no notice of a new report. The administrator must open the tab.
+- The tab has no count badge for open reports.
+- The reporter gets no word of the outcome.
+- A button for a user to block another user does not exist in the client. Apple guideline 1.2 asks for one (see [../app-store.md](../app-store.md)).
 - Both database tests skip without a database. Run them with `CHALK_TEST_PGURL` and `CHALK_TEST_DATABASE_URL` set.

@@ -35,7 +35,7 @@ import type {
   VerifyEmailChangeState,
 } from "../auth/types";
 // Phase 09d-2b: admin panel uses these DTOs from the admin API client.
-import type { AdminUser, BlacklistEntry, InstanceSettings } from "../auth/admin";
+import type { AdminReport, AdminUser, BlacklistEntry, InstanceSettings, ReportStatus } from "../auth/admin";
 import { initialAuthState } from "../auth/types";
 
 // ---- Domain types --------------------------------------------------------
@@ -1023,7 +1023,7 @@ export interface AppState {
 // be ordered top-to-bottom in the source file.
 
 // 129-3: the settings tab holds the server-wide switches.
-export type AdminTab = "users" | "blacklist" | "settings";
+export type AdminTab = "users" | "blacklist" | "reports" | "settings";
 
 // AdminUsersState mirrors what AdminUsersTab needs: the current
 // users list, search query, pagination cursor, load + action error
@@ -1075,10 +1075,28 @@ export interface AdminSettingsState {
   saveError: string | null;
 }
 
+// 162-3: the reports tab. status is the filter, and a change of it starts at
+// the first page. refreshTick makes the panel load the list again. After a
+// resolve, whether it worked or not, the list loads again: a failure is
+// usually another administrator who resolved the report first.
+export interface AdminReportsState {
+  reports: AdminReport[];
+  total: number;
+  limit: number;
+  offset: number;
+  status: ReportStatus;
+  refreshTick: number;
+  loading: boolean;
+  loadError: string | null;
+  pendingResolveID: string | null;
+  resolveError: string | null;
+}
+
 export interface AdminPanelState {
   activeTab: AdminTab;
   users: AdminUsersState;
   blacklist: AdminBlacklistState;
+  reports: AdminReportsState;
   settings: AdminSettingsState;
 }
 
@@ -1112,6 +1130,20 @@ const initialAdminBlacklistState: AdminBlacklistState = {
   removeError: null,
 };
 
+// 162-3: the reports tab shows open reports first.
+const initialAdminReportsState: AdminReportsState = {
+  reports: [],
+  total: 0,
+  limit: 50,
+  offset: 0,
+  status: "open",
+  refreshTick: 0,
+  loading: false,
+  loadError: null,
+  pendingResolveID: null,
+  resolveError: null,
+};
+
 const initialAdminSettingsState: AdminSettingsState = {
   values: null,
   loading: false,
@@ -1124,6 +1156,7 @@ export const initialAdminPanelState: AdminPanelState = {
   activeTab: "users",
   users: initialAdminUsersState,
   blacklist: initialAdminBlacklistState,
+  reports: initialAdminReportsState,
   settings: initialAdminSettingsState,
 };
 
@@ -1460,6 +1493,23 @@ export type Action =
   | { kind: "admin_blacklist_remove_succeeded"; email: string }
   | { kind: "admin_blacklist_remove_failed"; email: string; message: string }
   | { kind: "admin_blacklist_remove_error_dismissed" }
+  // 162-3: reports tab
+  | { kind: "admin_reports_status_change"; status: ReportStatus }
+  | { kind: "admin_reports_page_change"; offset: number }
+  | { kind: "admin_reports_refresh" }
+  | { kind: "admin_reports_load_start" }
+  | {
+      kind: "admin_reports_load_succeeded";
+      reports: AdminReport[];
+      total: number;
+      limit: number;
+      offset: number;
+    }
+  | { kind: "admin_reports_load_failed"; message: string }
+  | { kind: "admin_reports_resolve_start"; id: string }
+  | { kind: "admin_reports_resolve_succeeded"; id: string }
+  | { kind: "admin_reports_resolve_failed"; id: string; message: string }
+  | { kind: "admin_reports_resolve_error_dismissed" }
   // 129-3: settings tab
   | { kind: "admin_settings_load_start" }
   | { kind: "admin_settings_load_succeeded"; values: InstanceSettings }

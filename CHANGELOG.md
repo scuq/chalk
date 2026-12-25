@@ -15,6 +15,7 @@ The engineering-level history (which slice shipped what) lives in
 ### Added
 - You can now report a message to the operator of your server. Open the menu of a message that someone else sent, and select report. Choose a reason, add a note if you want, and choose if you share the text of the message. The server cannot read the message, so the operator sees the text only if you share it. Attachments are never shared.
 - You can now delete your account yourself. Open your profile, select security, and select delete account. Type your user name, and then give your password and a two-factor code. Your direct messages are deleted for both people. A channel that you own passes to another member. Your messages in other channels stay, shown without your name. This device forgets your keys.
+- The operator of your server now has a reports tab in the admin panel. It lists the reported messages, with the text of a message if the reporter shared it. A report links to the sender in the users list. The operator records how each report was resolved.
 
 ### Fixed
 - An administrator can now delete a user who has direct messages. Before, the delete failed and the user stayed. Now chalk deletes the direct messages of the user for both people. A channel that the user owned passes to another member. If no other member remains, chalk deletes the channel. Messages that the user sent in other channels stay. The other members now see the user leave, and a call shows the user leaving.

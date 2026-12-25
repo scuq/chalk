@@ -124,7 +124,7 @@ The owner chose to declare more and not less.
 
 A shared report excerpt (phase 162) is the text of a message that the reporter chose to share.
 The server stores it as plain text.
-No slice has put this in the label yet. The client part of the report function (slice 162-2) is built.
+No slice has put this in the label yet. The report function (phase 162) is built.
 Check the label again before the next submission.
 
 Required-reason APIs in the manifest:
@@ -170,21 +170,20 @@ What chalk has, checked in the code on 2026-12-25:
 - The owner of a channel can remove a member (`onRemoveMember` in `web/src/components/App.tsx`).
 - The administrator of a server can block, unblock, soft-delete, and delete a user for good, and can blacklist an email address (`web/src/components/AdminPanel.tsx`).
 - Messages can be deleted under the rules of each channel.
+- A user can report a message from its menu (phase 162). The administrator of the server lists the reports in the admin panel, tab reports, and records how each report was resolved. From a report the administrator can go to the sender in the users tab, and can block or delete the account there.
 
 What chalk does not have:
 
-- No view of the reports for the operator. A user can report a message from the message menu (phase 162, slice 162-2), and the server has the routes (slice 162-1). The operator reads reports only through the admin API, until the admin tab of slice 162-3 is built.
 - No button for a user to block another user. The server handles the frames `friend_block` and `friend_unblock` (`internal/server/ws.go`), but the web client never sends them. `web/src/proto.ts` holds only the constants.
 - No content filter. The server cannot read message bodies, so it cannot filter them.
 
 This is an open risk. Apple can reject the app under guideline 1.2.
 The owner decided on 2026-12-25 to build a report function (phase 162, [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md)).
 A user reports one message to the operator of the server. The reporter can choose to share the text of the message.
-The server part (slice 162-1) and the client part (slice 162-2, not committed) are built.
-The admin view (slice 162-3) is not built.
-The review notes below do not claim a report function.
-Add a claim to the review notes only after slice 162-3 is built.
-The block button is still open.
+Phase 162 is built: the server (slice 162-1), the message menu and the dialog (slice 162-2), and the admin tab (slice 162-3).
+The review notes below claim the report function.
+The report function covers the report and the timely answer of the operator. It does not cover the block of a user by a user.
+The block button is still open, and the review notes make no claim about it.
 
 ## Export compliance
 
@@ -235,6 +234,7 @@ The limit of the field is possibly 4000 characters.
 Decisions that the owner makes before the paste:
 
 - A demo user must be in the voice room, or a second device must join it, when the reviewer tests the call. The notes say that a demo user joins, so keep this true.
+- A message from a demo user must be in the demo channel, so the reviewer sees the message menu with the item report. The menu shows the item only for a message that another user sent.
 - The reviewer account is deleted if the reviewer tests the deletion with it. Then the reviewer cannot sign in again. The notes name a separate account for the deletion test. Delete that line if you do not make the account.
 
 ```
@@ -254,6 +254,8 @@ Steps:
 5. Optional: turn on the camera and the background blur, and then open another app. The call continues in a small window.
 
 Account deletion (guideline 5.1.1(v)): select Profile, then security, then delete account. Type the user name and select Continue. On this server the password alone confirms the deletion. A normal server also asks for a two-factor code. To keep your sign-in, delete the account <deletion test user> with the password <deletion test password>.
+
+Reporting (guideline 1.2): open the menu of a message that <demo user 1> sent, and select report... Choose a reason, add a note if you want, and select send report. The report goes to the operator of the server. The reporter can choose to share the text of the message. The operator lists the reports in the admin panel, and can block or delete the account of the sender.
 
 Passkeys: do not use passkeys. Sign in with the password. WebKit refuses WebAuthn for a server domain that the build does not list. This is a known limit.
 

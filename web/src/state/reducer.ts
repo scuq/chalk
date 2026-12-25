@@ -11,6 +11,7 @@ import type {
   Message,
   ReactionSet,
   ThreadInboxRow,
+  AdminReportsState,
 } from "./types";
 // Phase 09d-2b: runtime import for the admin panel's initial state
 // (used by the route_to_chat handler to reset the panel cleanly).
@@ -144,6 +145,17 @@ function withThreadSummary(
         }
       : x,
   );
+}
+
+// 162-3: patch the reports slice of the admin panel.
+function withReports(state: AppState, patch: Partial<AdminReportsState>): AppState {
+  return {
+    ...state,
+    adminPanel: {
+      ...state.adminPanel,
+      reports: { ...state.adminPanel.reports, ...patch },
+    },
+  };
 }
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -2899,6 +2911,53 @@ export function reducer(state: AppState, action: Action): AppState {
           blacklist: { ...state.adminPanel.blacklist, removeError: null },
         },
       };
+
+    // 162-3: the reports tab. A status change starts at the first page.
+    // A resolve loads the list again whether it worked or not, so the list
+    // catches up when another administrator resolved the report first.
+    case "admin_reports_status_change":
+      return withReports(state, { status: action.status, offset: 0 });
+
+    case "admin_reports_page_change":
+      return withReports(state, { offset: action.offset });
+
+    case "admin_reports_refresh":
+      return withReports(state, { refreshTick: state.adminPanel.reports.refreshTick + 1 });
+
+    case "admin_reports_load_start":
+      return withReports(state, { loading: true, loadError: null });
+
+    case "admin_reports_load_succeeded":
+      return withReports(state, {
+        reports: action.reports,
+        total: action.total,
+        limit: action.limit,
+        offset: action.offset,
+        loading: false,
+        loadError: null,
+      });
+
+    case "admin_reports_load_failed":
+      return withReports(state, { loading: false, loadError: action.message });
+
+    case "admin_reports_resolve_start":
+      return withReports(state, { pendingResolveID: action.id, resolveError: null });
+
+    case "admin_reports_resolve_succeeded":
+      return withReports(state, {
+        pendingResolveID: null,
+        refreshTick: state.adminPanel.reports.refreshTick + 1,
+      });
+
+    case "admin_reports_resolve_failed":
+      return withReports(state, {
+        pendingResolveID: null,
+        resolveError: action.message,
+        refreshTick: state.adminPanel.reports.refreshTick + 1,
+      });
+
+    case "admin_reports_resolve_error_dismissed":
+      return withReports(state, { resolveError: null });
 
     // 129-3: the settings tab. A load keeps the last values on screen while
     // it runs. A save shows the flipped switch at once (a controlled check
