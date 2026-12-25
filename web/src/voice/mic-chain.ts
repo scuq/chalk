@@ -4,7 +4,11 @@
 // pc.addTrack, which left no seam to put anything in. The graph is that seam:
 //
 //   raw mic track -> MediaStreamSource -> GainNode -> [suppressor slot]
-//                 -> AnalyserNode -> MediaStreamDestination -> published track
+//                 -> AnalyserNode -> [look-ahead delay] -> gate GainNode
+//                 -> MediaStreamDestination -> published track
+//
+// The look-ahead delay (159-3) is in the graph only while the room guard is
+// on. If the guard is off, the analyser connects to the gate directly.
 //
 // Two properties matter, and both come from the destination node rather than
 // from any processing we do today:
@@ -26,7 +30,7 @@
 
 import { gateConfig, type MicPrefs } from "./mic-prefs";
 import { browserCaptureDeps, captureMic, type CaptureOutcome } from "./mic-capture";
-import { GATE_CLOSED, nextGate, type GateConfig, type GateState } from "./vad";
+import { GATE_CLOSED, guardedGate, nextGate, type GateConfig, type GateState } from "./vad";
 import { startTicker, type Ticker } from "./ticker";
 
 /** How often the transmit gate re-decides. 20 ms is well under a syllable. */
@@ -34,6 +38,15 @@ const GATE_TICK_MS = 20;
 
 /** Gate open/close ramp. Long enough not to click, short enough not to clip. */
 const GATE_RAMP_S = 0.008;
+
+/**
+ * 159-3: the delay, in seconds, between the analyser and the gate while the
+ * room guard is on. The gate decides on the undelayed audio, and the sent
+ * audio is 120 ms behind. This gives the gate a head start on the signal
+ * "a peer is speaking", which arrives after network latency, the jitter
+ * buffer, and the poll. The cost is 120 ms of added send latency.
+ */
+export const ROOM_GUARD_LOOKAHEAD_S = 0.12;
 
 export class MicChain {
   private readonly ctx: AudioContext;
@@ -55,6 +68,11 @@ export class MicChain {
   private cfg: GateConfig;
   private gate: GateState = GATE_CLOSED;
   private keyHeld = false;
+  // 159-3: whether the room guard is on, whether a remote peer speaks now,
+  // and the look-ahead delay node (null while the guard is off).
+  private roomGuard: boolean;
+  private remoteSpeaking = false;
+  private lookahead: DelayNode | null = null;
   private timer: Ticker | null = null;
   private onGate: ((open: boolean) => void) | null = null;
   // 136-3: runs when the system mutes the raw microphone track.
@@ -65,6 +83,7 @@ export class MicChain {
     this.raw = raw;
     this.watchInterruption(raw); // 136-3
     this.cfg = gateConfig(prefs);
+    this.roomGuard = prefs.roomGuard;
 
     this.gainNode = ctx.createGain();
     this.gainNode.gain.value = prefs.gain;
@@ -87,7 +106,7 @@ export class MicChain {
     this.source = ctx.createMediaStreamSource(raw);
     this.source.connect(this.gainNode);
     this.gainNode.connect(this.analyser);
-    this.analyser.connect(this.gateNode);
+    this.wireLookahead();
     this.gateNode.connect(this.dest);
 
     this.startGate();
@@ -109,10 +128,11 @@ export class MicChain {
     this.timer = startTicker(GATE_TICK_MS, () => {
       const now = performance.now();
       const prev = this.gate;
-      const next = nextGate(prev, this.cfg, {
+      const cfg = this.roomGuard ? guardedGate(this.cfg, this.remoteSpeaking) : this.cfg;
+      const next = nextGate(prev, cfg, {
         // Only VAD consults the level, and reading it means an FFT-sized copy
         // out of the analyser 50 times a second. The key-driven modes skip it.
-        level: this.cfg.mode === "vad" ? this.level() : 0,
+        level: cfg.mode === "vad" ? this.level() : 0,
         keyHeld: this.keyHeld,
         now,
       });
@@ -223,11 +243,45 @@ export class MicChain {
     this.gainNode.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.02);
   }
 
-  /** setPrefs applies everything that does not need a new capture. */
+  /**
+   * setPrefs applies everything that does not need a new capture: the gain,
+   * the gate configuration, and (159-3) the room guard. A change of roomGuard
+   * rewires the look-ahead delay.
+   */
   setPrefs(prefs: MicPrefs): void {
     if (this.closed) return;
     this.setGain(prefs.gain);
     this.cfg = gateConfig(prefs);
+    if (prefs.roomGuard !== this.roomGuard) {
+      this.roomGuard = prefs.roomGuard;
+      this.wireLookahead();
+    }
+  }
+
+  /**
+   * setRemoteSpeaking (159-3) tells the chain if a remote peer speaks now.
+   * While it is true and the room guard is on, the gate uses raised marks.
+   */
+  setRemoteSpeaking(on: boolean): void {
+    this.remoteSpeaking = on;
+  }
+
+  // 159-3: connects the analyser to the gate. If the room guard is on, it
+  // goes through a delay node. Otherwise it is a direct connection.
+  private wireLookahead(): void {
+    this.analyser.disconnect();
+    if (this.lookahead) {
+      this.lookahead.disconnect();
+      this.lookahead = null;
+    }
+    if (this.roomGuard) {
+      this.lookahead = this.ctx.createDelay(1);
+      this.lookahead.delayTime.value = ROOM_GUARD_LOOKAHEAD_S;
+      this.analyser.connect(this.lookahead);
+      this.lookahead.connect(this.gateNode);
+    } else {
+      this.analyser.connect(this.gateNode);
+    }
   }
 
   /** setKeyHeld reports the push-to-talk / push-to-mute key's state. */

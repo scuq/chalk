@@ -9,6 +9,7 @@ Latest release: **v0.15.11** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 159 is built, with all three slices. The manual checks are open. See "Phase 159" below.
 Phase 158 is built, with slice 158-1. The browser and app checks are open. Slice 158-2 is planned. See "Phase 158" below.
 Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
 Phase 150 is built. The phone check is open.
@@ -25,6 +26,23 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 159 — mictune: built, 159-1 to 159-3, with open checks
+
+"when i speak" opens for a quiet microphone, auto tune places the marks, and
+the room guard keeps a neighbor out of the gate. Record in
+[phases/PHASE-159-MICTUNE.md](phases/PHASE-159-MICTUNE.md).
+
+- The manual checks are open: the gate in a call, auto tune, two machines in
+  one room, and a retest by the Windows user who reported the problem.
+- The iOS native engine has no room guard. It could send a scaled gate through
+  `sendGate`.
+- The factor (3.16) and the look-ahead (120 ms) are constants, not tuned on real
+  headsets.
+- The first words of a neighbor can still leak when the signal latency is longer
+  than the look-ahead. Firefox has no speaking state, so the guard has no effect
+  there.
+- The cause of the report (default marks too high) is inferred, not measured.
 
 ## Phase 158 — sessions: built, 158-1, with one gap
 

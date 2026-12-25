@@ -12,9 +12,17 @@ The engineering-level history (which slice shipped what) lives in
 
 ## Unreleased
 
+### Added
+- In "when i speak", the **auto tune** button next to **test** now places the two marks for you. Stay quiet for three seconds, and then speak for four seconds. chalk puts the marks between your room and your voice. If your voice is too close to the room, or chalk hears no voice, a note says so.
+- A new option, "someone in the call sits next to me", is for two people in one room with headsets. While another person in the call talks, your microphone needs a louder voice to open, so their voice does not open your microphone. It works best when both people turn it on. It adds a short delay to what you send, and it applies to the one machine. Firefox does not support it, and the iOS app does not have it yet.
+
 ### Changed
 - You now stay signed in while you use chalk, for up to one year from your sign-in. Before, a browser signed you out 30 days after sign-in, even when you used chalk every day. A device that you do not use for 30 days still signs you out. Every sign-in still needs your password and a code from your authenticator.
 - The red LIVE dot of a voice room now blinks for five minutes after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the five minutes start again.
+
+### Fixed
+- The transmit mode "when i speak" never opened the microphone for some users. The default marks were too high for a quiet microphone, so only "always on" worked. The default marks are now lower. If you never moved the marks, chalk uses the new default.
+- A change of transmit mode, speech mark, silence mark, or hold time during a call did nothing until you joined again. It now applies at once.
 
 ## v0.15.11 — 12 December 2026 — Phone sheets for message actions and who reacted
 

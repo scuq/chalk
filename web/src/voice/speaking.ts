@@ -11,6 +11,12 @@
 /** Poll cadence for the sync-source reads. */
 export const SPEAKING_POLL_MS = 250;
 
+/**
+ * 159-3: the poll cadence while the room guard is on. It is shorter than
+ * [SPEAKING_POLL_MS] so that the guard reacts sooner to a remote voice.
+ */
+export const ROOM_GUARD_POLL_MS = 50;
+
 /** Inbound audioLevel (0..1) at or above this counts as sound, not noise. */
 export const SPEAKING_LEVEL = 0.02;
 

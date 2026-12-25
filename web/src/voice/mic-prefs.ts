@@ -54,6 +54,15 @@ export interface MicPrefs {
   keyMute: string;
   /** Toggles deafen: silences everyone else, and yourself with them. */
   keyDeafen: string;
+
+  /**
+   * 159-3: "someone in the call sits next to me". If true, in "vad" mode the
+   * marks rise by 10 dB while a remote peer speaks, so the voice of a
+   * neighbor does not open this gate. It also adds 120 ms to the send path.
+   * Local-only, like deviceId: it describes where this machine sits, not how
+   * the account sounds.
+   */
+  roomGuard: boolean;
 }
 
 const STORAGE_KEY = "chalk.mic.v1";
@@ -90,6 +99,12 @@ const MAX_KEY_LEN = 32;
 // microphones with thresholds nobody has calibrated. Being cut off mid-sentence
 // by a setting you never chose is far worse than transmitting a bit of room
 // tone, and the profile panel makes the better modes findable.
+//
+// 159-1: the default marks are 0.05 (about -26 dB) and 0.02 (about -34 dB).
+// The first defaults, 0.2 and 0.08, put the speech mark at the top of a normal
+// voice (0.05 to 0.2 RMS, see meter-scale.ts). With automatic gain control off
+// and gain 1, a quiet headset never reached it, and "when i speak" never
+// opened. The room guard (159-3) is off by default.
 export const DEFAULT_MIC_PREFS: MicPrefs = {
   deviceId: "",
   deviceLabel: "",
@@ -98,13 +113,24 @@ export const DEFAULT_MIC_PREFS: MicPrefs = {
   noiseSuppression: true,
   autoGainControl: false,
   mode: "continuous",
-  vadOpen: 0.2,
-  vadClose: 0.08,
+  vadOpen: 0.05,
+  vadClose: 0.02,
   holdMs: 300,
   keyTalk: "",
   keyMute: "",
   keyDeafen: "",
+  roomGuard: false,
 };
+
+/**
+ * 159-1: LEGACY_VAD_OPEN and LEGACY_VAD_CLOSE are the default marks before
+ * 159-1. [normalizeMicPrefs] maps a stored pair that equals both values to the
+ * new defaults. A stored blob holds the old defaults even if the user never
+ * touched the marks. Known trade-off: a deliberate drag that lands on exactly
+ * this pair is also moved.
+ */
+export const LEGACY_VAD_OPEN = 0.2;
+export const LEGACY_VAD_CLOSE = 0.08;
 
 function boolOr(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
@@ -127,10 +153,15 @@ export function normalizeMicPrefs(raw: unknown): MicPrefs {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_MIC_PREFS };
   const o = raw as Record<string, unknown>;
 
-  const vadOpen = numOr(o.vadOpen, DEFAULT_MIC_PREFS.vadOpen, 0, 1);
+  const legacy = o.vadOpen === LEGACY_VAD_OPEN && o.vadClose === LEGACY_VAD_CLOSE;
+  const vadOpen = legacy
+    ? DEFAULT_MIC_PREFS.vadOpen
+    : numOr(o.vadOpen, DEFAULT_MIC_PREFS.vadOpen, 0, 1);
   // The silence floor can never sit above the speech threshold: that inverts
   // the hysteresis band and gives a gate that can open but never close.
-  const vadClose = Math.min(vadOpen, numOr(o.vadClose, DEFAULT_MIC_PREFS.vadClose, 0, 1));
+  const vadClose = legacy
+    ? DEFAULT_MIC_PREFS.vadClose
+    : Math.min(vadOpen, numOr(o.vadClose, DEFAULT_MIC_PREFS.vadClose, 0, 1));
 
   return {
     // Not keyOr: a device id is a long opaque hash, well past the key cap.
@@ -148,6 +179,7 @@ export function normalizeMicPrefs(raw: unknown): MicPrefs {
     keyTalk: keyOr(o.keyTalk, DEFAULT_MIC_PREFS.keyTalk),
     keyMute: keyOr(o.keyMute, DEFAULT_MIC_PREFS.keyMute),
     keyDeafen: keyOr(o.keyDeafen, DEFAULT_MIC_PREFS.keyDeafen),
+    roomGuard: boolOr(o.roomGuard, DEFAULT_MIC_PREFS.roomGuard),
   };
 }
 
@@ -195,13 +227,14 @@ export function gateConfig(prefs: MicPrefs): GateConfig {
 
 /**
  * SyncedMicPrefs (44-4): the fields that follow the account. Everything except
- * the device choice (id + label), which is meaningless on another machine.
+ * the device choice (id + label), which is meaningless on another machine, and
+ * roomGuard (159-3), which describes where this machine sits.
  */
-export type SyncedMicPrefs = Omit<MicPrefs, "deviceId" | "deviceLabel">;
+export type SyncedMicPrefs = Omit<MicPrefs, "deviceId" | "deviceLabel" | "roomGuard">;
 
 /** syncedMicPrefs extracts the account-scoped half, for sending to the server. */
 export function syncedMicPrefs(prefs: MicPrefs): SyncedMicPrefs {
-  const { deviceId: _local, deviceLabel: _label, ...synced } = prefs;
+  const { deviceId: _local, deviceLabel: _label, roomGuard: _room, ...synced } = prefs;
   return synced;
 }
 
@@ -301,8 +334,15 @@ function schedulePublish(synced: SyncedMicPrefs): void {
 export function applyRemoteMicPrefs(remote: Partial<SyncedMicPrefs>): void {
   const current = loadMicPrefs();
   // The device choice is stripped rather than defaulted: a remote object that
-  // somehow carries one must not move this machine's microphone.
-  const { deviceId: _ignored, deviceLabel: _ignoredLabel, ...rest } = remote as Partial<MicPrefs>;
+  // somehow carries one must not move this machine's microphone. The same
+  // holds for roomGuard (159-3): the room of this machine is not the room of
+  // another device.
+  const {
+    deviceId: _ignored,
+    deviceLabel: _ignoredLabel,
+    roomGuard: _ignoredRoom,
+    ...rest
+  } = remote as Partial<MicPrefs>;
   const next = normalizeMicPrefs({ ...current, ...rest });
   if (sameSyncedMicPrefs(current, next)) return;
   saveMicPrefs(next);

@@ -10,6 +10,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_MIC_PREFS,
+  LEGACY_VAD_CLOSE,
+  LEGACY_VAD_OPEN,
   MAX_GAIN,
   MAX_HOLD_MS,
   MIN_GAIN,
@@ -35,6 +37,7 @@ test("normalize keeps a valid pref untouched", () => {
     keyTalk: "KeyV",
     keyMute: "KeyM",
     keyDeafen: "KeyD",
+    roomGuard: true,
   };
   assert.deepEqual(normalizeMicPrefs(prefs), prefs);
 });
@@ -149,6 +152,31 @@ test("normalize never lets the silence floor rise above the speech threshold", (
   assert.equal(p.vadClose, 0.2, "clamped down to meet it");
 });
 
+test("the default speech threshold sits inside the range of a normal voice", () => {
+  assert.equal(DEFAULT_MIC_PREFS.vadOpen, 0.05);
+  assert.equal(DEFAULT_MIC_PREFS.vadClose, 0.02);
+  assert.deepEqual(normalizeMicPrefs(DEFAULT_MIC_PREFS), DEFAULT_MIC_PREFS);
+});
+
+test("normalize moves the untouched old default thresholds to the new ones", () => {
+  const p = normalizeMicPrefs({ mode: "vad", vadOpen: LEGACY_VAD_OPEN, vadClose: LEGACY_VAD_CLOSE });
+  assert.equal(p.vadOpen, DEFAULT_MIC_PREFS.vadOpen);
+  assert.equal(p.vadClose, DEFAULT_MIC_PREFS.vadClose);
+  assert.equal(p.mode, "vad");
+});
+
+test("normalize keeps a threshold pair the user tuned", () => {
+  for (const [open, close] of [
+    [0.2, 0.1],
+    [0.21, 0.08],
+    [0.3, 0.1],
+  ]) {
+    const p = normalizeMicPrefs({ vadOpen: open, vadClose: close });
+    assert.equal(p.vadOpen, open);
+    assert.equal(p.vadClose, close);
+  }
+});
+
 test("normalize clamps the thresholds and the hold time", () => {
   assert.equal(normalizeMicPrefs({ vadOpen: 5 }).vadOpen, 1);
   assert.equal(normalizeMicPrefs({ vadOpen: -1 }).vadOpen, 0);
@@ -191,11 +219,12 @@ test("the synced half carries every tuning field but not the device", () => {
   });
   assert.equal("deviceId" in synced, false, "the device never leaves this machine");
   assert.equal("deviceLabel" in synced, false, "63-3: nor does its label");
+  assert.equal("roomGuard" in synced, false, "159-3: who sits next to you is a fact about this desk");
   assert.equal(synced.gain, 1.6);
   // Every other field of MicPrefs is expected to sync; a new one added without
   // a decision about it should fail here rather than silently stay local.
   const expected = Object.keys(DEFAULT_MIC_PREFS)
-    .filter((k) => k !== "deviceId" && k !== "deviceLabel")
+    .filter((k) => k !== "deviceId" && k !== "deviceLabel" && k !== "roomGuard")
     .sort();
   assert.deepEqual(Object.keys(synced).sort(), expected);
 });
@@ -206,4 +235,13 @@ test("comparing the synced half ignores the device", () => {
   assert.equal(sameSyncedMicPrefs(a, { ...a, gain: 1.5 }), false);
   assert.equal(sameSyncedMicPrefs(a, { ...a, keyMute: "KeyM" }), false);
   assert.equal(sameSyncedMicPrefs(a, { ...a, mode: "ptt" }), false);
+});
+
+test("the room guard is off unless turned on, and takes only a boolean", () => {
+  assert.equal(normalizeMicPrefs({}).roomGuard, false);
+  assert.equal(normalizeMicPrefs({ roomGuard: true }).roomGuard, true);
+  assert.equal(normalizeMicPrefs({ roomGuard: 1 }).roomGuard, false);
+  const a = DEFAULT_MIC_PREFS;
+  assert.equal(sameSyncedMicPrefs(a, { ...a, roomGuard: true }), true, "never uploaded");
+  assert.equal(needsRecapture(a, { ...a, roomGuard: true }), false);
 });

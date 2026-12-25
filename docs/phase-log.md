@@ -146,6 +146,7 @@ as-built rather than a contemporaneous plan.
 | 156 | longpress — on the phone, the message menu is a bottom sheet and a long press on a reaction lists everyone who reacted *(built, 156-1 and 156-2, ships in v0.15.11, device checks open)* | [PHASE-156-LONGPRESS.md](phases/PHASE-156-LONGPRESS.md) |
 | 157 | livedot — the red LIVE dot of a voice room blinks for five minutes and then holds still, and a per-device setting keeps it blinking *(built, 157-1, not yet released, device checks open)* | [PHASE-157-LIVEDOT.md](phases/PHASE-157-LIVEDOT.md) |
 | 158 | sessions — a browser in use stays signed in for up to one year from sign-in, and a device unused for 30 days is still signed out *(built, 158-1, not yet released, browser and app checks open; 158-2 planned)* | [PHASE-158-SESSIONS.md](phases/PHASE-158-SESSIONS.md) |
+| 159 | mictune — "when i speak" opens for a quiet microphone, an auto tune button places the marks, and an option keeps the voice of a neighbor in the same room out of the gate *(built, 159-1 to 159-3, not yet released, manual checks open)* | [PHASE-159-MICTUNE.md](phases/PHASE-159-MICTUNE.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

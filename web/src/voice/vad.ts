@@ -98,6 +98,33 @@ export function nextGate(prev: GateState, cfg: GateConfig, inp: GateInput): Gate
   }
 }
 
+/**
+ * 159-3: ROOM_GUARD_FACTOR is the factor that [guardedGate] multiplies both
+ * marks by. 3.16 is +10 dB. It is a constant to tune by hand.
+ */
+export const ROOM_GUARD_FACTOR = 3.16;
+
+/**
+ * guardedGate returns the gate configuration to use for this tick, for the
+ * "someone in the call sits next to me" option (159-3).
+ *
+ * If the mode is "vad" and remoteSpeaking is true, it returns a copy of cfg
+ * with vadOpen and vadClose multiplied by [ROOM_GUARD_FACTOR]. vadOpen stops
+ * at 1, and vadClose is never above vadOpen. In all other cases it returns cfg
+ * unchanged.
+ *
+ * The factor applies to vadClose too. A gate that the bleed of the neighbor
+ * already opened then falls shut after its hold, and does not stay latched in
+ * the band between the two marks. Speech of the user that is already in
+ * progress usually stays inside the raised band, so it stays open.
+ */
+export function guardedGate(cfg: GateConfig, remoteSpeaking: boolean): GateConfig {
+  if (!remoteSpeaking || cfg.mode !== "vad") return cfg;
+  const vadOpen = Math.min(1, cfg.vadOpen * ROOM_GUARD_FACTOR);
+  const vadClose = Math.min(vadOpen, cfg.vadClose * ROOM_GUARD_FACTOR);
+  return { ...cfg, vadOpen, vadClose };
+}
+
 /** holdOver keeps a gate open until its hold timer expires, then closes it. */
 function holdOver(prev: GateState, now: number): GateState {
   if (prev.open && now < prev.holdUntil) return prev;

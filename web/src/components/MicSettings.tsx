@@ -29,6 +29,7 @@ import { TRANSMIT_LABELS, TRANSMIT_MODES, isTransmitMode } from "../voice/vad";
 import { isTypingTarget, keyLabel } from "../voice/hotkeys";
 import { PARKING_HOTKEY_CODE, PARKING_HOTKEY_LABEL } from "../parking-hotkey";
 import { METER_FLOOR_DB, dbLabel, meterPos, meterRms, rmsToDb } from "../voice/meter-scale";
+import { TUNE_QUIET_MS, TUNE_SPEECH_MS, suggestGate } from "../voice/autotune";
 import {
   canChooseOutput,
   useDevicePrefs,
@@ -207,6 +208,13 @@ function ThresholdHandle({
 /**
  * MicMeter owns the preview capture and the level it draws.
  *
+ * 159-2: in "vad" mode it also owns the auto tune button. The button starts
+ * the meter and samples the level that the meter already reads in each
+ * animation frame: first a quiet step, then a speech step. It then writes
+ * vadOpen and vadClose through setMic, or shows a note. stopTune cancels it.
+ * The cancel button, a stopped meter, a change away from "vad" mode, and an
+ * unmount all call stopTune.
+ *
  * A component of its own because the level updates every animation frame, and
  * inside MicSettings that re-rendered the device list, four sliders and three
  * keybind buttons sixty times a second -- which is what made dragging anything
@@ -224,6 +232,12 @@ function MicMeter({
   const [level, setLevel] = useState(0);
   const [transmitting, setTransmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tuning, setTuning] = useState<"quiet" | "speech" | null>(null);
+  const [tuneNote, setTuneNote] = useState<string | null>(null);
+  const tuneSamples = useRef<{ phase: "quiet" | "speech"; quiet: number[]; speech: number[] } | null>(
+    null,
+  );
+  const tuneTimers = useRef<number[]>([]);
 
   // The preview capture, open only while metering outside a call. Held in a
   // ref, not state: the rAF loop and the cleanup both need the current value
@@ -251,7 +265,10 @@ function MicMeter({
     const tick = () => {
       if (stopped) return;
       const chain = preview.current;
-      setLevel(chain ? chain.level() : (voiceSession.micLevel() ?? 0));
+      const now = chain ? chain.level() : (voiceSession.micLevel() ?? 0);
+      setLevel(now);
+      const samples = tuneSamples.current;
+      if (samples) samples[samples.phase].push(now);
       setTransmitting(chain ? chain.transmitting : voiceSession.snap().micOpen);
       raf = requestAnimationFrame(tick);
     };
@@ -287,7 +304,7 @@ function MicMeter({
       setLevel(0);
     };
     // mic is read once at start to open the capture; later changes are pushed
-    // through setGain / recapture below rather than by restarting the loop.
+    // through the gain, gate, and recapture code below rather than by restarting the loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metering]);
 
@@ -333,6 +350,55 @@ function MicMeter({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mic.deviceId, mic.echoCancellation, mic.noiseSuppression, mic.autoGainControl]);
+
+  const stopTune = useCallback(() => {
+    for (const t of tuneTimers.current) window.clearTimeout(t);
+    tuneTimers.current = [];
+    tuneSamples.current = null;
+    setTuning(null);
+  }, []);
+
+  useEffect(() => stopTune, [stopTune]);
+
+  useEffect(() => {
+    if (!metering && tuneSamples.current) stopTune();
+  }, [metering, stopTune]);
+
+  useEffect(() => {
+    if (mic.mode !== "vad" && tuneSamples.current) stopTune();
+  }, [mic.mode, stopTune]);
+
+  const startTune = () => {
+    stopTune();
+    setTuneNote(null);
+    setMetering(true);
+    tuneSamples.current = { phase: "quiet", quiet: [], speech: [] };
+    setTuning("quiet");
+    tuneTimers.current = [
+      window.setTimeout(() => {
+        if (tuneSamples.current) tuneSamples.current.phase = "speech";
+        setTuning("speech");
+      }, TUNE_QUIET_MS),
+      window.setTimeout(() => {
+        const samples = tuneSamples.current;
+        stopTune();
+        if (!samples) return;
+        const r = suggestGate(samples.quiet, samples.speech);
+        if (r.ok) {
+          setMic({ vadOpen: r.vadOpen, vadClose: r.vadClose });
+          setTuneNote(
+            `tuned: room at ${Math.round(r.noiseDb)} dB, your voice at ${Math.round(r.voiceDb)} dB.`,
+          );
+        } else if (r.error === "no-signal") {
+          setTuneNote("no voice heard. check the microphone and try again.");
+        } else {
+          setTuneNote(
+            `your voice (${Math.round(r.voiceDb)} dB) is too close to the room (${Math.round(r.noiseDb)} dB). raise the input volume, move the microphone closer, or use push to talk.`,
+          );
+        }
+      }, TUNE_QUIET_MS + TUNE_SPEECH_MS),
+    ];
+  };
 
   const hot = level >= HOT_LEVEL;
 
@@ -395,7 +461,30 @@ function MicMeter({
         >
           {metering ? "stop" : "test"}
         </button>
+        {mic.mode === "vad" && (
+          <button
+            type="button"
+            class="chalk-profile-sound-preview"
+            onClick={() => (tuning ? stopTune() : startTune())}
+            aria-label={tuning ? "cancel auto tune" : "set the thresholds from your room and your voice"}
+            data-testid="mic-autotune"
+          >
+            {tuning ? "cancel" : "auto tune"}
+          </button>
+        )}
       </div>
+      {tuning && (
+        <p class="chalk-profile-hint" role="status" data-testid="mic-autotune-step">
+          {tuning === "quiet"
+            ? "stay quiet and let the room sound as usual. if someone next to you is in this call, ask them to talk now."
+            : "now speak normally until this goes away."}
+        </p>
+      )}
+      {!tuning && tuneNote && (
+        <p class="chalk-profile-hint" role="status" data-testid="mic-autotune-result">
+          {tuneNote}
+        </p>
+      )}
       {error && (
         <p class="chalk-profile-hint" data-testid="mic-error">
           {error}
@@ -806,8 +895,29 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
               press test and talk normally, then drag the two marks on the meter above: the bright one
               just under where your voice sits, the dim one just over where the quiet room sits. the gap
               between them is what stops the mic flickering on a pause. arrow keys nudge a mark once it
-              has focus.
+              has focus. or press auto tune and let chalk place them.
             </p>
+          )}
+
+          {mic.mode === "vad" && (
+            <div class="chalk-profile-field">
+              <label class="chalk-profile-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={mic.roomGuard}
+                  onChange={(e) => setMic({ roomGuard: (e.target as HTMLInputElement).checked })}
+                  data-testid="mic-room-guard"
+                />
+                <span>
+                  someone in the call sits next to me
+                  <span class="chalk-profile-desc">
+                    while another person in the call talks, your mic needs a louder voice to open, so
+                    their voice does not leak in through your microphone. works best when both of you
+                    turn it on. adds a short delay to what you send. this machine only.
+                  </span>
+                </span>
+              </label>
+            </div>
           )}
 
           {(mic.mode === "vad" || mic.mode === "ptt") && (

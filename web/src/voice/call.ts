@@ -146,7 +146,7 @@ import {
 import { cameraChanged, cameraConstraints, loadDevicePrefs, type DevicePrefs } from "./device-prefs";
 import { VoiceDiagRing, describePair } from "./diag";
 export type { VoiceDiagEvent } from "./diag";
-import { SpeakingTracker, SPEAKING_POLL_MS } from "./speaking";
+import { ROOM_GUARD_POLL_MS, SpeakingTracker, SPEAKING_POLL_MS } from "./speaking";
 import { listAudioInputs, micSwapNeeded, resolveDeviceId } from "./device-resolve";
 import { micRoleMoved, watchDesktopAudio } from "./desktop-audio";
 
@@ -472,6 +472,8 @@ export class VoiceCall implements CallEngine {
   private micFallbackNotice: string | null = null;
   // 63-2: speaking detection (the green audio dot).
   private speakTimer: number | null = null;
+  // 159-3: the cadence of the running poll, to detect a change.
+  private speakPollMs = SPEAKING_POLL_MS;
   private readonly speakTracker = new SpeakingTracker();
   /** Last played-out timestamp per receiver, to tell live audio from a
    * DTX-frozen source that stopped sending. */
@@ -868,7 +870,11 @@ export class VoiceCall implements CallEngine {
   /**
    * applyMicPrefs (41-4) pushes a profile-panel change into the live call.
    *
-   * Gain is a graph parameter and applies instantly. The device and the
+   * The gain and (159-1) the gate configuration apply instantly: the
+   * transmit mode, both marks, the hold time, and the room guard. Before
+   * 159-1 only the gain applied, and the other values took effect at the next
+   * join. If the room guard changed, the speaking poll restarts with the
+   * matching cadence (159-3). The device and the
    * processing flags are properties of the capture, so they need a new
    * getUserMedia -- but because the published track belongs to the graph's
    * destination node, swapping the mic underneath needs NO renegotiation and
@@ -879,7 +885,9 @@ export class VoiceCall implements CallEngine {
     if (this.closed || !this.micChain) return;
     const prev = this.micPrefs;
     this.micPrefs = next;
-    this.micChain.setGain(next.gain);
+    this.micChain.setPrefs(next);
+    const pollMs = next.roomGuard ? ROOM_GUARD_POLL_MS : SPEAKING_POLL_MS;
+    if (this.speakTimer !== null && pollMs !== this.speakPollMs) this.startSpeakingPoll();
     if (!needsRecapture(prev, next)) return;
     try {
       const outcome = await this.micChain.recapture(next);
@@ -1926,15 +1934,23 @@ export class VoiceCall implements CallEngine {
   // the callback fires only when the audible set actually changes. On
   // engines without sync sources (Firefox) the sources list is empty and
   // no dot ever shows -- a quiet degrade, not an error.
+  //
+  // 159-3: the same poll feeds the room guard. Each tick tells the mic chain
+  // if any peer is audible. While the guard is on, the poll runs every
+  // ROOM_GUARD_POLL_MS and not every SPEAKING_POLL_MS. Without sync sources
+  // (Firefox) the guard has no effect. In a hidden page the browser slows the
+  // interval to about one tick each second, so the guard reacts slowly.
 
   private startSpeakingPoll(): void {
     this.stopSpeakingPoll();
-    this.speakTimer = window.setInterval(() => this.speakingTick(), SPEAKING_POLL_MS);
+    this.speakPollMs = this.micPrefs.roomGuard ? ROOM_GUARD_POLL_MS : SPEAKING_POLL_MS;
+    this.speakTimer = window.setInterval(() => this.speakingTick(), this.speakPollMs);
   }
 
   private stopSpeakingPoll(): void {
     if (this.speakTimer !== null) window.clearInterval(this.speakTimer);
     this.speakTimer = null;
+    this.micChain?.setRemoteSpeaking(false);
     if (this.speakEmitted !== "") {
       this.speakEmitted = "";
       this.o.callbacks.onSpeaking?.([]);
@@ -1958,6 +1974,7 @@ export class VoiceCall implements CallEngine {
       }
     }
     const keys = this.speakTracker.current(now);
+    this.micChain?.setRemoteSpeaking(keys.length > 0);
     const joined = keys.join("\n");
     if (joined === this.speakEmitted) return;
     this.speakEmitted = joined;

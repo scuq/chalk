@@ -601,7 +601,7 @@ test("the transmit gate reaches the app before the room and before any peer", as
   assert.deepEqual(alice.app.gates, [], "nothing before the start");
   await alice.call!.join();
   await settle();
-  assert.deepEqual(alice.app.gates, ["vad 0.2 0.08 300"]);
+  assert.deepEqual(alice.app.gates, ["vad 0.05 0.02 300"]);
   const ops = alice.app.ops;
   assert.ok(ops.indexOf("start") < ops.indexOf("mic") && ops.indexOf("mic") < ops.indexOf("peer"), ops.join(" "));
   await alice.call!.applyMicPrefs(VAD);
@@ -609,7 +609,7 @@ test("the transmit gate reaches the app before the room and before any peer", as
   assert.equal(alice.app.gates.length, 1, "only a changed gate is sent");
   await alice.call!.applyMicPrefs({ ...VAD, mode: "ptt", holdMs: 100 });
   alice.call!.setKeyHeld(true);
-  assert.deepEqual(alice.app.gates.slice(1), ["ptt 0.2 0.08 100", "key true"]);
+  assert.deepEqual(alice.app.gates.slice(1), ["ptt 0.05 0.02 100", "key true"]);
 });
 
 test("a gate that the app refuses stops the join and the microphone", async () => {

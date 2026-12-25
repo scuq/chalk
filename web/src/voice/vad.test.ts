@@ -7,7 +7,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GATE_CLOSED, nextGate, type GateConfig, type GateState } from "./vad.ts";
+import {
+  GATE_CLOSED,
+  ROOM_GUARD_FACTOR,
+  guardedGate,
+  nextGate,
+  type GateConfig,
+  type GateState,
+} from "./vad.ts";
 
 const CFG: GateConfig = { mode: "vad", vadOpen: 0.2, vadClose: 0.08, holdMs: 300 };
 const OPEN: GateState = { open: true, holdUntil: 1000 };
@@ -86,4 +93,57 @@ test("equal thresholds still behave -- open wins the tie", () => {
   const cfg = { ...CFG, vadOpen: 0.2, vadClose: 0.2 };
   assert.equal(nextGate(GATE_CLOSED, cfg, at(0.2, 0)).open, true);
   assert.equal(nextGate(GATE_CLOSED, cfg, at(0.19, 0)).open, false);
+});
+
+// 159-3: the room guard. Two people in one room with headsets: the microphone
+// of each person hears the neighbor, at a lower level than its own wearer.
+const ROOM: GateConfig = { mode: "vad", vadOpen: 0.05, vadClose: 0.02, holdMs: 300 };
+
+test("the room guard changes nothing while nobody else talks", () => {
+  assert.equal(guardedGate(ROOM, false), ROOM);
+});
+
+test("the room guard leaves the key modes alone", () => {
+  for (const mode of ["continuous", "ptt", "ptm"] as const) {
+    const cfg = { ...ROOM, mode };
+    assert.equal(guardedGate(cfg, true), cfg);
+  }
+});
+
+test("the room guard raises both marks while someone else talks", () => {
+  const g = guardedGate(ROOM, true);
+  assert.ok(Math.abs(g.vadOpen - ROOM.vadOpen * ROOM_GUARD_FACTOR) < 1e-9);
+  assert.ok(Math.abs(g.vadClose - ROOM.vadClose * ROOM_GUARD_FACTOR) < 1e-9);
+  assert.equal(g.holdMs, ROOM.holdMs);
+  const loud = guardedGate({ ...ROOM, vadOpen: 0.5, vadClose: 0.4 }, true);
+  assert.equal(loud.vadOpen, 1, "never past full scale");
+  assert.ok(loud.vadClose <= loud.vadOpen);
+});
+
+test("a neighbor's bleed opens the plain gate but not the guarded one", () => {
+  const bleed = 0.08;
+  assert.equal(nextGate(GATE_CLOSED, ROOM, at(bleed, 0)).open, true);
+  assert.equal(nextGate(GATE_CLOSED, guardedGate(ROOM, true), at(bleed, 0)).open, false);
+});
+
+test("your own voice still opens the guarded gate", () => {
+  const own = 0.2;
+  assert.equal(nextGate(GATE_CLOSED, guardedGate(ROOM, true), at(own, 0)).open, true);
+});
+
+test("a gate the bleed already opened falls shut once the guard engages", () => {
+  const bleed = 0.055;
+  const opened = nextGate(GATE_CLOSED, ROOM, at(bleed, 0));
+  assert.equal(opened.open, true);
+  const guarded = guardedGate(ROOM, true);
+  const held = nextGate(opened, guarded, at(bleed, 100));
+  assert.equal(held.open, true, "the hold tail still runs");
+  assert.equal(nextGate(held, guarded, at(bleed, 400)).open, false);
+});
+
+test("your own speech in progress survives the guard engaging", () => {
+  const own = 0.1;
+  const opened = nextGate(GATE_CLOSED, ROOM, at(own, 0));
+  const guarded = guardedGate(ROOM, true);
+  assert.equal(nextGate(opened, guarded, at(own, 1000)).open, true, "inside the raised band");
 });
