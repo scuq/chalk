@@ -124,6 +124,7 @@ interface Props {
   // occupants). null when coloring is off.
   selfHue?: number | null;
   onSetFriendHue?: (handle: string, hue: number | null) => void;
+  onBlockUser?: (userID: string, handle: string) => void;
   onCreateClick: () => void;
   /** 130-3: The + on the voice section. Absent if voice or guest rooms are off. */
   onQuickRoomClick?: () => void;
@@ -299,6 +300,7 @@ export function Sidebar({
   hueForHandle,
   selfHue,
   onSetFriendHue,
+  onBlockUser,
   onCreateClick,
   onQuickRoomClick,
   onAddFriendClick,
@@ -1742,6 +1744,22 @@ export function Sidebar({
               onChange={(p) => updateRules(withUserRule(rulesConfig, nickMenu.userID, p))}
             />
           </div>
+          {onBlockUser && (
+            <div class="chalk-nick-menu-row">
+              <button
+                type="button"
+                class="chalk-nick-menu-btn chalk-nick-menu-btn--danger"
+                data-testid="nick-menu-block"
+                onClick={() => {
+                  const { userID, handle } = nickMenu;
+                  setNickMenu(null);
+                  onBlockUser(userID, handle);
+                }}
+              >
+                block...
+              </button>
+            </div>
+          )}
         </div>
       )}
 

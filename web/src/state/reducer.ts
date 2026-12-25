@@ -1410,7 +1410,20 @@ export function reducer(state: AppState, action: Action): AppState {
         // Phase 9.6a: if the server sent pending buckets, store them.
         pendingIncoming: action.pendingIncoming ?? state.pendingIncoming,
         pendingOutgoing: action.pendingOutgoing ?? state.pendingOutgoing,
+        blocked: action.blocked ?? state.blocked,
       };
+
+    case "message_send_refused": {
+      const drop = (list: Message[]) =>
+        list.some((m) => m.clientMsgID === action.clientMsgID)
+          ? list.filter((m) => m.clientMsgID !== action.clientMsgID)
+          : list;
+      const messages: Record<string, Message[]> = {};
+      for (const [cid, list] of Object.entries(state.messages)) messages[cid] = drop(list);
+      const threadMessages: Record<string, Message[]> = {};
+      for (const [tid, list] of Object.entries(state.threadMessages)) threadMessages[tid] = drop(list);
+      return { ...state, messages, threadMessages };
+    }
 
     case "open_create_modal":
       return { ...state, createModalOpen: true };

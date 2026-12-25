@@ -1175,8 +1175,8 @@ same space.
   Store Connect, the upload of 0.16.0, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
   The client has a function to report a message (phase 162), and the review
-  notes claim it. The client has no button to block a user, and Apple can
-  reject the app for this.
+  notes claim it. The client has a button to block a user (phase 163), and the
+  review notes claim it.
   Guideline 4.2 stays a risk. The privacy label is decided (2026-12-25): the
   manifest declares six data types (see `docs/app-store.md`).
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
@@ -1253,17 +1253,17 @@ same space.
   or delete the account. Open: the look of the dialog in the phone sheet and of
   the tab on a phone width, the retention of resolved reports, no notice to the
   administrator of a new report, no count badge on the tab, and no word to the
-  reporter of the outcome. The block button of a user for another user does not
-  exist in the client. Guideline 1.2 asks for it, and it stays open. See
+  reporter of the outcome. The block of a user by a user is phase 163. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
 - **Block a user** (163, in progress). Apple guideline 1.2 expects a way to
-  block abusive users. The server part is built on 2026-12-25 (163-1) and is
-  not committed: a DM refuses a send from a user whom the other member blocked
-  (`dm_blocked`), and a push does not reach a blocker. The client slices are
-  not started: the block actions in the message menu, the friends panel, and
-  the roster name menu, with the friend-remove fix (163-2), and the collapse of
-  messages from a blocked user and the stop of their in-app notifications
-  (163-3). Open: a blocked user can still add the blocker to a channel with
+  block abusive users. The server part is built and committed (163-1): a DM
+  refuses a send from a user whom the other member blocked (`dm_blocked`), and
+  a push does not reach a blocker. The block actions in the message menu, the
+  friends panel, and the roster name menu are built on 2026-12-25 and are not
+  committed, with the friend-remove fix (163-2). Not checked: the phone sheet
+  and the long press on the roster. The collapse of messages from a blocked
+  user and the stop of their in-app notifications are not started (163-3).
+  Open: a blocked user can still add the blocker to a channel with
   `add_member`, edits and reactions in a DM are not refused, and a block has
   no visible effect for a user who shares no channel. See
   [phases/PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md).

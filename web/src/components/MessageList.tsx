@@ -536,6 +536,8 @@ interface Props {
   // as this list shows it, so the dialog names the sender as the reader sees
   // them. Absent means the item is not offered.
   onReportMessage?: (m: Message, senderLabel: string) => void;
+  onBlockSender?: (userID: string, senderLabel: string) => void;
+  blockedUserIDs?: ReadonlySet<string>;
   // 87-3: the pending reminder of each message of this channel, by message ID.
   // A row that has an entry shows the clock mark. Absent means no marks.
   pendingReminders?: ReadonlyMap<string, Reminder>;
@@ -641,7 +643,7 @@ function isOwnMessage(m: Message, ownUserID: string | null | undefined, ownDevic
   return ownByUser || (ownDevice != null && m.sender === ownDevice);
 }
 
-export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete: loadedComplete, oldestSeq: loadedOldest, place, onPlaceDone, onPlace }: Props) {
+export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, onBlockSender, blockedUserIDs, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete: loadedComplete, oldestSeq: loadedOldest, place, onPlaceDone, onPlace }: Props) {
   // 143-4: the phase of the scroll.
   const phaseRef = useRef(new ScrollPhase());
   // 143-4b: the oldest seq that the feed shows, with its channel, and whether
@@ -932,8 +934,13 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         deleteLabel: deleteLabelFor?.(m),
         // 162-2: only for a message that the viewer did not send.
         canReport: Boolean(onReportMessage) && !isOwnMessage(m, ownUserID, ownDevice),
+        canBlock:
+          Boolean(onBlockSender) &&
+          m.senderUserID !== "" &&
+          !isOwnMessage(m, ownUserID, ownDevice) &&
+          !blockedUserIDs?.has(m.senderUserID),
       }),
-    [onPickReaction, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, ownUserID, ownDevice, pendingReminders, canEditMessage, onEditMessage, canDeleteMessage, onDeleteMessage, deleteLabelFor],
+    [onPickReaction, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, onBlockSender, blockedUserIDs, ownUserID, ownDevice, pendingReminders, canEditMessage, onEditMessage, canDeleteMessage, onDeleteMessage, deleteLabelFor],
   );
 
   // Phase 9.6i: one userID → handle lookup instead of re-scanning members per
@@ -2147,6 +2154,9 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
                 // 162-2: the dialog of the caller does the send.
                 case "report":
                   onReportMessage?.(m, senderLabelOf(m));
+                  break;
+                case "block":
+                  onBlockSender?.(m.senderUserID, senderLabelOf(m));
                   break;
               }
             }}

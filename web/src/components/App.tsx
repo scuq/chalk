@@ -99,6 +99,8 @@ import {
   TypeFriendAccept,
   TypeFriendDecline,
   TypeFriendRemove,
+  TypeFriendBlock,
+  TypeFriendUnblock,
   TypeFriendEvent,
   // Phase 9.6c: presence wire types.
   TypePresence,
@@ -2221,6 +2223,11 @@ export function App() {
     setReportTarget({ channelID: m.channelID, id: m.id, ts: m.ts, senderLabel, text: clipboardText(m.body) });
   }, []);
   const closeReport = useCallback(() => setReportTarget(null), []);
+
+  const [blockTarget, setBlockTarget] = useState<{ userID: string; label: string } | null>(null);
+  const onBlockUser = useCallback((userID: string, label: string) => setBlockTarget({ userID, label }), []);
+  const blockedUserIDs = useMemo(() => new Set(state.blocked.map((b) => b.userID)), [state.blocked]);
+  const [dmRefused, setDmRefused] = useState<Record<string, true>>({});
   // The modal gives a due time that it has checked. The set is read from the
   // store here and not from state, so a change that the sync just made is not
   // lost.
@@ -2710,6 +2717,7 @@ export function App() {
   // 83-5: sends awaiting an ack, keyed by frame ref, each with a rotate-and-
   // resend closure for the rotation_required rejection. Cleared on send_ack.
   const pendingSendsRef = useRef<Map<string, () => Promise<void>>>(new Map());
+  const sendChannelRef = useRef<Map<string, string>>(new Map());
   channelsRef.current = state.channels;
   // 30-6: handleFrame gates roster seeding on the voice flag; same
   // stale-closure caveat as userRef above, so it reads through a ref.
@@ -3378,6 +3386,7 @@ export function App() {
         // only authoritative signal that our optimistic row is now persisted.
         const p = f.payload as SendAckPayload;
         pendingSendsRef.current.delete("send-" + p.client_msg_id); // 83-5: committed, no retry
+        sendChannelRef.current.delete("send-" + p.client_msg_id);
         dispatch({
           kind: "send_ack",
           channelID: p.channel_id,
@@ -3665,6 +3674,14 @@ export function App() {
         // 83-5: a send refused because a membership shrink was unrotated.
         // Rotate (atomically, any member) and re-send once; the retry
         // closure is registered by onSend under the send's ref.
+        if (e.code === "dm_blocked" && f.ref && pendingSendsRef.current.has(f.ref)) {
+          const refusedIn = sendChannelRef.current.get(f.ref);
+          pendingSendsRef.current.delete(f.ref);
+          sendChannelRef.current.delete(f.ref);
+          dispatch({ kind: "message_send_refused", clientMsgID: f.ref.slice("send-".length) });
+          if (refusedIn) setDmRefused((prev) => ({ ...prev, [refusedIn]: true }));
+          clientRef.current?.send(TypeFriendList, {});
+        }
         if (e.code === "rotation_required" && f.ref && pendingSendsRef.current.has(f.ref)) {
           const retry = pendingSendsRef.current.get(f.ref)!;
           pendingSendsRef.current.delete(f.ref);
@@ -4086,11 +4103,13 @@ export function App() {
         const friends = (p.accepted ?? []).map(toFriend);
         const pendingIncoming = (p.pending_incoming ?? []).map(toFriend);
         const pendingOutgoing = (p.pending_outgoing ?? []).map(toFriend);
+        const blocked = (p.blocked ?? []).map(toFriend);
         dispatch({
           kind: "friends_loaded",
           friends,
           pendingIncoming,
           pendingOutgoing,
+          blocked,
         });
         break;
       }
@@ -5517,6 +5536,7 @@ export function App() {
     // envelope triple (nothing persisted), re-signed, re-sealed. The user's
     // send stays one action.
     const ref = "send-" + cmid;
+    sendChannelRef.current.set(ref, cid);
     pendingSendsRef.current.set(ref, async () => {
       const ch = channelsRef.current[cid];
       if (!ch || !ccRef.current) return;
@@ -5761,7 +5781,25 @@ export function App() {
     const c = clientRef.current;
     if (!c || !c.isOpen()) return;
     dispatch({ kind: "friends_action_start", userID });
-    c.send(TypeFriendRemove, { other_user_id: userID });
+    c.send(TypeFriendRemove, { user_id: userID });
+    c.send(TypeFriendList, {});
+    setTimeout(() => dispatch({ kind: "friends_action_done", userID }), 800);
+  };
+
+  const handleFriendBlock = (userID: string) => {
+    const c = clientRef.current;
+    if (!c || !c.isOpen()) return;
+    dispatch({ kind: "friends_action_start", userID });
+    c.send(TypeFriendBlock, { user_id: userID });
+    c.send(TypeFriendList, {});
+    setTimeout(() => dispatch({ kind: "friends_action_done", userID }), 800);
+  };
+
+  const handleFriendUnblock = (userID: string) => {
+    const c = clientRef.current;
+    if (!c || !c.isOpen()) return;
+    dispatch({ kind: "friends_action_start", userID });
+    c.send(TypeFriendUnblock, { user_id: userID });
     c.send(TypeFriendList, {});
     setTimeout(() => dispatch({ kind: "friends_action_done", userID }), 800);
   };
@@ -7139,6 +7177,7 @@ export function App() {
             nickColorsEnabled={selectChatPrefs(state.prefs).userColorsEnabled}
             hueForHandle={nickHueForHandle}
             selfHue={ownNickHue}
+            onBlockUser={onBlockUser}
             onSetFriendHue={(handle, hue) => {
               // Same JSONB shallow-merge rule as the other chat prefs: ship the
               // whole chat object, not just the changed key.
@@ -7803,6 +7842,8 @@ export function App() {
               // 162-2: also in a voice channel. A report is a record of the
               // operator, and it stays after the call and its scratchpad end.
               onReportMessage={onReportMessage}
+              onBlockSender={onBlockUser}
+              blockedUserIDs={blockedUserIDs}
               pendingReminders={pendingReminders}
               empty={!state.historyLoaded[activeChannel.id]
                 ? "loading history..."
@@ -7905,6 +7946,8 @@ export function App() {
             onQuoteMessage={onQuoteThread}
             // 162-2: reporting, as in the feed.
             onReportMessage={onReportMessage}
+            onBlockSender={onBlockUser}
+            blockedUserIDs={blockedUserIDs}
             onEditSubmit={async (body) => {
               const ok = await submitEdit(editingThread, body);
               if (ok) setEditingThread(null);
@@ -7993,6 +8036,28 @@ export function App() {
               notices={state.rosterNotices[state.activeChannelID]!}
               onDismiss={() => void dismissRosterNotices(state.activeChannelID!)}
             />
+          )}
+          {state.activeChannelID && dmRefused[state.activeChannelID] && (
+            <div class="chalk-join-notice" role="status" data-testid="dm-blocked-notice">
+              <span class="chalk-join-notice-text">
+                Your message was not sent. The other person in this conversation has blocked you.
+              </span>
+              <button
+                type="button"
+                class="chalk-join-notice-dismiss"
+                onClick={() =>
+                  setDmRefused((prev) => {
+                    const next = { ...prev };
+                    delete next[state.activeChannelID!];
+                    return next;
+                  })
+                }
+                aria-label="dismiss"
+                title="dismiss"
+              >
+                ✕
+              </button>
+            </div>
           )}
           <Composer
             toolStyle={selectChatPrefs(state.prefs).composerToolStyle}
@@ -8216,6 +8281,31 @@ export function App() {
       {/* 162-2: the report dialog. Opens from the row menu. */}
       <ReportModal target={reportTarget} onClose={closeReport} />
 
+      <ConfirmModal
+        open={blockTarget !== null}
+        title={`block ${blockTarget?.label ?? ""}?`}
+        body={
+          <>
+            <p>
+              They can no longer send you friend requests, call you, start a direct message with
+              you, or send in a direct message you already have. You get no push notifications
+              for their messages. If you are friends, the friendship ends.
+            </p>
+            <p>
+              chalk does not tell them, but they notice when a direct message or a friend request
+              fails. You can unblock them in friends, under blocked.
+            </p>
+          </>
+        }
+        confirmLabel="block"
+        danger
+        onConfirm={() => {
+          if (blockTarget) handleFriendBlock(blockTarget.userID);
+          setBlockTarget(null);
+        }}
+        onCancel={() => setBlockTarget(null)}
+      />
+
       {/* 87-4: the reminders panel. It mounts only while open, so its clock and
           its snooze state start new at each open. */}
       {state.openPanel === "reminders" && (
@@ -8320,6 +8410,8 @@ export function App() {
           onAccept={handleFriendAccept}
           onDecline={handleFriendDecline}
           onRemove={handleFriendRemove}
+          blocked={state.blocked}
+          onUnblock={handleFriendUnblock}
           onTabChange={(tab) => dispatch({ kind: "friends_panel_tab_change", tab })}
           onRefresh={handleFriendsRefresh}
         />

@@ -86,6 +86,8 @@ interface Props {
   onQuoteMessage?: (text: string) => void;
   // 162-2: reporting, forwarded to both lists (the thread head and the replies).
   onReportMessage?: (m: Message, senderLabel: string) => void;
+  onBlockSender?: (userID: string, senderLabel: string) => void;
+  blockedUserIDs?: ReadonlySet<string>;
   // Forwarded to the reply composer: opening a thread puts the caret in it.
   // See Composer's focusKey.
   focusKey?: string | null;
@@ -159,6 +161,8 @@ export function ThreadPanel({
   quote,
   onQuoteMessage,
   onReportMessage,
+  onBlockSender,
+  blockedUserIDs,
   focusKey,
   title,
   onShowParent,
@@ -258,6 +262,8 @@ export function ThreadPanel({
               onPickReaction={onPickReaction}
               onQuoteMessage={onQuoteMessage}
               onReportMessage={onReportMessage}
+              onBlockSender={onBlockSender}
+              blockedUserIDs={blockedUserIDs}
               attachmentController={attachmentController}
               giphyPref={giphyPref}
               onRequestEnableGiphy={onRequestEnableGiphy}
@@ -303,6 +309,8 @@ export function ThreadPanel({
             onPickReaction={onPickReaction}
             onQuoteMessage={onQuoteMessage}
             onReportMessage={onReportMessage}
+            onBlockSender={onBlockSender}
+            blockedUserIDs={blockedUserIDs}
             attachmentController={attachmentController}
             giphyPref={giphyPref}
             onRequestEnableGiphy={onRequestEnableGiphy}

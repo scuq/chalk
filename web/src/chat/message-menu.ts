@@ -21,7 +21,8 @@ export type MessageMenuItem =
   | { kind: "remind"; label: string } // 87-3: opens the reminder modal, label from the opts
   | { kind: "edit" }
   | { kind: "delete"; label: string }
-  | { kind: "report" }; // 162-2: opens the report dialog
+  | { kind: "report" } // 162-2: opens the report dialog
+  | { kind: "block" };
 
 export interface MessageMenuOpts {
   deleted: boolean;
@@ -46,6 +47,7 @@ export interface MessageMenuOpts {
   /** 162-2: the report item. Absent means not offered. The caller offers it
    *  for a message that the viewer did not send. */
   canReport?: boolean;
+  canBlock?: boolean;
 }
 
 /** The menu's items, in display order. Empty means there is nothing to
@@ -68,6 +70,7 @@ export function buildMessageMenu(opts: MessageMenuOpts): MessageMenuItem[] {
   if (opts.canDelete) items.push({ kind: "delete", label: opts.deleteLabel ?? "delete" });
   // 162-2: last, below delete.
   if (opts.canReport) items.push({ kind: "report" });
+  if (opts.canBlock) items.push({ kind: "block" });
   return items;
 }
 

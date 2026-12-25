@@ -159,3 +159,12 @@ test("report comes last, and only when the caller offers it", () => {
   assert.ok(!kinds({}).includes("report"));
   assert.deepEqual(kinds({ deleted: true, canReport: true }), []);
 });
+
+test("block comes after report, and only when the caller offers it", () => {
+  assert.deepEqual(kinds({ canEdit: false, canDelete: false, canReport: true, canBlock: true }).slice(-2), [
+    "report",
+    "block",
+  ]);
+  assert.ok(!kinds({}).includes("block"));
+  assert.deepEqual(kinds({ deleted: true, canBlock: true }), []);
+});

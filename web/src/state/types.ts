@@ -333,15 +333,17 @@ export interface Friend {
 
 // ---- Phase 9.6a: friends panel state ------------------------------------
 //
-// activeTab: which of the three tabs is currently shown.
+// activeTab: which of the four tabs is currently shown.
 // addInput: the username being typed in the "add" tab.
 // addBusy: true between submit and ack (covers the lookup + WS
 //   send + ack roundtrip; the panel disables submit while true).
 // addError: human-readable error to display under the add input.
 // pendingActionUserID: when an accept/decline/remove is mid-flight,
 //   this is the target user's id; UI disables that row's actions.
+export type FriendsTab = "add" | "pending" | "friends" | "blocked";
+
 export interface FriendsPanelState {
-  activeTab: "add" | "pending" | "friends";
+  activeTab: FriendsTab;
   addInput: string;
   addBusy: boolean;
   addError: string | null;
@@ -833,6 +835,7 @@ export interface AppState {
   // Phase 9.6a: incoming + outgoing pending friend requests.
   pendingIncoming: Friend[];
   pendingOutgoing: Friend[];
+  blocked: Friend[];
   // Phase 9.6a: FriendsPanel UI state.
   friendsPanel: FriendsPanelState;
   // Phase 9.6b: when a friend without a DM is clicked, the SPA
@@ -1192,6 +1195,7 @@ export const initialState: AppState = {
   // Phase 9.6a:
   pendingIncoming: [],
   pendingOutgoing: [],
+  blocked: [],
   friendsPanel: initialFriendsPanelState,
   // Phase 9.6b:
   dmPendingForUserID: null,
@@ -1356,6 +1360,7 @@ export type Action =
   // an already-active channel; the channel-switch path captures it inline.
   | { kind: "unread_mark_refresh"; channelID: string | null }
   | { kind: "message"; message: Message }
+  | { kind: "message_send_refused"; clientMsgID: string }
   // Server confirmed a send committed: retire the optimistic row identified
   // by clientMsgID, adopting the real server id/seq/ts (or dropping it if the
   // server row already arrived by another path).
@@ -1409,7 +1414,7 @@ export type Action =
   // message id. Used after the channel-open window list query (history fetches
   // don't carry attachments; the live push does).
   | { kind: "attachments_merged"; channelID: string; byMessageID: Record<string, AttachmentRef[]> }
-  | { kind: "friends_loaded"; friends: Friend[]; pendingIncoming?: Friend[]; pendingOutgoing?: Friend[] }
+  | { kind: "friends_loaded"; friends: Friend[]; pendingIncoming?: Friend[]; pendingOutgoing?: Friend[]; blocked?: Friend[] }
   | { kind: "open_create_modal" }
   | { kind: "close_create_modal" }
   // Phase 09c-2: in-chat panel toggles.
@@ -1518,7 +1523,7 @@ export type Action =
   | { kind: "admin_settings_save_succeeded"; values: InstanceSettings }
   | { kind: "admin_settings_save_failed"; message: string }
   // ---- Phase 9.6a: friends panel actions -------------------------------
-  | { kind: "friends_panel_tab_change"; tab: "add" | "pending" | "friends" }
+  | { kind: "friends_panel_tab_change"; tab: FriendsTab }
   | { kind: "friends_add_input_change"; value: string }
   | { kind: "friends_add_clear_error" }
   | { kind: "friends_add_start" }

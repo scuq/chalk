@@ -4,7 +4,7 @@
 // portal-style overlay (same pattern as InvitesPanel + ProfilePanel):
 // fixed-position card, click-outside-to-close, Escape closes too.
 //
-// Three tabs:
+// Four tabs:
 //
 //   1. "add" — username input (text) + send-request button. The
 //      submit flow is: lookup the username via /api/users/lookup;
@@ -26,6 +26,12 @@
 //      action. Confirm prompt avoided for now; the server's
 //      handleFriendRemove is idempotent and the user can re-add.
 //
+//   4. "blocked" — the users that you blocked (163-2). Each row has an
+//      "unblock" action, with no confirm prompt: an unblock restores
+//      nothing, and the friendship stays ended. The tab shows only when
+//      the list is not empty or when the tab is open. The directory in
+//      the "add" tab shows "blocked" for these users.
+//
 // The panel itself doesn't fetch on open -- that's the caller's
 // (App.tsx) responsibility, triggered by the open_panel action via
 // a useEffect that sends friend_list over the WS. The panel just
@@ -34,7 +40,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { listUserDirectory } from "../auth/users";
 import type { UserLookupResult } from "../auth/users";
-import type { FriendsPanelState, Friend } from "../state/types";
+import type { FriendsPanelState, Friend, FriendsTab as FriendsTabName } from "../state/types";
 
 interface Props {
   state: FriendsPanelState;
@@ -46,6 +52,7 @@ interface Props {
   friends: Friend[];
   pendingIncoming: Friend[];
   pendingOutgoing: Friend[];
+  blocked: Friend[];
   onClose: () => void;
   // "add" tab actions.
   onAddFormChange: (value: string) => void;
@@ -58,17 +65,18 @@ interface Props {
   onAccept: (userID: string) => void;
   onDecline: (userID: string) => void;
   onRemove: (userID: string) => void;
+  onUnblock: (userID: string) => void;
   // Tab switch.
-  onTabChange: (tab: "add" | "pending" | "friends") => void;
+  onTabChange: (tab: FriendsTabName) => void;
   // Refresh re-sends friend_list. Optional.
   onRefresh?: () => void;
 }
 
 export function FriendsPanel(props: Props) {
   const {
-    state, friends, pendingIncoming, pendingOutgoing,
+    state, friends, pendingIncoming, pendingOutgoing, blocked,
     onClose, onAddFormChange, onAddSubmit, onClearAddError, onAddUser,
-    onAccept, onDecline, onRemove, onTabChange, onRefresh,
+    onAccept, onDecline, onRemove, onUnblock, onTabChange, onRefresh,
   } = props;
 
   // Escape to close. Click-outside handled via the backdrop element.
@@ -138,6 +146,18 @@ export function FriendsPanel(props: Props) {
           >
             friends {friendCount > 0 && <span class="chalk-friends-badge">{friendCount}</span>}
           </button>
+          {(blocked.length > 0 || state.activeTab === "blocked") && (
+            <button
+              type="button"
+              role="tab"
+              class={`chalk-friends-tab ${state.activeTab === "blocked" ? "chalk-friends-tab--active" : ""}`}
+              aria-selected={state.activeTab === "blocked"}
+              data-testid="friends-tab-blocked"
+              onClick={() => onTabChange("blocked")}
+            >
+              blocked {blocked.length > 0 && <span class="chalk-friends-badge">{blocked.length}</span>}
+            </button>
+          )}
           {onRefresh && (
             <button
               type="button"
@@ -162,6 +182,7 @@ export function FriendsPanel(props: Props) {
               friends={friends}
               pendingIncoming={pendingIncoming}
               pendingOutgoing={pendingOutgoing}
+              blocked={blocked}
               pendingActionUserID={state.pendingActionUserID}
               onAddUser={onAddUser}
             />
@@ -182,6 +203,13 @@ export function FriendsPanel(props: Props) {
               onRemove={onRemove}
             />
           )}
+          {state.activeTab === "blocked" && (
+            <BlockedTab
+              blocked={blocked}
+              pendingActionUserID={state.pendingActionUserID}
+              onUnblock={onUnblock}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -196,8 +224,10 @@ function directoryStatus(
   userID: string,
   friends: Friend[],
   pendingIncoming: Friend[],
-  pendingOutgoing: Friend[]
-): "friends" | "pending" | null {
+  pendingOutgoing: Friend[],
+  blocked: Friend[],
+): "friends" | "pending" | "blocked" | null {
+  if (blocked.some((f) => f.userID === userID)) return "blocked";
   if (friends.some((f) => f.userID === userID)) return "friends";
   if (
     pendingIncoming.some((f) => f.userID === userID) ||
@@ -218,12 +248,13 @@ function AddTab(props: {
   friends: Friend[];
   pendingIncoming: Friend[];
   pendingOutgoing: Friend[];
+  blocked: Friend[];
   pendingActionUserID: string | null;
   onAddUser: (userID: string) => void;
 }) {
   const {
     value, busy, error, onChange, onSubmit, onClearError,
-    friends, pendingIncoming, pendingOutgoing,
+    friends, pendingIncoming, pendingOutgoing, blocked,
     pendingActionUserID, onAddUser,
   } = props;
   const canSubmit = !busy && value.trim().length >= 3;
@@ -314,7 +345,7 @@ function AddTab(props: {
           <ul class="chalk-friends-list">
             {directory.map((u) => {
               const status = directoryStatus(
-                u.user_id, friends, pendingIncoming, pendingOutgoing
+                u.user_id, friends, pendingIncoming, pendingOutgoing, blocked
               );
               return (
                 <li
@@ -484,6 +515,39 @@ function FriendsTab(props: {
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+function BlockedTab(props: {
+  blocked: Friend[];
+  pendingActionUserID: string | null;
+  onUnblock: (userID: string) => void;
+}) {
+  const { blocked, pendingActionUserID, onUnblock } = props;
+  if (blocked.length === 0) {
+    return (
+      <div class="chalk-friends-empty" data-testid="blocked-list-empty">
+        you have not blocked anyone.
+      </div>
+    );
+  }
+  return (
+    <ul class="chalk-friends-list" data-testid="blocked-list">
+      {blocked.map((f) => (
+        <li key={f.userID} class="chalk-friends-row" data-testid="blocked-list-row">
+          <span class="chalk-friends-handle">@{f.handle || f.userID.slice(-8)}</span>
+          <span class="chalk-friends-row-actions">
+            <button
+              type="button"
+              class="chalk-friends-action"
+              data-testid="blocked-action-unblock"
+              onClick={() => onUnblock(f.userID)}
+              disabled={pendingActionUserID === f.userID}
+            >unblock</button>
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

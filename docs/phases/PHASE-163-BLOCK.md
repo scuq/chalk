@@ -2,7 +2,7 @@
 
 This phase lets a user block another user in the client, and makes a block act on messages and push notifications. This document is the plan and the slice record.
 
-**Status:** in progress (2026-12-25). Slice 163-1 (server) is built and not committed. Slices 163-2 and 163-3 (client) are not started.
+**Status:** in progress (2026-12-25). Slice 163-1 (server) is committed. Slice 163-2 (client actions) is built, and the commit is open. Slice 163-3 (collapse) is not started.
 **Tags:** `#block` → `tools/where.sh -g block`
 
 ## The problem
@@ -50,13 +50,13 @@ Decisions of the owner, 2026-12-25:
 
 | Slice | What | Status |
 | --- | --- | --- |
-| 163-1 | Server: refuse a DM send from the blocked user, drop the push to a blocker, and tests. | built, 2026-12-25, not committed |
-| 163-2 | Client: the block and unblock actions in the three places, the blocked list from `blocked` in `friend_list_ack`, and the friend-remove fix. | not started |
+| 163-1 | Server: refuse a DM send from the blocked user, drop the push to a blocker, and tests. | committed |
+| 163-2 | Client: the block and unblock actions in the three places, the blocked list from `blocked` in `friend_list_ack`, and the friend-remove fix. | built, 2026-12-25, not committed |
 | 163-3 | Client: collapse messages from blocked users with "show", and stop the in-app notifications (sound and banner) from blocked users. | not started |
 
 ### 163-1 Server
 
-Built on 2026-12-25, not committed.
+Built and committed on 2026-12-25.
 
 - `internal/store/blocks.go`: two queries.
   - `DMRecipientBlocked(channelID, sender)` reports whether the channel is a DM and its other member has blocked the sender. It runs one query on every send in a channel.
@@ -68,6 +68,44 @@ Built on 2026-12-25, not committed.
   - `TestBlocks` in `internal/store/blocks_test.go`: a DM refuses the blocked sender only, and not the blocker. A channel that is not a DM refuses nobody. `BlockersOf` keeps the direction and handles an empty input.
   - `TestPushDispatchSkipsBlocker` in `internal/server/push_dispatch_test.go`.
   - `TestFriendBlockLifecycle` in `test/integration/friend_block_test.go`: request, accept, block, and unblock. The two database tests skip without a database.
+
+### 163-2 Client actions
+
+Built on 2026-12-25, not committed.
+
+- `web/src/state/types.ts` and `web/src/state/reducer.ts`:
+  - `AppState.blocked` holds the users that the signed-in user blocked. It comes from `blocked` in `friend_list_ack`. The server lists only the blocks that the caller made.
+  - `friends_loaded` carries `blocked`. If the field is absent, the reducer keeps the last list.
+  - The action `message_send_refused` drops the pending row with the given `client_msg_id` from every channel feed and every thread list.
+- `web/src/chat/message-menu.ts` and `web/src/components/MessageMenu.tsx`: the item `block` (label "block sender...") comes after `report`, below the rule.
+- `web/src/components/MessageList.tsx` and `web/src/components/ThreadPanel.tsx`: the props `onBlockSender` and `blockedUserIDs`. The item shows for the message of another user, if the sender user ID is known and the sender is not blocked. Slice 163-3 also uses `blockedUserIDs`.
+- `web/src/components/Sidebar.tsx`: a "block..." button in the roster name menu. Right-click or long press opens the menu for a friend.
+- `web/src/components/FriendsPanel.tsx`: a "blocked" tab with an unblock action. The directory in the "add" tab shows "blocked" for a blocked user.
+- `web/src/components/App.tsx`:
+  - `handleFriendBlock` and `handleFriendUnblock` send `friend_block` and `friend_unblock` with `user_id`, and then load the friend list again.
+  - `handleFriendRemove` sends `user_id`. Before, it sent `other_user_id`, the server answered `bad_payload`, and a remove never worked (phase 59 onward).
+  - On the error `dm_blocked` for a pending send, the client drops the retry and dispatches `message_send_refused`. It also shows a notice above the composer and loads the friend list again. The notice is session-scoped and the user can dismiss it.
+
+Decisions:
+
+- A block needs a confirmation. The dialog says what a block does. An unblock needs none, because it restores nothing and the friendship stays ended.
+- The "blocked" tab shows only if the list is not empty or the tab is open. A user who never blocked anyone sees no empty tab.
+- The item "block sender..." does not show for a user who is already blocked.
+- A refused DM send drops its row and shows a notice. The blocked user gets no event when the block is made, so their client showed the blocker as a friend until the refused send. The reload of the friend list after `dm_blocked` fixes this.
+
+Verified with the type check, the web tests, the build, the Go checks, and a browser probe against the dev stack. The probe checked these points:
+
+- The roster name menu offers block.
+- After a block from the message menu, the item is gone.
+- The blocked list names the user.
+- The directory shows "blocked".
+- The friendship ended.
+- A DM send from the blocked user shows the notice, and the row disappears.
+- An unblock empties the list, and a DM send works after it.
+- The two users can become friends again.
+- A remove removes the friend.
+
+Not verified: the phone sheet, and the long press on the roster.
 
 ## Open questions
 

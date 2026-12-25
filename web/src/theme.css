@@ -10120,6 +10120,10 @@ body.chalk-resizing-y .chalk-composer-resizer {
   border-color: var(--chalk-fg-deco);
   background: var(--chalk-bg-elev-2);
 }
+.chalk-nick-menu-btn--danger,
+.chalk-nick-menu-btn--danger:hover {
+  color: var(--chalk-error);
+}
 
 /* 111-5: a two-button segment (the banner's fill/fit), where one of the two
    is always the state. The pressed one is filled rather than merely
