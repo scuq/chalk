@@ -914,6 +914,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
     own: boolean;
   }>();
 
+  // 163-3: the IDs of collapsed rows that the user opened with "show". The
+  // set is local and not stored, so the next visit collapses the rows again.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+
   // What this caller lets the viewer do to a given message. One place, so the
   // marker's visibility, the right-click, the long-press and the "r" shortcut
   // can never disagree about whether there is a menu to open.
@@ -1700,10 +1704,18 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         // 74-3: a code-marked body splits the same way -- caption plus a card
         // that breaks out below. Checked first because only one sentinel can
         // be the body's prefix, so a match here settles the row.
-        const cr = m.deleted ? null : decideCodeRender(m.body);
+        // 163-3: a message from a blocked user shows as one line with a "show"
+        // button. A collapsed row has no code card, link preview, GIF,
+        // attachments, or edited marker. Deleted rows stay as they are.
+        const collapsed =
+          !m.deleted &&
+          m.senderUserID !== "" &&
+          (blockedUserIDs?.has(m.senderUserID) ?? false) &&
+          !revealed.has(m.id);
+        const cr = m.deleted || collapsed ? null : decideCodeRender(m.body);
         const codeBlock = cr !== null && cr.mode === "code" ? cr : null;
         const lp =
-          m.deleted || codeBlock
+          m.deleted || collapsed || codeBlock
             ? null
             : decideLinkPreviewRender(m.body, linkPreviewHide ?? false);
         const lpPreview = lp !== null && lp.mode === "preview" ? lp : null;
@@ -1717,13 +1729,13 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         // like an attachment image -- not inline in the narrow body
         // column. Non-giphy bodies render as plain text in the body span.
         const gr =
-          m.deleted || codeBlock !== null || (lp !== null && lp.mode !== "text")
+          m.deleted || collapsed || codeBlock !== null || (lp !== null && lp.mode !== "text")
             ? null
             : decideGiphyRender(m.body, giphyPref ?? "unset");
         const isGiphy = gr !== null && gr.mode !== "text";
         // The body span renders nothing (no text, no deletion notice, no
         // edited marker); media on such rows pulls up beside the sender.
-        const noBody = !m.deleted && (isGiphy || displayBody.trim() === "") && !m.editedAt;
+        const noBody = !m.deleted && !collapsed && (isGiphy || displayBody.trim() === "") && !m.editedAt;
         return (
           <Fragment key={m.id}>
           {/* 113-1: the day mark goes ABOVE the unread divider when both land
@@ -1922,6 +1934,19 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
                 <span class="chalk-message-deleted" data-testid="message-deleted">
                   message deleted
                 </span>
+              ) : collapsed ? (
+                // 163-3: the placeholder replaces the body. "show" opens this one row.
+                <span class="chalk-message-blocked" data-testid="message-blocked">
+                  message from a blocked user{" "}
+                  <button
+                    type="button"
+                    class="chalk-message-blocked-show"
+                    data-testid="message-blocked-show"
+                    onClick={() => setRevealed((prev) => new Set(prev).add(m.id))}
+                  >
+                    show
+                  </button>
+                </span>
               ) : isGiphy ? null : (
                 // 33-3: mentions of channel members render highlighted,
                 // with the user's own mention louder. Segments are text
@@ -1937,7 +1962,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
               {/* 37-3: only one version of a message is ever stored, so
                   this marks that the text changed after it was sent
                   without offering any history to look at. */}
-              {!m.deleted && m.editedAt && (
+              {!m.deleted && !collapsed && m.editedAt && (
                 // 83-3: the marker also carries the revision-chain verdict.
                 // "verified" needs no extra chrome; anything else renders the
                 // honest unverified-recency hint rather than false trust.
@@ -2007,7 +2032,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
                 fails closed to a locked placeholder if the key is missing.
                 Suppressed on deleted rows. 101-1: two or more images tile
                 into a grid (AttachmentGroup); files keep their rows. */}
-            {!m.deleted && !lpPreview && attachmentController && m.attachments && m.attachments.length > 0 && (
+            {/* 163-3: a collapsed row does not fetch or decrypt its attachments. */}
+            {!m.deleted && !collapsed && !lpPreview && attachmentController && m.attachments && m.attachments.length > 0 && (
               <div class="chalk-message-attachments" data-testid="message-attachments">
                 <AttachmentGroup
                   channelID={m.channelID}
@@ -2049,7 +2075,8 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
             // Mirrors the main row's "you" logic: if the sender_user_id
             // matches ownUserID, show "you"; else look up in members.
             let previewSenderLabel: string | null = null;
-            if (m.lastReplyBody && m.lastReplySenderUserID) {
+            // 163-3: the preview does not show the body of a reply from a blocked user.
+            if (m.lastReplyBody && m.lastReplySenderUserID && !blockedUserIDs?.has(m.lastReplySenderUserID)) {
               if (ownUserID && m.lastReplySenderUserID === ownUserID) {
                 previewSenderLabel = "you";
               } else {

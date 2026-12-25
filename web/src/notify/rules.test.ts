@@ -21,6 +21,7 @@ import {
   withUserRule,
   type NotifyRules,
   type RuleFacts,
+  fromBlockedSender,
 } from "./rules.ts";
 import { publishNotifyEvent, subscribeNotifyEvents, type NotifyEvent } from "./bus.ts";
 import { seedRulesFromSoundCategories } from "./rules-store.ts";
@@ -176,4 +177,12 @@ test("bus: publish reaches subscribers until they unsubscribe", () => {
   publishNotifyEvent({ type: "dm", senderUserID: "u2" });
   assert.equal(seen.length, 1);
   assert.equal(seen[0].senderUserID, "u1");
+});
+
+test("an event from a blocked sender is suppressed, and nothing else is", () => {
+  const blocked = new Set(["u-bob"]);
+  assert.equal(fromBlockedSender({ type: "message", senderUserID: "u-bob", channelID: "c1" }, blocked), true);
+  assert.equal(fromBlockedSender({ type: "message", senderUserID: "u-carol", channelID: "c1" }, blocked), false);
+  assert.equal(fromBlockedSender({ type: "message", channelID: "c1" }, blocked), false);
+  assert.equal(fromBlockedSender({ type: "message", senderUserID: "", channelID: "c1" }, blocked), false);
 });

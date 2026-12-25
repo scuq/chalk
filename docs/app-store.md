@@ -167,7 +167,7 @@ What chalk has, checked in the code on 2026-12-25:
 
 - Contact information: the support page and the GitHub issues page.
 - A user can remove a friend (`friend_remove` in `web/src/components/App.tsx`), and can decline a friend request.
-- A user can block another user (phase 163, slice 163-2). The block actions are in the message menu, in the roster name menu, and in the friends panel, tab blocked. The user can also unblock there. The server then refuses friend requests, calls, and DM sends from the blocked user, and sends no push from them (`friend_block` and `friend_unblock` in `web/src/components/App.tsx`).
+- A user can block another user (phase 163). The block actions are in the message menu, in the roster name menu, and in the friends panel, tab blocked. The user can also unblock there. The server then refuses friend requests, calls, and DM sends from the blocked user, and sends no push from them. The client collapses their messages in shared channels, with a show button, and gives no sounds or notifications for them (`friend_block` and `friend_unblock` in `web/src/components/App.tsx`).
 - The owner of a channel can remove a member (`onRemoveMember` in `web/src/components/App.tsx`).
 - The administrator of a server can block, unblock, soft-delete, and delete a user for good, and can blacklist an email address (`web/src/components/AdminPanel.tsx`).
 - Messages can be deleted under the rules of each channel.
@@ -184,8 +184,9 @@ Phase 162 is built: the server (slice 162-1), the message menu and the dialog (s
 The review notes below claim the report function.
 The report function covers the report and the timely answer of the operator.
 The owner decided on 2026-12-25 to build a block function (phase 163, [phases/PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md)).
-The server part (slice 163-1) is committed. The block and unblock actions in the client (slice 163-2) are built and not committed. The review notes below claim them.
-The collapse of the messages of a blocked user in a channel is slice 163-3, and it is not built. The review notes do not claim it.
+Phase 163 is built: the server (slice 163-1), the block and unblock actions (slice 163-2), and the collapse of channel messages with the stop of sounds and notifications (slice 163-3).
+The review notes below claim them.
+The conversation list, the sidebar previews, and the search results still show the messages of a blocked user. The review notes do not claim that these are hidden.
 
 ## Export compliance
 
@@ -259,7 +260,7 @@ Account deletion (guideline 5.1.1(v)): select Profile, then security, then delet
 
 Reporting (guideline 1.2): open the menu of a message that <demo user 1> sent, and select report... Choose a reason, add a note if you want, and select send report. The report goes to the operator of the server. The reporter can choose to share the text of the message. The operator lists the reports in the admin panel, and can block or delete the account of the sender.
 
-Blocking (guideline 1.2): open the menu of a message that <demo user 1> sent, and select block sender... Select block to confirm. The server then refuses friend requests, calls, and direct messages from <demo user 1> to you, and sends you no push notifications from them. To unblock, open friends, select the tab blocked, and select unblock.
+Blocking (guideline 1.2): open the menu of a message that <demo user 1> sent, and select block sender... Select block to confirm. The server then refuses friend requests, calls, and direct messages from <demo user 1> to you, and sends you no push notifications from them. Their messages in shared channels collapse to one line. Select show to read one. To unblock, open friends, select the tab blocked, and select unblock.
 
 Passkeys: do not use passkeys. Sign in with the password. WebKit refuses WebAuthn for a server domain that the build does not list. This is a known limit.
 

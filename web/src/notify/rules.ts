@@ -145,6 +145,12 @@ export function resolvePriority(ev: RuleFacts, rules: NotifyRules): Priority {
   return rules.defaults[ev.type];
 }
 
+// 163-3: reports whether the event names a sender whom the user blocked.
+// An event with no sender is never from a blocked sender.
+export function fromBlockedSender(ev: RuleFacts, blocked: ReadonlySet<string>): boolean {
+  return ev.senderUserID !== undefined && ev.senderUserID !== "" && blocked.has(ev.senderUserID);
+}
+
 const NO_ACTIONS: ActionSet = { sound: false, banner: false, blink: false };
 
 export function actionsFor(priority: Priority, profiles: NotifyProfiles): ActionSet {

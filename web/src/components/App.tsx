@@ -42,7 +42,7 @@ import { wakeKey, wakeSet } from "../chat/reminder-wake"; // 87-7
 import { clearPlace, loadPlace, placeOpens, savePlace, type Place } from "../chat/place"; // 143-2
 import { parseOpenURL } from "../sw-logic";
 import { titleController } from "../notify/title";
-import { actionsFor, resolvePriority, type RulesConfig } from "../notify/rules";
+import { actionsFor, fromBlockedSender, resolvePriority, type RulesConfig } from "../notify/rules";
 import { loadRulesConfig, subscribeRulesConfig } from "../notify/rules-store";
 import { RulesSync } from "../notify/rules-sync";
 import { PeerAudioSync } from "../voice/peer-audio-sync"; // 66-3
@@ -2227,6 +2227,9 @@ export function App() {
   const [blockTarget, setBlockTarget] = useState<{ userID: string; label: string } | null>(null);
   const onBlockUser = useCallback((userID: string, label: string) => setBlockTarget({ userID, label }), []);
   const blockedUserIDs = useMemo(() => new Set(state.blocked.map((b) => b.userID)), [state.blocked]);
+  // 163-3: the notification bus subscription lives across renders and reads the current set here.
+  const blockedRef = useRef<ReadonlySet<string>>(blockedUserIDs);
+  blockedRef.current = blockedUserIDs;
   const [dmRefused, setDmRefused] = useState<Record<string, true>>({});
   // The modal gives a due time that it has checked. The set is read from the
   // store here and not from state, so a change that the sync just made is not
@@ -2876,6 +2879,8 @@ export function App() {
     const unsubBus = subscribeNotifyEvents((ev) => {
       const cfg = rulesConfigRef.current;
       if (!cfg) return;
+      // 163-3: a blocked user's message, reaction, or mention gives no sound, banner, or blink.
+      if (fromBlockedSender(ev, blockedRef.current)) return;
       const actions = actionsFor(resolvePriority(ev, cfg.rules), cfg.profiles);
       const moment = {
         tabVisible: tabVisibleRef.current,
@@ -8288,8 +8293,9 @@ export function App() {
           <>
             <p>
               They can no longer send you friend requests, call you, start a direct message with
-              you, or send in a direct message you already have. You get no push notifications
-              for their messages. If you are friends, the friendship ends.
+              you, or send in a direct message you already have. Their messages in channels you
+              share are collapsed for you, and you get no sounds or notifications for them. If
+              you are friends, the friendship ends.
             </p>
             <p>
               chalk does not tell them, but they notice when a direct message or a friend request

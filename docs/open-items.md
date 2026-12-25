@@ -1255,17 +1255,22 @@ same space.
   administrator of a new report, no count badge on the tab, and no word to the
   reporter of the outcome. The block of a user by a user is phase 163. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
-- **Block a user** (163, in progress). Apple guideline 1.2 expects a way to
-  block abusive users. The server part is built and committed (163-1): a DM
+- **Block a user** (163, built, not yet released). Apple guideline 1.2 expects a
+  way to block abusive users. All three slices are built on 2026-12-25. A DM
   refuses a send from a user whom the other member blocked (`dm_blocked`), and
-  a push does not reach a blocker. The block actions in the message menu, the
-  friends panel, and the roster name menu are built on 2026-12-25 and are not
-  committed, with the friend-remove fix (163-2). Not checked: the phone sheet
-  and the long press on the roster. The collapse of messages from a blocked
-  user and the stop of their in-app notifications are not started (163-3).
-  Open: a blocked user can still add the blocker to a channel with
-  `add_member`, edits and reactions in a DM are not refused, and a block has
-  no visible effect for a user who shares no channel. See
+  a push does not reach a blocker (163-1, committed). The block actions are in
+  the message menu, the friends panel, and the roster name menu, with the
+  friend-remove fix (163-2, committed). The client collapses the channel
+  messages of a blocked user, with a show button, and drops their sounds,
+  banners, and title blinks (163-3, not committed). Not checked: the phone
+  sheet, the long press on the roster, the phone layout of the collapsed row,
+  and the stop of sound and banner in a browser. Open: the conversation list
+  and the sidebar previews and unread counts still show the newest message of a
+  blocked user, search results show their messages uncollapsed, a blocked user
+  can still add the blocker to a channel with `add_member`, edits and reactions
+  in a DM are not refused, the client of a blocked user shows the blocker as a
+  friend until it loads the friend list again, and a block has no visible
+  effect for a user who shares no channel. See
   [phases/PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**

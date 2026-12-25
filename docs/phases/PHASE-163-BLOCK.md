@@ -2,7 +2,7 @@
 
 This phase lets a user block another user in the client, and makes a block act on messages and push notifications. This document is the plan and the slice record.
 
-**Status:** in progress (2026-12-25). Slice 163-1 (server) is committed. Slice 163-2 (client actions) is built, and the commit is open. Slice 163-3 (collapse) is not started.
+**Status:** built, not yet released (2026-12-25). Slices 163-1 and 163-2 are committed. Slice 163-3 (collapse and in-app notifications) is built, and the commit is open. Manual checks and the open points below remain.
 **Tags:** `#block` → `tools/where.sh -g block`
 
 ## The problem
@@ -51,8 +51,8 @@ Decisions of the owner, 2026-12-25:
 | Slice | What | Status |
 | --- | --- | --- |
 | 163-1 | Server: refuse a DM send from the blocked user, drop the push to a blocker, and tests. | committed |
-| 163-2 | Client: the block and unblock actions in the three places, the blocked list from `blocked` in `friend_list_ack`, and the friend-remove fix. | built, 2026-12-25, not committed |
-| 163-3 | Client: collapse messages from blocked users with "show", and stop the in-app notifications (sound and banner) from blocked users. | not started |
+| 163-2 | Client: the block and unblock actions in the three places, the blocked list from `blocked` in `friend_list_ack`, and the friend-remove fix. | committed |
+| 163-3 | Client: collapse messages from blocked users with "show", and stop the in-app notifications (sound and banner) from blocked users. | built, 2026-12-25, not committed |
 
 ### 163-1 Server
 
@@ -71,7 +71,7 @@ Built and committed on 2026-12-25.
 
 ### 163-2 Client actions
 
-Built on 2026-12-25, not committed.
+Built and committed on 2026-12-25.
 
 - `web/src/state/types.ts` and `web/src/state/reducer.ts`:
   - `AppState.blocked` holds the users that the signed-in user blocked. It comes from `blocked` in `friend_list_ack`. The server lists only the blocks that the caller made.
@@ -107,9 +107,39 @@ Verified with the type check, the web tests, the build, the Go checks, and a bro
 
 Not verified: the phone sheet, and the long press on the roster.
 
+### 163-3 Collapse and notifications
+
+Built on 2026-12-25, not committed.
+
+- `web/src/components/MessageList.tsx`: a row is collapsed if all of these are true:
+  - The message is not deleted.
+  - The sender user ID is in `blockedUserIDs`.
+  - The user did not select "show" for this row.
+- A collapsed row shows "message from a blocked user" and a "show" button, and not the body. It shows no GIF, code card, link preview, attachments, or edited marker. While a row is collapsed, the client does not fetch or decrypt its attachments. Reactions and the thread indicator stay.
+- "show" reveals one row. The local state `revealed` holds the revealed rows. It is not stored, so the next visit collapses the row again.
+- The last-reply preview in the thread indicator is hidden if a blocked user wrote the last reply.
+- `web/src/theme.css`: the classes `.chalk-message-blocked` and `.chalk-message-blocked-show`.
+- `web/src/notify/rules.ts`: `fromBlockedSender(ev, blocked)` reports whether the event names a sender who is blocked.
+- `web/src/components/App.tsx`: the consumer of the notification bus drops such an event before the rules run. A message, reaction, or mention from a blocked user gives no sound, no OS banner, and no title blink. `blockedRef` mirrors `blockedUserIDs` for this long-lived subscription.
+- The block confirmation in `App.tsx` also says that channel messages collapse, and that no sounds or notifications come from the blocked user.
+- `web/src/notify/rules.test.ts`: a test of `fromBlockedSender`.
+
+Verified with the type check, 2341 web tests, the build, the Go checks, and a browser probe against the dev stack with 16 checks. The probe checked these points, and the points of slice 163-2:
+
+- The channel row of the blocked sender is collapsed.
+- "show" reveals the row.
+- A new message from the blocked sender arrives collapsed.
+- Rows show normally after an unblock.
+
+Not verified: the stop of sound and banner in a browser (only `fromBlockedSender` has a test), and the phone layout of the collapsed row.
+
 ## Open questions
 
 These points are not decided.
+
+- The conversation list and the sidebar previews show the newest message of a blocked user. Their unread counts include it.
+- Search results show the messages of a blocked user uncollapsed.
+- The blocked user does not get an event when the block is made. Their client shows the blocker as a friend until it loads the friend list again. It does so after a refused DM send, on reconnect, and on reload.
 
 - A blocked user who shares a channel with the blocker can still add the blocker to another channel with `add_member`. That frame has no friend check.
 - The server refuses sends in an existing DM only. Edits and reactions in a DM are not refused.
@@ -117,4 +147,4 @@ These points are not decided.
 
 ## Threat-model note
 
-The blocked user learns of the block when a DM send fails with `dm_blocked`, or when a friend request fails with `friendship_blocked`. The block is not a secret from the blocked user. The blocker's client hides the messages, and the server does not read them.
+The blocked user learns of the block when a DM send fails with `dm_blocked`, or when a friend request fails with `friendship_blocked`. The block is not a secret from the blocked user. The blocker's client collapses the messages, and the server does not read them.
