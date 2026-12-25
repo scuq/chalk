@@ -220,6 +220,8 @@ export interface VoiceCallCallbacks {
   /** 63-3: an earlier onError message no longer applies (the missing mic came
    * back). The receiver clears it only if it is still the one showing. */
   onErrorResolved?(message: string): void;
+  /** 160-1: the mic fallback notice that applies now, or null when no notice applies. */
+  onMicNotice?(notice: string | null): void;
   /** 41-5: the transmit gate opened or closed (VAD / push-to-talk). */
   onMicGate?(open: boolean): void;
   /** 136-3: the system muted the microphone track, for example for a phone call. */
@@ -922,16 +924,30 @@ export class VoiceCall implements CallEngine {
         ` landed=${out.landed ?? "?"} attempts=${out.attempts}` +
         (out.fellBack ? " fell back to default" : ""),
     );
-    if (!prefs.deviceId) return;
     const name = prefs.deviceLabel ? ` "${prefs.deviceLabel}"` : "";
     let notice: string | null = null;
-    if (out.fellBack) notice = `could not open microphone${name} — using the system default`;
-    else if (out.requested === "") {
+    if (prefs.deviceId && out.fellBack) notice = `could not open microphone${name} — using the system default`;
+    else if (prefs.deviceId && out.requested === "") {
       notice = `chosen microphone${name} not found — using the system default`;
     }
-    if (notice === null) return;
+    if (notice === null) {
+      this.retractMicNotice();
+      return;
+    }
     this.micFallbackNotice = notice;
     this.o.callbacks.onError(notice);
+    this.o.callbacks.onMicNotice?.(notice);
+  }
+
+  /**
+   * retractMicNotice clears the mic fallback notice, if one is set.
+   * It tells the receiver through onErrorResolved and onMicNotice.
+   */
+  private retractMicNotice(): void {
+    if (this.micFallbackNotice === null) return;
+    this.o.callbacks.onErrorResolved?.(this.micFallbackNotice);
+    this.o.callbacks.onMicNotice?.(null);
+    this.micFallbackNotice = null;
   }
 
   /**
@@ -1069,6 +1085,11 @@ export class VoiceCall implements CallEngine {
   /** The current mic level, 0..1, post-gain. Null when there is no capture. */
   micLevel(): number | null {
     return this.micChain ? this.micChain.level() : null;
+  }
+
+  /** micDevice returns the name of the device that the capture is on, or null when no capture runs or the track has no name. */
+  micDevice(): string | null {
+    return this.micChain ? this.micChain.currentLabel() : null;
   }
 
   /** setKeyHeld reports the push-to-talk / push-to-mute key to the gate. */
@@ -1915,10 +1936,7 @@ export class VoiceCall implements CallEngine {
       );
       // The chosen mic is back and captured: the join-time fallback notice
       // would otherwise sit on screen for the rest of the call.
-      if (this.micFallbackNotice !== null && target !== "" && now === target) {
-        this.o.callbacks.onErrorResolved?.(this.micFallbackNotice);
-        this.micFallbackNotice = null;
-      }
+      if (target !== "" && now === target) this.retractMicNotice();
     } catch (err) {
       this.diag(`devicechange: mic recapture failed: ${String(err)}`);
     } finally {

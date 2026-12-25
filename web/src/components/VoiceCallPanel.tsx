@@ -513,7 +513,9 @@ export function VoiceCallPanel({
 
   const duration = snap.joinedAt ? fmtDuration(Date.now() - snap.joinedAt) : "00:00";
   void nowTick; // consumed by duration + stage recompute
-  const error = snap.error ?? localNote;
+  // 160-1: the mic fallback notice shows in the room header, so this line does not repeat it.
+  // The phone does not use this panel.
+  const error = (snap.error !== null && snap.error === snap.micNotice ? null : snap.error) ?? localNote;
 
   // 45-4, 133-10, 133-12: the one-line rule of the room's text, stated where
   // the text is. Someone who types here before anyone joins must know that

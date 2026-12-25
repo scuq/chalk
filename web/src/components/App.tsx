@@ -367,6 +367,7 @@ import { useNativeCalls } from "../voice/native-support";
 import { LOGIN_SETTLE_MS, resetVoice } from "../voice/crash-hint";
 import { PhoneRowSheet } from "./PhoneRowSheet"; // 135-8
 import { VoiceSinks, useVoiceRoom } from "./VoiceDock";
+import { VoiceMicStatus } from "./VoiceMicStatus"; // 160-1
 import { CallRail } from "./CallRail"; // 131-1
 import { RecIndicator } from "./RecIndicator"; // 131-9
 import { useLiveBlinking } from "../voice-live"; // 157-1
@@ -7598,6 +7599,10 @@ export function App() {
                   >
                     call
                   </button>
+                )}
+                {/* 160-1: the mic status of the call. It shows on the desktop, in the header of the room that holds the call. */}
+                {!isMobile && railChannelID === activeChannel.id && (
+                  <VoiceMicStatus onOpenSettings={() => setMicSettingsOpen(true)} />
                 )}
                 {/* 61-2: message search. Also on Ctrl/Cmd+K. 137-5: the phone
                     shows an icon, so this button has the same square size as

@@ -12544,6 +12544,124 @@ body.chalk-resizing-y .chalk-composer-resizer {
   cursor: pointer;
 }
 
+/* 160-1: the mic status of the call in the room header. The margin pushes it and the search button to the right edge. */
+.chalk-mic-status {
+  position: relative;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chalk-mic-status + .chalk-channel-search {
+  margin-left: var(--chalk-s2);
+}
+
+.chalk-mic-status-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--chalk-fg-muted);
+  padding: 2px var(--chalk-s1);
+  cursor: pointer;
+}
+
+.chalk-mic-status-btn:hover,
+.chalk-mic-status-btn:focus-visible {
+  border-color: var(--chalk-border);
+  color: var(--chalk-fg);
+}
+
+.chalk-mic-status--muted .chalk-mic-status-btn {
+  color: var(--chalk-fg-dim);
+}
+
+.chalk-mic-status--warn .chalk-mic-status-btn {
+  color: var(--chalk-warn);
+}
+
+.chalk-mic-status-alert {
+  position: absolute;
+  top: 1px;
+  left: 14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chalk-error);
+}
+
+/* 160-1: the level bar is faint on purpose. It shows that the mic hears a sound. It is not a meter to read. */
+.chalk-mic-status-meter {
+  position: relative;
+  width: 28px;
+  height: 2px;
+  background: var(--chalk-border);
+  opacity: 0.6;
+  overflow: hidden;
+}
+
+.chalk-mic-status-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--chalk-accent);
+  opacity: 0.5;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 90ms linear;
+}
+
+.chalk-mic-status-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 220px;
+  max-width: 340px;
+  padding: var(--chalk-s2);
+  background: var(--chalk-bg-elev);
+  border: 1px solid var(--chalk-border);
+  border-radius: 2px;
+  font-size: var(--chalk-size-small);
+  color: var(--chalk-fg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chalk-mic-status-device {
+  color: var(--chalk-fg-bright);
+  overflow-wrap: anywhere;
+}
+
+.chalk-mic-status-level {
+  color: var(--chalk-fg-dim);
+}
+
+.chalk-mic-status-notice {
+  color: var(--chalk-error);
+}
+
+.chalk-mic-status-settings {
+  align-self: flex-start;
+  margin-top: 2px;
+  background: transparent;
+  border: 1px solid var(--chalk-border);
+  border-radius: 2px;
+  color: var(--chalk-fg-muted);
+  font: inherit;
+  padding: 0 var(--chalk-s2);
+  cursor: pointer;
+}
+
+.chalk-mic-status-settings:hover,
+.chalk-mic-status-settings:focus-visible {
+  background: var(--chalk-bg-hover);
+  color: var(--chalk-fg);
+}
+
 .chalk-channel-search:hover,
 .chalk-channel-search:focus-visible {
   background: var(--chalk-bg-hover);

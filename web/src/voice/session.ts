@@ -227,6 +227,8 @@ export interface VoiceSessionSnap {
   joinedAt: number | null;
   /** Last user-visible problem; cleared on the next join attempt. */
   error: string | null;
+  /** 160-1: the mic fallback notice of the call. The call also sets it as error. The desktop room header shows it. */
+  micNotice: string | null;
   /** Per-peer LOCAL audio prefs for the current room, keyed by userID
    * (A1 local mute + A4-subset volume). Loaded from localStorage on join. */
   peerAudio: Record<string, PeerAudioPref>;
@@ -309,6 +311,7 @@ class VoiceSessionImpl {
     relayOnly: false,
     joinedAt: null,
     error: null,
+    micNotice: null,
     peerAudio: {},
     rejoinHint: null,
     audioBlocked: false,
@@ -447,6 +450,7 @@ class VoiceSessionImpl {
       channelID: a.channelID,
       channelName: a.channelName,
       error: null,
+      micNotice: null,
       // A1 persistence: restore this room's local mutes/volumes.
       peerAudio: Object.fromEntries(
         Object.entries(loadPeerAudioStore()[a.channelID] ?? {}).map(([u, p]) => [
@@ -559,6 +563,7 @@ class VoiceSessionImpl {
           onErrorResolved: (msg) => {
             if (this.s.error === msg) this.set({ error: null });
           },
+          onMicNotice: (notice) => this.set({ micNotice: notice }),
           onMicGate: (open) => this.set({ micOpen: open }),
           onMicInterrupted: () => this.interrupt(), // 136-3: the system muted the microphone track
           // 103-2: the device would not come back; keep the button honest.
@@ -696,6 +701,11 @@ class VoiceSessionImpl {
     return this.call?.micLevel() ?? null;
   }
 
+  /** micDevice returns the name of the microphone that the running call captures, or null when no call runs or the engine cannot name it. */
+  micDevice(): string | null {
+    return this.call?.micDevice?.() ?? null;
+  }
+
   /**
    * leave disconnects and resets to idle. Idempotent.
    *
@@ -734,6 +744,7 @@ class VoiceSessionImpl {
       peerAudio: {},
       audioBlocked: false,
       audioRoute: null,
+      micNotice: null,
       micOpen: true,
       speaking: {},
       // 44-2: mute, deafen and the camera survive the call -- they are the

@@ -214,6 +214,12 @@ export class MicChain {
     return t?.getSettings().deviceId ?? null;
   }
 
+  /** currentLabel returns the name of the device that the raw capture is on, or null when there is no track or the track has no label. */
+  currentLabel(): string | null {
+    const t = this.raw.getAudioTracks()[0];
+    return t?.label ? t.label : null;
+  }
+
   /** captureLive reports whether the chain is open and all raw audio tracks
    * are live. iOS can end the tracks of a capture while the app is in the
    * background. */

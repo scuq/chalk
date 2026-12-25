@@ -39,6 +39,8 @@ export interface CallEngine {
   setAudioState(muted: boolean, deafened: boolean): void;
   setKeyHeld(held: boolean): void;
   micLevel(): number | null;
+  /** 160-1: the name of the captured microphone. An engine that cannot name it omits this method or returns null. */
+  micDevice?(): string | null;
   setVideoEnabled(on: boolean): boolean;
   enableCameraMidCall(): Promise<boolean>;
 
