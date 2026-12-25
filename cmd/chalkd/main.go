@@ -462,6 +462,9 @@ func run(args []string) error {
 	// members see the guest's name immediately. Same late-assignment
 	// pattern as Kicker (no requests served yet).
 	authDeps.OnGuestJoined = srv.NotifyGuestJoined
+	// 161-2: after a user deletion commits, tell the other members and end
+	// the calls of the user. Late assignment, as for Kicker.
+	authDeps.OnAccountDeleted = srv.AnnounceAccountDeletion
 
 	if cfg.PrintListen {
 		fmt.Printf("listening on %s\n", srv.Addr())

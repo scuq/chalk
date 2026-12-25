@@ -196,6 +196,13 @@ type HTTPDeps struct {
 	// clients otherwise show the guest's messages under a UUID stub until
 	// reconnect). Wired in cmd/chalkd like Kicker; may be nil in tests.
 	OnGuestJoined func(channelID, guestID uuid.UUID)
+
+	// OnAccountDeleted is called after a deletion of a user account
+	// commits, so the server can tell the other members and end the calls.
+	// Both the self-service deletion and the admin purge call it with the
+	// result of [store.Store.PurgeUser]. Wired in cmd/chalkd like Kicker;
+	// may be nil in tests.
+	OnAccountDeleted func(store.AccountDeletion)
 }
 
 // MountRegistration registers the auth HTTP endpoints on mux.
@@ -216,6 +223,7 @@ type HTTPDeps struct {
 //	GET  /api/auth/invite/{token}            → peek invite (no auth)
 //	POST /api/auth/email-change              → start email change (session)
 //	POST /api/auth/verify-email-change/{token} → finalize email change
+//	DELETE /api/auth/account                 → delete my account (step-up)
 //
 // The handlers are stateless apart from the *CeremonyCache; the
 // service is reused across requests.
@@ -294,6 +302,9 @@ func (d *HTTPDeps) MountRegistration(mux *http.ServeMux) error {
 	mux.HandleFunc("POST /api/auth/passkeys/add/finish", RequireSession(d.Store, d.handleAddPasskeyFinish))
 	mux.HandleFunc("GET /api/auth/passkeys", RequireSession(d.Store, d.handleListPasskeys))
 	mux.HandleFunc("DELETE /api/auth/passkeys/{id}", RequireSession(d.Store, d.handleDeletePasskey))
+	// 161-2: delete the account of the signed-in user. The handler asks for
+	// the step-up proof and the username.
+	mux.HandleFunc("DELETE /api/auth/account", RequireSession(d.Store, d.handleDeleteAccount))
 	return nil
 }
 

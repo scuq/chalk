@@ -11,7 +11,9 @@ package store
 // owned channel passes to Carol in both channel_members.role and
 // channels.created_by, her key wraps are gone, rotation is pending in the two
 // channels that stay, her message and attachment stay, the governance rows
-// stay unchanged, and the admin cannot be deleted. Before this slice, the
+// stay unchanged, and the admin cannot be deleted. Slice 161-2 adds a voice
+// row for Alice and one for Bob. The test asserts that VoiceLeft holds only
+// the row of Alice, and that the row of Bob stays. Before this slice, the
 // delete of a user with a DM rolled back.
 
 import (
@@ -86,6 +88,9 @@ func seedAccountDelete(t *testing.T, pool *pgxpool.Pool) delIDs {
 			[]any{id.prop, id.alice, id.bob}},
 		{`INSERT INTO proposal_votes (proposal_id, voter_id, vote) VALUES ($1,$2,'yes')`,
 			[]any{id.prop, id.alice}},
+		{`INSERT INTO voice_participants (channel_id, user_id, device_id, conn_id) VALUES
+		    ($1,$2,$3,'conn-a'),($1,$4,$5,'conn-b')`,
+			[]any{id.bobs, id.alice, id.devA, id.bob, id.devB}},
 	} {
 		if _, err := pool.Exec(ctx, st.sql, st.args...); err != nil {
 			t.Fatalf("seed %q: %v", st.sql, err)
@@ -192,6 +197,13 @@ func TestPurgeUserAccountDeletion(t *testing.T) {
 	}
 	if n := count(t, pool, `SELECT count(*) FROM proposal_eligibility WHERE proposal_id = $1`, id.prop); n != 2 {
 		t.Fatal("the frozen eligibility snapshot changed")
+	}
+
+	if len(ad.VoiceLeft) != 1 || ad.VoiceLeft[0].ChannelID != id.bobs || ad.VoiceLeft[0].DeviceID != id.devA {
+		t.Fatalf("VoiceLeft = %+v, want alice's one row in bobs", ad.VoiceLeft)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM voice_participants WHERE user_id = $1`, id.bob); n != 1 {
+		t.Fatal("bob's voice row is gone")
 	}
 
 	if n := count(t, pool, `SELECT count(*) FROM users WHERE id = ANY($1)`,

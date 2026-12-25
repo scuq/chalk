@@ -392,6 +392,10 @@ func (d *HTTPDeps) handleAdminSoftDeleteUser(w http.ResponseWriter, r *http.Requ
 // member, or is purged if no non-guest member is left. Messages keep
 // their body: messages.sender_device_id is set to NULL through the
 // devices cascade.
+//
+// After the purge commits, the handler closes the WebSocket connections of
+// the user again and calls OnAccountDeleted, so the other members see the
+// user leave.
 func (d *HTTPDeps) handleAdminPurgeUser(w http.ResponseWriter, r *http.Request) {
 	RequireAdmin(d.Store, func(w http.ResponseWriter, r *http.Request, su *SessionUser) {
 		targetID, perr := parseUserID(r)
@@ -425,6 +429,15 @@ func (d *HTTPDeps) handleAdminPurgeUser(w http.ResponseWriter, r *http.Request) 
 					"could not purge user")
 				return
 			}
+		}
+		// 161-2: kick a second time. A socket can reconnect while the purge
+		// runs, and the first kick does not catch it.
+		if d.Kicker != nil {
+			d.Kicker.CloseConnsForUser(targetID.String(),
+				fmt.Errorf("purged by admin %s", su.Username))
+		}
+		if d.OnAccountDeleted != nil {
+			d.OnAccountDeleted(pu)
 		}
 		// Add the purged email to the blacklist with the audit
 		// trail. The admin's UUID goes into added_by; the purged

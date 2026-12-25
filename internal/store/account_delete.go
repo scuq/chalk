@@ -28,11 +28,16 @@ import (
 //     another member.
 //   - Purged holds the channels that the deletion removed: every DM of the
 //     user, and every owned channel that had no non-guest member left.
+//   - VoiceLeft holds the voice_participants rows of the user that the
+//     deletion removed (161-2). The rows of purged channels are not in it,
+//     because they went with the channel. The caller uses it to push a voice
+//     "left" to the room.
 type AccountDeletion struct {
 	PurgedUser
 	Left       []uuid.UUID
 	HandedOver []OwnerHandover
 	Purged     []PurgedChannel
+	VoiceLeft  []VoiceParticipant
 }
 
 // An OwnerHandover records that the owner role of ChannelID passed to the
@@ -69,6 +74,9 @@ type heldMembership struct {
 //     member, or purge it if no non-guest member is left.
 //   - Every non-DM channel that remains: delete the key wraps of the user
 //     and mark the channel for key rotation.
+//
+// Then it deletes the voice_participants rows of the user and returns them in
+// VoiceLeft (161-2), and then it deletes the user row.
 //
 // Messages and attachments of the user stay in the kept channels. The
 // cascade from the devices table sets messages.sender_device_id to NULL.
@@ -196,6 +204,24 @@ func deleteUserTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (AccountDele
 			return AccountDeletion{}, fmt.Errorf("mark rotation: %w", err)
 		}
 		ad.Left = append(ad.Left, m.channelID)
+	}
+
+	// 161-2: delete the voice rows here and keep them. The cascade of the
+	// user row would remove them without a trace, and after the commit
+	// nothing could find them to push "left".
+	vrows, err := tx.Query(ctx,
+		`DELETE FROM voice_participants
+		  WHERE user_id = $1
+		  RETURNING channel_id, user_id, device_id, conn_id, joined_at, muted, video_on, screen_on, deafened`,
+		userID,
+	)
+	if err != nil {
+		return AccountDeletion{}, fmt.Errorf("evict voice: %w", err)
+	}
+	ad.VoiceLeft, err = scanVoiceParticipants(vrows)
+	vrows.Close()
+	if err != nil {
+		return AccountDeletion{}, fmt.Errorf("evict voice: %w", err)
 	}
 
 	tag, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)

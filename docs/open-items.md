@@ -1215,9 +1215,14 @@ same space.
   says that an app that lets a user create an account must also let the user
   delete it in the app. Slice 161-1 is built: the store routine, migration
   0069, and a store test. It also fixed the admin purge for a user with a DM.
-  Slice 161-2 (the endpoint and the announcements) and slice 161-3 (the web
-  page) are not started, so the iOS app still has no way to delete an account.
-  The review instance of phase 139 does not change this. See
+  Slice 161-2 is built: the endpoint `DELETE /api/auth/account` and the
+  announcements to the other members. The admin purge gives the same
+  announcements. Slice 161-3 (the web page) is not started, so the iOS app
+  still has no way to delete an account. Slice 161-3 must also make the web
+  client adopt `created_by` from a `member_removed` summary. Open decision: on
+  the review instance of phase 139 the reviewer has no TOTP code, so the
+  reviewer cannot pass the step-up of the deletion. If the deletion must
+  accept the password alone there is not decided. See
   [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
