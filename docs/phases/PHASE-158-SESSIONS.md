@@ -2,7 +2,7 @@
 
 This phase makes a browser that you use stay signed in for up to one year from sign-in. A device that you do not use for 30 days is still signed out. This document is the plan and the slice record.
 
-**Status:** built, 158-1. It is not yet released. The browser and app checks are open. Slice 158-2 is planned.
+**Status:** built, 158-1. It ships in v0.15.12 (25 December 2026). The browser and app checks are open. Slice 158-2 is planned.
 **Tags:** `#auth` → `tools/where.sh -g auth`
 
 ## The problem

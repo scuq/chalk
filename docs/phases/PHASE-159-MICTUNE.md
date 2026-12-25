@@ -2,7 +2,7 @@
 
 This phase makes the "when i speak" mode open for quiet microphones. It also adds a button that places the two gate marks, and an option for two people who sit in one room. This document is the plan and the slice record.
 
-**Status:** built, 159-1 to 159-3. It is not yet released. The manual checks are open.
+**Status:** built, 159-1 to 159-3. They ship in v0.15.12 (25 December 2026). The manual checks are open.
 **Tags:** `#voice` → `tools/where.sh -g voice`
 
 ## The problem

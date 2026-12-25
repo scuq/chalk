@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.15.12 — 25 December 2026 — Voice activation that opens, auto tune, and longer sign-ins
 
 ### Added
 - In "when i speak", the **auto tune** button next to **test** now places the two marks for you. Stay quiet for three seconds, and then speak for four seconds. chalk puts the marks between your room and your voice. If your voice is too close to the room, or chalk hears no voice, a note says so.
