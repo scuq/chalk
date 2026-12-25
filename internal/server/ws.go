@@ -254,7 +254,9 @@ func (h *WSHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// SPA treats that as a signal to render LoginScreen.
 	var sessionUser *auth.SessionUser
 	if h.store != nil {
-		su, sErr := auth.ResolveSession(ctx, h.store, r)
+		// 158-1: pass a nil writer. The socket is already accepted, so the
+		// response can no longer carry a cookie.
+		su, sErr := auth.ResolveSession(ctx, h.store, nil, r)
 		if sErr != nil {
 			// Distinguish "no cookie" from "expired/invalid" via the
 			// close reason so the SPA can show a different message

@@ -392,7 +392,7 @@ func TestSessionsTouchExtendsTTL(t *testing.T) {
 	// Sleep so the new last_used_at and expires_at are observably later.
 	time.Sleep(20 * time.Millisecond)
 
-	if err := st.TouchSession(c, sess.Token); err != nil {
+	if _, err := st.TouchSession(c, sess.Token); err != nil {
 		t.Fatalf("TouchSession: %v", err)
 	}
 

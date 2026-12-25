@@ -14,8 +14,8 @@ import (
 // Phase 81-1 store-layer tests: session revocation on credential change and
 // the absolute session lifetime cap.
 //
-// Backdating created_at via direct SQL stands in for the passage of 90 days;
-// the queries under test only ever compare against now().
+// Backdating created_at with direct SQL stands in for the passage of
+// SessionMaxLifetime. The queries under test only compare against now().
 
 // newAuthUser creates a throwaway user with a minimal user_auth row (the
 // credential-change paths require one to exist) and registers cleanup.
@@ -146,7 +146,7 @@ func TestSessionAbsoluteLifetime(t *testing.T) {
 	if _, err := st.GetSession(c, sess.Token); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("GetSession on over-age session: got %v, want ErrNotFound", err)
 	}
-	if err := st.TouchSession(c, sess.Token); !errors.Is(err, store.ErrNotFound) {
+	if _, err := st.TouchSession(c, sess.Token); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("TouchSession on over-age session: got %v, want ErrNotFound", err)
 	}
 	if _, err := st.DeleteExpiredSessions(c); err != nil {
@@ -178,7 +178,8 @@ func TestSessionTouchCapsAtMaxLifetime(t *testing.T) {
 	// clamped to created_at + max, not now() + 30d.
 	backdateSession(t, st, sess.Token, store.SessionMaxLifetime-24*time.Hour)
 
-	if err := st.TouchSession(c, sess.Token); err != nil {
+	touched, err := st.TouchSession(c, sess.Token)
+	if err != nil {
 		t.Fatalf("TouchSession: %v", err)
 	}
 	got, err := st.GetSession(c, sess.Token)
@@ -192,5 +193,9 @@ func TestSessionTouchCapsAtMaxLifetime(t *testing.T) {
 	}
 	if !got.ExpiresAt.After(time.Now()) {
 		t.Errorf("clamped expires_at %v is not in the future", got.ExpiresAt)
+	}
+	if !touched.ExpiresAt.Equal(got.ExpiresAt) || !touched.LastUsedAt.Equal(got.LastUsedAt) {
+		t.Errorf("TouchSession returned %+v, row holds expires_at %v last_used_at %v",
+			touched, got.ExpiresAt, got.LastUsedAt)
 	}
 }

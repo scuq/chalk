@@ -145,6 +145,7 @@ as-built rather than a contemporaneous plan.
 | 154 | edges — on the desktop, the sidebar reaches the left window edge, and the channel header bar fades out at both ends, and the day markers and the composer have no horizontal lines, and the call panel has no outer border and fades at both ends *(built, 154-1 to 154-3, 154-1 in v0.15.7, 154-2 in v0.15.8, 154-3 ships in v0.15.10; Windows app checked for 154-1 and 154-2, macOS app not checked)* | [PHASE-154-EDGES.md](phases/PHASE-154-EDGES.md) |
 | 156 | longpress — on the phone, the message menu is a bottom sheet and a long press on a reaction lists everyone who reacted *(built, 156-1 and 156-2, ships in v0.15.11, device checks open)* | [PHASE-156-LONGPRESS.md](phases/PHASE-156-LONGPRESS.md) |
 | 157 | livedot — the red LIVE dot of a voice room blinks for five minutes and then holds still, and a per-device setting keeps it blinking *(built, 157-1, not yet released, device checks open)* | [PHASE-157-LIVEDOT.md](phases/PHASE-157-LIVEDOT.md) |
+| 158 | sessions — a browser in use stays signed in for up to one year from sign-in, and a device unused for 30 days is still signed out *(built, 158-1, not yet released, browser and app checks open; 158-2 planned)* | [PHASE-158-SESSIONS.md](phases/PHASE-158-SESSIONS.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

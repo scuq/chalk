@@ -122,7 +122,8 @@ used at least monthly lived forever.
   table: `GetSession` (a stale row reads as absent), `TouchSession` (`LEAST`
   clamps the slide to `created_at + max`), and `DeleteExpiredSessions` (the
   janitor reaps over-age rows). No migration — `created_at` has existed since
-  migration 0013 and was simply never consulted.
+  migration 0013 and was simply never consulted. Phase 158-1 raised the cap to
+  365 days. See [PHASE-158-SESSIONS.md](PHASE-158-SESSIONS.md).
 
 ### 81-2 — Step-up authentication for factor rotation (H-02)
 

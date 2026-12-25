@@ -40,10 +40,11 @@ type Session struct {
 // place to read it from.
 const SessionTTL = 30 * 24 * time.Hour
 
-// SessionMaxLifetime caps a session at 90 days from creation no matter
-// how active it is (81-1). Without a ceiling, the sliding TTL lets a
-// stolen session live forever as long as the thief keeps using it.
-const SessionMaxLifetime = 90 * 24 * time.Hour
+// SessionMaxLifetime caps a session at 365 days from creation, no matter
+// how active it is (81-1, raised from 90 days in 158-1). Without a
+// ceiling, the sliding TTL lets a stolen session live forever as long as
+// the thief keeps using it.
+const SessionMaxLifetime = 365 * 24 * time.Hour
 
 // NewSessionToken returns 32 cryptographically random bytes suitable
 // for use as a session token. Reads from crypto/rand; returns an
@@ -156,11 +157,12 @@ func (s *Store) GetSession(ctx context.Context, token []byte) (Session, error) {
 	return sess, nil
 }
 
-// TouchSession bumps last_used_at and extends expires_at by SessionTTL.
-// Idempotent; multiple concurrent touches from the same conn won't
-// break anything. Returns ErrNotFound if the session is gone (e.g.
-// revoked since the caller fetched it).
-func (s *Store) TouchSession(ctx context.Context, token []byte) error {
+// TouchSession sets last_used_at to now and extends expires_at by
+// SessionTTL, but never past created_at + SessionMaxLifetime. It returns
+// the two values that it wrote. Several concurrent touches of one
+// session do no harm. If the session is gone, expired, or older than
+// SessionMaxLifetime, TouchSession returns ErrNotFound.
+func (s *Store) TouchSession(ctx context.Context, token []byte) (Touched, error) {
 	// SessionTTL is encoded as microseconds via the make_interval()
 	// helper to avoid depending on pgx's time.Duration -> interval
 	// encoding (which has varied across versions). microseconds is
@@ -171,7 +173,8 @@ func (s *Store) TouchSession(ctx context.Context, token []byte) error {
 	// LEAST caps the slide at created_at + SessionMaxLifetime, and the
 	// created_at guard stops an over-age session from being touched at
 	// all (it reads as gone, same as expired).
-	tag, err := s.Pool.Exec(ctx,
+	var t Touched
+	err := s.Pool.QueryRow(ctx,
 		`UPDATE sessions
 		    SET last_used_at = now(),
 		        expires_at   = LEAST(
@@ -179,18 +182,27 @@ func (s *Store) TouchSession(ctx context.Context, token []byte) error {
 		            created_at + make_interval(secs := $2::double precision / 1e6))
 		  WHERE token = $3
 		    AND expires_at > now()
-		    AND created_at > now() - make_interval(secs := $2::double precision / 1e6)`,
+		    AND created_at > now() - make_interval(secs := $2::double precision / 1e6)
+		RETURNING last_used_at, expires_at`,
 		int64(micros),
 		int64(maxMicros),
 		token,
-	)
+	).Scan(&t.LastUsedAt, &t.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Touched{}, ErrNotFound
+	}
 	if err != nil {
-		return fmt.Errorf("touch session: %w", err)
+		return Touched{}, fmt.Errorf("touch session: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return t, nil
+}
+
+// Touched holds the values that TouchSession wrote to a session row.
+// LastUsedAt is the new last_used_at. ExpiresAt is the new expires_at,
+// after the SessionMaxLifetime cap.
+type Touched struct {
+	LastUsedAt time.Time
+	ExpiresAt  time.Time
 }
 
 // DeleteSession removes a specific session. Idempotent: deleting an

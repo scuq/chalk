@@ -9,6 +9,7 @@ Latest release: **v0.15.11** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 158 is built, with slice 158-1. The browser and app checks are open. Slice 158-2 is planned. See "Phase 158" below.
 Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
 Phase 150 is built. The phone check is open.
 Phase 149 is built, with all five slices. The browser checks are open.
@@ -24,6 +25,22 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 158 — sessions: built, 158-1, with one gap
+
+A browser in use stays signed in for up to one year from sign-in. Record in
+[phases/PHASE-158-SESSIONS.md](phases/PHASE-158-SESSIONS.md).
+
+- No screen lists the sessions of a user, and no button signs out every device.
+  The only way to end a stolen session is to change the password, which revokes
+  all other sessions. Slice 158-2 plans a session list with "sign out everywhere".
+- A tab that talks only over the WebSocket does not refresh the cookie. A reload
+  does, because the page calls `/api/auth/me` on every load.
+- When a session expires in an open tab, the WebSocket closes with 1008
+  "session expired". The client does not try to reconnect, and it does not show the
+  login screen. This was already so before 158.
+- Two checks are open: the cookie expiry in a real browser, and the cookie in the
+  desktop and iOS app wrappers.
 
 ## Phase 153 — mediabox: IN PROGRESS, 153-1 to 153-5 built
 

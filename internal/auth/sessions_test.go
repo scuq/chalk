@@ -266,3 +266,31 @@ func TestRequireSession_BadCookieReturns401(t *testing.T) {
 		t.Errorf("body should mention 'invalid_session', got %q", w.Body.String())
 	}
 }
+
+// ---- 158-1: cookie refresh ------------------------------------------------
+//
+// TestCookieRefreshDue checks which requests start a new 24-hour window.
+// The offsets are from the sign-in time.
+
+func TestCookieRefreshDue(t *testing.T) {
+	created := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	h := time.Hour
+	cases := []struct {
+		name           string
+		prevUsed, used time.Duration // offsets from created
+		want           bool
+	}{
+		{"first request after sign-in", 0, time.Minute, false},
+		{"same window", 2 * h, 23 * h, false},
+		{"crosses into day two", 23 * h, 25 * h, true},
+		{"next request in day two", 25 * h, 26 * h, false},
+		{"days unused", 25 * h, 200 * h, true},
+		{"exact boundary", 23 * h, 24 * h, true},
+	}
+	for _, tc := range cases {
+		got := cookieRefreshDue(created, created.Add(tc.prevUsed), created.Add(tc.used))
+		if got != tc.want {
+			t.Errorf("%s: cookieRefreshDue = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

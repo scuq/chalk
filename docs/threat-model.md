@@ -298,7 +298,8 @@ reset revokes all of them, and both close the corresponding live WebSocket
 connections. Rotating the recovery phrase, replacing TOTP, and adding or
 removing a passkey each require the current password plus a live code, so a
 stolen session cannot be escalated into permanent account takeover. Sessions
-also expire 90 days after sign-in regardless of activity.
+also expire 365 days after sign-in regardless of activity (90 days before
+phase 158). A session that nobody uses for 30 days expires too.
 
 This sentence did not hold for the identity key before phase 142. A session
 alone could replace the identity of its account with `publish_identity`.

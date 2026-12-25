@@ -90,8 +90,8 @@ Everything here is built and released. Features that are off by default say so.
 - **Accounts and identity**: password and mandatory TOTP, optional passkeys, two
   separate 24-word phrases (one resets your login, one is your encryption
   identity), multi-device onboarding with the encryption phrase, a security
-  panel (change password, reset TOTP, passkeys), sessions that end 90 days after
-  sign-in, and an in-app admin panel for block, unblock, soft-delete, purge, and
+  panel (change password, reset TOTP, passkeys), sessions that end 30 days after
+  the last use or one year after sign-in, and an in-app admin panel for block, unblock, soft-delete, purge, and
   an email blacklist.
 - **Roster and organisation**: a friends list with a directory and one-click
   add, hover cards, online and away status, channel groups and a roster filter,

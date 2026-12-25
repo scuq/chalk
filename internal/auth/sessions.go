@@ -160,9 +160,15 @@ func SessionTokenFromRequest(r *http.Request) ([]byte, error) {
 }
 
 // ResolveSession looks up the session named by the cookie on r,
-// confirms it's unexpired, refreshes last_used_at, and returns the
-// populated SessionUser. Returns ErrNoSession / ErrInvalidSession
+// confirms it is unexpired, refreshes last_used_at, and returns the
+// populated SessionUser. It returns ErrNoSession or ErrInvalidSession
 // on the respective failure modes.
+//
+// If w is not nil, ResolveSession sets the session cookie again with the
+// new expiry on the first request in each cookieRefreshWindow, counted
+// from the sign-in. The browser then keeps the cookie while the session
+// is in use. Pass a nil w when the response can no longer carry a
+// header, for example after a WebSocket upgrade.
 //
 // The user row is joined in so the caller doesn't have to do a
 // second query. Most endpoints want username/display_name/role to
@@ -176,6 +182,7 @@ func SessionTokenFromRequest(r *http.Request) ([]byte, error) {
 func ResolveSession(
 	ctx context.Context,
 	st *store.Store,
+	w http.ResponseWriter,
 	r *http.Request,
 ) (*SessionUser, error) {
 	token, err := SessionTokenFromRequest(r)
@@ -205,11 +212,16 @@ func ResolveSession(
 	// Refresh last_used_at. Best-effort: log on failure but don't
 	// fail the request. The session is valid; a stale timestamp is
 	// only a cosmetic issue.
-	if err := st.TouchSession(ctx, token); err != nil {
+	touched, err := st.TouchSession(ctx, token)
+	if err != nil {
 		// Caller's logger isn't accessible from here; the auth
 		// HTTP handlers log when they call this and see an
 		// unexpected wrap, so we just continue.
 		_ = err
+	} else if w != nil && cookieRefreshDue(sess.CreatedAt, sess.LastUsedAt, touched.LastUsedAt) {
+		// 158-1: sign-in sets the cookie one time. Set it again with the
+		// new expiry, so the browser keeps it while the session is in use.
+		setSessionCookie(w, token, touched.ExpiresAt)
 	}
 
 	user, err := st.GetUserByID(ctx, sess.UserID)
@@ -278,6 +290,17 @@ func resolveGuestSession(ctx context.Context, st *store.Store, r *http.Request) 
 	}, nil
 }
 
+// cookieRefreshWindow is the length of one refresh window. ResolveSession
+// sets the session cookie again at most one time in each window.
+const cookieRefreshWindow = 24 * time.Hour
+
+// cookieRefreshDue reports whether a request at time used is the first
+// one in its cookieRefreshWindow. The windows start at created, the
+// sign-in time. prevUsed is the last_used_at value before this request.
+func cookieRefreshDue(created, prevUsed, used time.Time) bool {
+	return used.Sub(created)/cookieRefreshWindow > prevUsed.Sub(created)/cookieRefreshWindow
+}
+
 // RequireSession is a middleware-style wrapper. Resolves the session
 // from the request; on success calls next with the SessionUser
 // attached to the context; on failure writes a 401 JSON error and
@@ -292,7 +315,7 @@ func RequireSession(
 	next func(http.ResponseWriter, *http.Request, *SessionUser),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		su, err := ResolveSession(r.Context(), st, r)
+		su, err := ResolveSession(r.Context(), st, w, r)
 		if err != nil {
 			switch {
 			case errors.Is(err, ErrNoSession):
