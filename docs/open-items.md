@@ -637,14 +637,19 @@ is a history layer, and the sidebar and the sheet call the same handlers.
   image has a desktop dialog as its editor. The nick colour of a friend is in
   the friend-row menu of the sidebar.
 - **The 156 device checks are open.** The live probe used an iPhone 14 and a
-  Pixel 7 emulation with touch holds sent through CDP. Not tested on a real
+  Pixel 7 emulation with touch holds sent through CDP. The iOS Simulator now
+  covers the callout and the lift click (156-3) for the message sheet and
+  the row sheet. It does not cover the reactors sheet or the call sheet.
+  Not tested on a real
   iPhone (Safari) or a real Android phone (Chrome): a long press near the
   bottom opens the sheet, no accidental delete, a tap right after it opens
   does nothing, a hold on a reaction opens the reactors sheet, iOS shows no
-  text callout, and Android shows no second menu.
+  text callout, Android shows no second menu, a hold of about 1 s leaves the
+  sheet open, and a field in the row sheet takes typed text.
 - **The 135-8 device checks are open.** The live probe used a mouse long press
   with emulation. Not tested on a device: a finger long press on iOS and on
-  Android, and the iOS text-selection callout.
+  Android. The iOS Simulator covers the text-selection callout on the row
+  sheet (156-3). A real iPhone is still open.
 - **A tab that did not reload can still show the old drawer.** The update
   banner reloads it.
 - **The spec `test/e2e/mobile.spec.ts` is not executed.** Its header says why.

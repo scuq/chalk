@@ -19,6 +19,7 @@ The engineering-level history (which slice shipped what) lives in
 - The operator of your server now has a reports tab in the admin panel. It lists the reported messages, with the text of a message if the reporter shared it. A report links to the sender in the users list. The operator records how each report was resolved.
 
 ### Fixed
+- On a phone, if you hold a message a little longer, its menu no longer closes when you let go. The menu also no longer shows text-selection handles or the Copy and Translate bubble. The same is true for the menu of a conversation in the list.
 - Removing a friend did nothing, and the friend stayed. Now the friend is removed.
 - An administrator can now delete a user who has direct messages. Before, the delete failed and the user stayed. Now chalk deletes the direct messages of the user for both people. A channel that the user owned passes to another member. If no other member remains, chalk deletes the channel. Messages that the user sent in other channels stay. The other members now see the user leave, and a call shows the user leaving.
 

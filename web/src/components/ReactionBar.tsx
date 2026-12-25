@@ -20,6 +20,7 @@ import type { Message, ReactionSet } from "../state/types";
 import { aggregate, reactorList, reactorSummary, type ReactorList } from "../chat/reactions";
 import { clampMenuPosition } from "../chat/message-menu";
 import { LONG_PRESS_MS, pressWandered, sheetArmed } from "../chat/press";
+import { useLiftGuard } from "./useLiftGuard";
 
 // How long the pointer has to rest on a chip before the card opens. Short
 // enough to feel like an answer to pointing at it, long enough that sweeping
@@ -273,6 +274,8 @@ function ReactorsSheet({
   ownUserID?: string | null;
   onClose: () => void;
 }) {
+  // 156-3: Drop the click that ends the opening press, as in MessageSheet.
+  useLiftGuard();
   const openedAt = useRef(performance.now());
 
   useEffect(() => {

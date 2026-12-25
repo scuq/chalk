@@ -12,6 +12,7 @@ import { MAX_SHORT_NAME_LEN, shortNameLength } from "../chat/channel-names";
 import { withChannelRule } from "../notify/rules";
 import { useRulesConfig } from "../notify/rules-store";
 import { PrioritySelect } from "./PrioritySelect";
+import { useLiftGuard } from "./useLiftGuard";
 
 interface Props {
   channel: ChannelSummary;
@@ -28,6 +29,9 @@ interface Props {
 }
 
 export function PhoneRowSheet(p: Props) {
+  // 156-3: Drop the click that ends the opening long press. The sheet is at
+  // the list root, so the click does not pass through the row.
+  useLiftGuard();
   const ch = p.channel;
   const [rules, updateRules] = useRulesConfig();
   const [groupDraft, setGroupDraft] = useState(effectiveGroup(ch, p.overrides));

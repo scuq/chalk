@@ -12181,6 +12181,27 @@ body.chalk-resizing-y .chalk-composer-resizer {
     -webkit-touch-callout: none;
   }
 
+  /* 156-3: A long press opens a sheet, and about 600 ms into the press iOS
+     starts its own text selection. The message row is not selectable here,
+     so iOS selects the nearest text, which is in the sheet, and shows the
+     Copy / Look Up / Translate callout. .chalk-pcall-sheet is shared by the
+     message sheet, the reactors sheet, the list-row sheet, and the call
+     sheet. */
+  .chalk-pcall-sheet,
+  .chalk-msgsheet-backdrop,
+  .chalk-prow-backdrop {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* 156-3: On iOS a field under an ancestor with -webkit-user-select: none
+     takes no typed text. The list-row sheet has name and group fields. */
+  .chalk-pcall-sheet :is(input, textarea) {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
   /* Emoji are picked with a thumb here, not a cursor. The desktop sizes
      (29x24 quick-react buttons, 32px picker cells) are mouse-precision;
      give both a ~42px touch target instead. The quick row grows from

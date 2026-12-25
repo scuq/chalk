@@ -21,6 +21,7 @@ import {
   type MessageMenuItem,
 } from "../chat/message-menu";
 import { sheetArmed } from "../chat/press";
+import { useLiftGuard } from "./useLiftGuard";
 
 interface Props {
   items: MessageMenuItem[];
@@ -173,13 +174,16 @@ function MessagePopover({ items, when, x, y, onPick, onQuickReact, onClose }: Pr
 }
 
 // 156-1: The message menu as a bottom sheet for the phone layout. The sheet
-// never opens under the finger, so the flip of the popover cannot happen.
+// has no anchor at the press point, so the flip of the popover cannot happen.
 // Order: the time, the quick reactions, the common items, and then edit and
 // delete in an owner group. A tap on an item, a quick reaction, or the
 // backdrop does nothing until the sheet is armed (SHEET_ARM_MS after it
 // opened). This stops a slip right after the menu appears. Escape closes the
 // sheet. Scroll does not close it, because a sheet has no anchor row.
+// 156-3: When the finger lifts after the long press, iOS sends a click to the
+// element under it, often the backdrop. useLiftGuard drops that one click.
 function MessageSheet({ items, when, onPick, onQuickReact, onClose }: Props) {
+  useLiftGuard(); // 156-3: drop the lift click of the opening press
   // The time of opening, for the arming delay.
   const openedAt = useRef(performance.now());
   const armed = () => sheetArmed(openedAt.current, performance.now());

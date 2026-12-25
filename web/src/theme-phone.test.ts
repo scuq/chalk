@@ -1,4 +1,4 @@
-// 135-4, 137-5, 137-7, 146-2, and 147-1: the phone shell, the headers, and the list and chat
+// 135-4, 137-5, 137-7, 146-2, 147-1, and 156-3: the phone shell, the headers, and the list and chat
 // slide. These assertions read theme.css, index.html, and the components as
 // text, because the test suite has no layout engine.
 
@@ -152,4 +152,19 @@ test("the phone chat bar buttons have no box, and the feed sits 12px from the sc
   assert.match(last, /\.chalk-channel-search \{[^}]*min-width:\s*44px;[^}]*border-color:\s*transparent;/);
   // The shell pads 8px (s2) at each side, so the feed adds 4px.
   assert.match(css, /\n  \.chalk-messages \{\s*padding: 0 4px;\s*\}/);
+});
+
+// 156-3: The rule must sit in the touch block. Outside it, a mouse could not
+// select text in a sheet.
+test("on touch, a bottom sheet takes no text selection, and its fields still do", () => {
+  const at = css.indexOf(".chalk-pcall-sheet,\n  .chalk-msgsheet-backdrop,\n  .chalk-prow-backdrop {");
+  assert.ok(at >= 0, "no sheet selection rule");
+  const open = css.lastIndexOf("@media", at);
+  assert.ok(css.slice(open).startsWith("@media (hover: none) {"), "the sheet rule is not in the touch block");
+  const rule = css.slice(at, css.indexOf("}", at));
+  assert.match(rule, /-webkit-user-select:\s*none;/);
+  assert.match(rule, /-webkit-touch-callout:\s*none;/);
+  const fields = /\.chalk-pcall-sheet :is\(input, textarea\) \{([^}]*)\}/.exec(css);
+  assert.ok(fields, "no rule for fields in a sheet");
+  assert.match(fields[1], /-webkit-user-select:\s*text;/);
 });
