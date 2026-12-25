@@ -4,7 +4,7 @@ A plan for a separate chalk instance that the Apple reviewer signs in to.
 The instance has its own database and no TOTP step at password login.
 The design was written on 16 November 2026.
 
-**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built (2026-11-16, not committed). Slices 139-3 and 139-4 are not started.
+**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built (2026-11-16, not committed). Slice 139-4 is built (2026-12-25, not committed). Its manual steps are open. Create the demo users and the reviewer account. Paste the notes with the real credentials into App Store Connect, never into the repository. Slice 139-3 is not started.
 **Tag:** `#review` → `tools/where.sh -g review` (this file, the review-mode code in `internal/auth/`, and the migration).
 
 Decisions from the operator:
@@ -212,11 +212,19 @@ Not started.
 
 ### 139-4 paperwork and review notes
 
-Not started.
+**Built (2026-12-25, not committed).** The manual steps are open.
 
-- Close the open decision at 136-5 in `PHASE-136-IOS.md`.
-- Add the `docs/phase-log.md` index row. The `CHANGELOG.md` entry exists since 139-2.
-- Write the text for the App Store Connect review notes. It has the server address, the user name, the password, the three demo users, and the steps to start a call. It also tells the reviewer where to delete the account: **Profile**, **Security**, **Delete account** (slice 161-3). The deletion needs only the password.
+- The text of the review notes is in the section "Review notes (App Store Connect → App Review Information)" of [../app-store.md](../app-store.md). It has the server address, placeholders for the user name, the password, and the three demo users, and the steps to start a call.
+  It tells the reviewer where to delete the account: **Profile**, **security**, **delete account** (slice 161-3). The deletion needs only the password.
+  It also says not to use passkeys, and it gives the guideline 4.2 argument.
+- The open decision at 136-5 is closed. This phase answers it, and [PHASE-136-IOS.md](PHASE-136-IOS.md) has the correction ("Decided: Beta App Review sign-in").
+- The `docs/phase-log.md` index row is still to add. The `CHANGELOG.md` entry exists since 139-2.
+
+Open, manual:
+
+- Create the three demo users and the reviewer account on the review instance (see the manual checklist).
+- Decide if the reviewer gets a separate account for the deletion test. The notes have a line for it, and it can be deleted.
+- Paste the notes into App Store Connect with the real credentials. Never write the credentials in the repository.
 
 ## Manual checklist
 

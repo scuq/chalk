@@ -230,7 +230,7 @@ Setup:
 2. Compare the binary checksum with the value in the `Package.swift` of the package: `ffb1221be2138ecc6bc92300ae4f0157e18694d652db9921e4251992ea91a328`.
 3. Record in this file how `project.xcproj` stores the package. The record is in "Package storage" below.
 
-CAUTION: The framework links into release builds too. Do not send a build from this tree to TestFlight before the gate is decided.
+NOTE: The framework links into release builds too. Slice 140-9d decided the gate, and it shipped in v0.14.0. A build from this tree can go to TestFlight. The export statement for BoringSSL stays unconfirmed (see the export record in `docs/phases/PHASE-136-IOS.md`).
 
 CAUTION: The copy of `project.xcproj` on the Mac was older than the copy in the repository. It lacked the `chalkMac` target.
 If you copy the whole file back, you remove that target.

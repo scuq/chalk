@@ -508,6 +508,8 @@ full reasoning, threat model, and recovery design live in
 - [docs/wire-protocol.md](docs/wire-protocol.md) — the `chalk.v1` WebSocket protocol
 - [docs/threat-model.md](docs/threat-model.md) — the trust model, and what holds today
 - [docs/browser-support.md](docs/browser-support.md) — supported engines + minimum versions
+- [docs/privacy.md](docs/privacy.md) — the privacy policy of the iOS app and the web client
+- [docs/support.md](docs/support.md) — how to get help, recover an account, and delete it
 - [docs/deployment.md](docs/deployment.md) — running it in production with `chalkctl`
 - [docs/theming.md](docs/theming.md), [docs/notification-sounds.md](docs/notification-sounds.md) — client customization
 - [docs/phases/PHASE-31-AUTHV2.md](docs/phases/PHASE-31-AUTHV2.md) — the password + TOTP auth design, as built

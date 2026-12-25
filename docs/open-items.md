@@ -18,7 +18,7 @@ Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are bui
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slices 141-1 and 141-5 are built, and some device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
-Phase 139 is in progress. Slice 139-1 is built, and slices 139-2 to 139-4 are open.
+Phase 139 is in progress. Slices 139-1, 139-2, and 139-4 are built, and slice 139-3 is open. The manual steps are open.
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
 Phase 133 is built, with the voice room, and seven points of it are open.
@@ -522,7 +522,7 @@ The server part of phase 140 ships with v0.14.0. The iOS app build 0.14.0 (1) wa
 - Slice 140-9c is built: the report and the debug view of a native call now show the codec and the size of each stream, and the settings have a button to copy the call report, also on a phone. It passed a live run in an iPhone simulator with camera and blur, 96 Swift tests, and 2169 web tests. Its device run on an iPhone on 29 November 2026, on Wi-Fi, passed: H.264 both ways with VideoToolbox, the own camera at 720x1280 and 30 frames each second, the blur at 22 ms for each picture with the better mask, and a direct path of 9 ms. The copy button works. This closed the open checks on hardware decoding (140-6) and on the mask (140-7). Open: a report over mobile data and over a relay. The record is in the phase doc.
 - Slice 140-9d (the switch) shipped in v0.14.0. The two message handlers are in release builds. Only the probe of 140-1 and the log lines stay in DEBUG. The call handler has a new name, `chalkCalls`. The page of v0.13.1 knows `chalkCall` and would make a call with audio only and without a fallback. With the new name an old page makes web calls. The app has a list of licenses, which a link on the server selection screen shows. It passed 98 Swift tests on both simulators, 2169 web tests, and Debug and Release device builds. A Release build in an iPhone simulator passed ten camera toggles, a network cut of 8 s in the background (the call joined again and sound arrived), and the license screen. A Release build against a server built from v0.13.1 made a web call with video in the web call screen. Open: a Release build on a phone and on a physical iPad, a call through a relay, and an upload to TestFlight. The record is in the phase doc.
 
-## Phase 139 — review instance: IN PROGRESS, 139-1 and 139-2 built
+## Phase 139 — review instance: IN PROGRESS, 139-1, 139-2, and 139-4 built
 
 A second chalk instance that the Apple reviewer signs in to. Its password login
 has no TOTP step. Record in [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
@@ -537,8 +537,11 @@ has no TOTP step. Record in [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW
   run in tests. The `systemctl` and `podman` steps are not verified on a real
   host.
 - Slice 139-3 is open: `review snapshot` and `review reset`.
-- Slice 139-4 is open: the paperwork, the phase-log row, and the text of the
-  review notes. The changelog entry exists since 139-2.
+- Slice 139-4 is built (2026-12-25, not committed): the text of the review
+  notes is in `docs/app-store.md`. The phase-log row is still to add. The
+  changelog entry exists since 139-2. Open, manual: create the demo users and
+  the reviewer account, and paste the notes with the real credentials into App
+  Store Connect, never into the repository.
 - The operator does the manual steps in the phase doc after 139-3 ships. This
   includes the DNS record, the demo accounts, and the first real run of
   `chalkctl review`.
@@ -1150,8 +1153,8 @@ same space.
   uploads the registration again after each welcome). The rule that chalkd sends no push to a user
   with a device online stays per user, so an online desktop suppresses the push to the phone.
   While Xcode is attached, a swipe does not close the connection of the app, so the server keeps the
-  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Also open: 136-5c the GitHub release job, the Beta App Review sign-in decision (the reviewer needs a TOTP
-  code), and the device checks. The export compliance decision is made (2026-11-16, standard
+  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Also open: 136-5c the GitHub release job, the Beta App Review sign-in (phase 139 decided it: a review instance with
+  no TOTP step, with its manual steps open), and the device checks. The export compliance decision is made (2026-11-16, standard
   encryption). `ios/Info.plist` has no `ITSAppUsesNonExemptEncryption` key, because the first upload
   failed with it set to `true` and no code. Open owner steps: answer the
   encryption questions in App Store Connect for each build in line with the decision. Optional follow-up:
@@ -1162,6 +1165,20 @@ same space.
   longer than 7 days need it too. In the Home
   Screen web app the call still pauses in the background, and the call view
   says so. In the app the call continues, and the view does not say so.
+  Slice 136-7 is built (2026-12-25, not committed): the owner decided on
+  2026-12-25 to prepare an App Store release. The privacy manifest
+  (`ios/chalk/PrivacyInfo.xcprivacy`) and its test (`tools/ios_privacy_test.go`)
+  exist, and so do the privacy policy (`docs/privacy.md`), the support page
+  (`docs/support.md`), and the drafts for App Store Connect with the review
+  notes (`docs/app-store.md`). The reason codes of the manifest were not
+  checked against the page of Apple. Open: the screenshots, the entries in App
+  Store Connect, the owner's confirmation of the export statement for BoringSSL,
+  the upload of 0.16.0, a check that `aps-environment` of the archived app is
+  `production` (the entitlements file says `development`), and guideline 1.2.
+  chalk has no function to report content and no button to block a user, and
+  Apple can reject the app for this. Guideline 4.2 stays a risk. The privacy
+  label possibly needs an entry for the push token and the IP address of a
+  session.
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
   in progress. Slice 138-1 compiles on the Mac (Debug build of 29 November
   2026). Its stop conditions passed on 1 December 2026: items 1 to 5 of the

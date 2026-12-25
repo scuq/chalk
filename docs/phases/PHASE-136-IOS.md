@@ -4,15 +4,15 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25, not committed). The owner enters the material in App Store Connect, takes the screenshots, confirms the export statement, and uploads, and these steps are open.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
 
 - The owner has a Mac. The owner decided on 16 November 2026 to buy a paid Apple Developer account. The account is active, and the project has its team id. Slices 136-4a to 136-4c, parts 1 and 2 of 136-4d, and 136-5a need no account. Part 3 of 136-4d used it and ran on a real iPhone on 16 November 2026. Only 136-5b, 136-5c, and the production APNs key still need it.
-- The app is for the owner and the users of the owner's server. It is not a public App Store listing.
+- The app is for the owner and the users of the owner's server. It is not a public App Store listing. Superseded on 2026-12-25: the owner asked to prepare everything for an App Store release from TestFlight. See slice 136-7. The guideline 4.2 risk of a public listing stays (see "Rejected").
 - Push in the shell: chalkd gets a native APNs sender, and Apple sees only ciphertext (decision of 16 November 2026). See 136-4.
-- Distribution: TestFlight with a public link for the users of the owner's server (decision of 16 November 2026). See 136-5.
+- Distribution: TestFlight with a public link for the users of the owner's server (decision of 16 November 2026). See 136-5. The owner added the App Store on 2026-12-25 (see slice 136-7). TestFlight stays the way to test a build.
 
 ---
 
@@ -79,13 +79,14 @@ The app is a thin shell on the pattern of the desktop app (phase 104, [PHASE-104
   It splits the trust model, because today the home server serves the client.
 - A public App Store listing.
   Reports say that Apple often rejects an app that is only a web view (guideline 4.2).
+  Superseded on 2026-12-25: the owner decided to prepare an App Store release (slice 136-7). The risk stays. The native parts of the app are the argument against it, and they are in the review notes in [../app-store.md](../app-store.md). Apple can still reject the app under guideline 4.2.
 - Web-only tricks: picture-in-picture, a silent audio loop, and a wake lock.
   They are expected not to keep the microphone.
   Slice 136-1 does not test them.
 
 ## Slices
 
-Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are built. The other slices and parts are not started.
+Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are built. Slice 136-7 is built. The other slices and parts are not started or are open (see the table).
 
 | Slice | Content | Status |
 | --- | --- | --- |
@@ -102,6 +103,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-5b | The first upload to App Store Connect from the Mac of the owner. Needs the paid account. | first upload done. The internal TestFlight test is open. |
 | 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | not started |
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
+| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25, not committed. Open: the owner enters the material in App Store Connect, takes screenshots, confirms the export statement, and uploads. |
 
 ### 136-1 device test
 
@@ -1072,15 +1074,18 @@ Open steps for the owner. Each one is a check, not a legal claim:
 - The US export rules usually mean an annual self-classification report for mass-market encryption. Check what applies and when it is due.
 - Apple can ask about distribution in France. Check that question when it comes.
 
-#### Open decision: Beta App Review sign-in
+#### Decided: Beta App Review sign-in
 
 The reviewer of Beta App Review must sign in to the app, and chalk asks for a TOTP code at every login.
-These are the options:
+These were the options:
 
 - A review account on the server, with its TOTP secret in the review notes.
 - A separate review server.
 
-This decision blocks the external tester group. It does not block internal testing.
+Phase 139 decided this. A separate review instance signs in with the password alone, and the review notes carry no TOTP secret (see [PHASE-139-REVIEW.md](PHASE-139-REVIEW.md)).
+The first option is rejected there.
+The review notes text is in [../app-store.md](../app-store.md).
+The operator must set up the review instance (the manual checklist of phase 139) first. Then the external tester group and the App Store submission can use it.
 
 #### Version of the app
 
@@ -1088,14 +1093,14 @@ The owner decided on 16 November 2026 that a native app carries the chalk versio
 This breaks the rule of one version number in the repository.
 The same rule applies to the native macOS app of phase 138 and to a possible Android app.
 
-- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` is `0.12.5`. The app and the extension must have the same version, or Apple warns.
+- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.14.1 on 2026-12-25. `tools/ios-version.sh` sets the next version. The app and the extension must have the same version, or Apple warns.
 - The target `chalkTests` stays at `1.0`, because it never ships.
 - The owner runs `tools/ios-version.sh` before each upload to Apple. It sets the version to the current chalk release (phase 144-4).
 - The app does not need a new version for each chalk release, because it only loads the web client from the server. A server update never needs a new app build.
 - The app version records the chalk release at which the shell was built.
 - `CURRENT_PROJECT_VERSION` is the build number. It starts at 1. Apple requires it to rise for each upload of the same version. It can restart at 1 for a new version.
-- A Release build shows `CFBundleShortVersionString` 0.12.5 and `CFBundleVersion` 1 for the app and for the extension.
-- The version must also rise from upload to upload. Nothing was uploaded before, so 0.12.5 is a valid start.
+- A Release build shows `CFBundleShortVersionString` and `CFBundleVersion` for the app and for the extension. The values are the two settings in the project file.
+- The version must also rise from upload to upload. At the first upload, 0.12.5 was a valid start.
 
 Rejected: stamp the version at archive time from the git tag with a script.
 This keeps the rule of one version number.
@@ -1107,6 +1112,7 @@ The script `tools/ios-version.sh` is not this: the owner runs it before the arch
 Needs the paid account.
 The first upload of version 0.12.5 succeeded on 16 November 2026, after the fix in "First upload failure".
 TestFlight processing of the build and the internal test are not done.
+The project is at 0.14.1 since then. The upload of 0.16.0 is open (see slice 136-7).
 
 The steps of the owner:
 
@@ -1158,6 +1164,52 @@ The pages are old, so check each fact in App Store Connect.
 - An app has up to 10,000 external testers.
 - A build stays available for 90 days.
 - Only the first build of an external group needs review. Later builds "may not require a full review".
+
+### 136-7 App Store submission preparation
+
+Built on 2026-12-25, not committed.
+The owner decided on 2026-12-25 to prepare an App Store release from TestFlight.
+This replaces the decision that the app is not a public listing (see "Decisions from the owner" and "Rejected").
+The slice has words and one test as its output. It changes no app code.
+
+What was built:
+
+- `ios/chalk/PrivacyInfo.xcprivacy`, the privacy manifest of the app target.
+  The `chalk` folder joins the target as a whole in `project.xcproj`, so the file is a bundle resource.
+  - `NSPrivacyTracking` is false, and no tracking domain is listed.
+  - The collected data types are Email Address, Name, and User ID. Each one is linked to the user, is not used for tracking, and has the purpose App Functionality.
+  - Required-reason API `UserDefaults`, reason `CA92.1`: the server list and the settings (`ios/Shared/SettingsStore.swift`, `ios/Shared/AppModel.swift`, `ios/Shared/ServerList.swift`).
+  - Required-reason API System Boot Time, reason `35F9.1`: `ProcessInfo.systemUptime` for timing in `ios/chalk/ChalkWebView.swift` and in the call engine under `ios/chalk/Call/`.
+  - The push extension (`ios/chalkPush`) uses no required-reason API, so it has no manifest.
+- `tools/ios_privacy_test.go`.
+  `TestPrivacyManifestDeclaresEveryRequiredReasonAPI` scans the Swift sources of the app target (`ios/chalk`, `ios/Shared`, `ios/PushShared`) for the five categories of required-reason APIs.
+  It fails in two cases. The code uses a category that the manifest does not declare, or the manifest declares a category that the code does not use.
+  It also checks that tracking is false and that the three data types are declared.
+  `TestPushExtensionUsesNoRequiredReasonAPI` fails if `ios/chalkPush` or `ios/PushShared` starts to use one. The extension then needs its own manifest.
+- [../privacy.md](../privacy.md), the privacy policy.
+- [../support.md](../support.md), the support page.
+- [../app-store.md](../app-store.md), the material for App Store Connect, with the review notes of slice 139-4.
+
+Decisions:
+
+- The manifest declares the three data types, although the app sends data only to the server that the user chooses.
+  The owner runs servers (the production host and the review instance), so for their users the developer is the operator.
+  Message bodies, attachments, and profile pictures are end-to-end encrypted (avatars: migration 0060). The server cannot read them, so they are not collected in the sense of Apple.
+  The owner chose to declare more and not less.
+- The privacy policy and the support page are Markdown files in this repository, shown on GitHub. Rejected: a separate web site.
+
+Not verified:
+
+- The reason codes `CA92.1` and `35F9.1` come from secondary sources: the documentation of .NET MAUI, of Bugsnag, of Usercentrics, and of Expo. They were not checked against the page of Apple.
+- Whether the push token and the IP address of a session need an entry in the privacy label (see `docs/app-store.md`).
+
+Open:
+
+- The owner enters the material in App Store Connect and takes the screenshots.
+- The owner confirms the export statement for BoringSSL (see "Export compliance").
+- The owner uploads version 0.16.0 with `tools/ios-version.sh`, and checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
+- Guideline 1.2: chalk has no function to report content and no button to block a user. This is an open risk (see `docs/app-store.md`).
+- Guideline 4.2 stays a risk.
 
 ## Threat model draft
 
