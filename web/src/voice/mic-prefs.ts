@@ -56,13 +56,15 @@ export interface MicPrefs {
   keyDeafen: string;
 
   /**
-   * 159-3: "someone in the call sits next to me". If true, in "vad" mode the
-   * marks rise by 10 dB while a remote peer speaks, so the voice of a
-   * neighbor does not open this gate. It also adds 120 ms to the send path.
+   * 159-4: the account user ids of the people who sit next to you. In "vad"
+   * mode the marks rise by 10 dB while one of them is in the call and speaks,
+   * so their voice does not open this gate. While one of them is in the call,
+   * the send path also has a delay of 120 ms. An id is a user id, not a peer
+   * key, so the link still matches when the person uses a new browser.
    * Local-only, like deviceId: it describes where this machine sits, not how
-   * the account sounds.
+   * the account sounds. A list has at most [MAX_ROOM_LINKS] ids.
    */
-  roomGuard: boolean;
+  roomLinks: string[];
 }
 
 const STORAGE_KEY = "chalk.mic.v1";
@@ -104,7 +106,7 @@ const MAX_KEY_LEN = 32;
 // The first defaults, 0.2 and 0.08, put the speech mark at the top of a normal
 // voice (0.05 to 0.2 RMS, see meter-scale.ts). With automatic gain control off
 // and gain 1, a quiet headset never reached it, and "when i speak" never
-// opened. The room guard (159-3) is off by default.
+// opened. The room links (159-4) are empty by default.
 export const DEFAULT_MIC_PREFS: MicPrefs = {
   deviceId: "",
   deviceLabel: "",
@@ -119,7 +121,7 @@ export const DEFAULT_MIC_PREFS: MicPrefs = {
   keyTalk: "",
   keyMute: "",
   keyDeafen: "",
-  roomGuard: false,
+  roomLinks: [],
 };
 
 /**
@@ -139,6 +141,26 @@ function boolOr(v: unknown, fallback: boolean): boolean {
 function numOr(v: unknown, fallback: number, min: number, max: number): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+/** 159-4: the maximum number of people in [MicPrefs.roomLinks]. */
+export const MAX_ROOM_LINKS = 8;
+const MAX_LINK_LEN = 64;
+
+/**
+ * 159-4: linksOr returns the ids in v that are valid links. It keeps only
+ * non-empty strings of 64 characters or fewer, removes duplicates, and stops
+ * at [MAX_ROOM_LINKS]. If v is not an array, it returns an empty list.
+ */
+function linksOr(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const id of v) {
+    if (typeof id !== "string" || id === "" || id.length > MAX_LINK_LEN || out.includes(id)) continue;
+    out.push(id);
+    if (out.length === MAX_ROOM_LINKS) break;
+  }
+  return out;
 }
 
 function keyOr(v: unknown, fallback: string): string {
@@ -179,7 +201,7 @@ export function normalizeMicPrefs(raw: unknown): MicPrefs {
     keyTalk: keyOr(o.keyTalk, DEFAULT_MIC_PREFS.keyTalk),
     keyMute: keyOr(o.keyMute, DEFAULT_MIC_PREFS.keyMute),
     keyDeafen: keyOr(o.keyDeafen, DEFAULT_MIC_PREFS.keyDeafen),
-    roomGuard: boolOr(o.roomGuard, DEFAULT_MIC_PREFS.roomGuard),
+    roomLinks: linksOr(o.roomLinks),
   };
 }
 
@@ -228,13 +250,13 @@ export function gateConfig(prefs: MicPrefs): GateConfig {
 /**
  * SyncedMicPrefs (44-4): the fields that follow the account. Everything except
  * the device choice (id + label), which is meaningless on another machine, and
- * roomGuard (159-3), which describes where this machine sits.
+ * roomLinks (159-4), which describes who sits next to this machine.
  */
-export type SyncedMicPrefs = Omit<MicPrefs, "deviceId" | "deviceLabel" | "roomGuard">;
+export type SyncedMicPrefs = Omit<MicPrefs, "deviceId" | "deviceLabel" | "roomLinks">;
 
 /** syncedMicPrefs extracts the account-scoped half, for sending to the server. */
 export function syncedMicPrefs(prefs: MicPrefs): SyncedMicPrefs {
-  const { deviceId: _local, deviceLabel: _label, roomGuard: _room, ...synced } = prefs;
+  const { deviceId: _local, deviceLabel: _label, roomLinks: _room, ...synced } = prefs;
   return synced;
 }
 
@@ -335,12 +357,12 @@ export function applyRemoteMicPrefs(remote: Partial<SyncedMicPrefs>): void {
   const current = loadMicPrefs();
   // The device choice is stripped rather than defaulted: a remote object that
   // somehow carries one must not move this machine's microphone. The same
-  // holds for roomGuard (159-3): the room of this machine is not the room of
+  // holds for roomLinks (159-4): the room of this machine is not the room of
   // another device.
   const {
     deviceId: _ignored,
     deviceLabel: _ignoredLabel,
-    roomGuard: _ignoredRoom,
+    roomLinks: _ignoredRoom,
     ...rest
   } = remote as Partial<MicPrefs>;
   const next = normalizeMicPrefs({ ...current, ...rest });

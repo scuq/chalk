@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- The option "someone in the call sits next to me" is now **sits next to me** in the microphone settings. You link the people who sit in the same room as you. The option switches on by itself while one of them is in your voice room. Only the voice of a linked person raises the level that your microphone needs to open. The voices of other people in the call do not. If you turned the old option on in v0.15.12, link the person once. The old setting does not carry over.
+
 ## v0.15.12 — 25 December 2026 — Voice activation that opens, auto tune, and longer sign-ins
 
 ### Added

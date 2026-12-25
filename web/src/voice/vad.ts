@@ -106,9 +106,9 @@ export const ROOM_GUARD_FACTOR = 3.16;
 
 /**
  * guardedGate returns the gate configuration to use for this tick, for the
- * "someone in the call sits next to me" option (159-3).
+ * room guard (159-3) for the people that the user linked (159-4).
  *
- * If the mode is "vad" and remoteSpeaking is true, it returns a copy of cfg
+ * If the mode is "vad" and remoteSpeaking is true (a linked person speaks), it returns a copy of cfg
  * with vadOpen and vadClose multiplied by [ROOM_GUARD_FACTOR]. vadOpen stops
  * at 1, and vadClose is never above vadOpen. In all other cases it returns cfg
  * unchanged.

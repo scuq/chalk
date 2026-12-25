@@ -16,8 +16,16 @@
 // guessing where that fell on another -- and the meter's linear scale had the
 // whole useful range squeezed into its left tenth (see meter-scale.ts).
 
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { MAX_GAIN, MAX_HOLD_MS, MIN_GAIN, useMicPrefs, type MicPrefs } from "../voice/mic-prefs";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  MAX_GAIN,
+  MAX_HOLD_MS,
+  MAX_ROOM_LINKS,
+  MIN_GAIN,
+  useMicPrefs,
+  type MicPrefs,
+} from "../voice/mic-prefs";
+import { useDisplayNames } from "../auth/display-names";
 import { MicChain } from "../voice/mic-chain";
 import { resolveDeviceId } from "../voice/device-resolve";
 import { markedLabel, roleMarks, windowsDefaultHint, type AudioRoles } from "../voice/desktop-audio";
@@ -505,6 +513,93 @@ function MicMeter({
 }
 
 /**
+ * RoomLinks (159-4) shows the people who sit next to you, in "vad" mode. It
+ * lists the linked people with an unlink button, and marks those who are in
+ * the current call. It lists the other people in the call with a link button,
+ * which is unavailable at [MAX_ROOM_LINKS]. If both lists are empty, it shows
+ * a hint. A person who is not in the directory shows a placeholder name.
+ */
+function RoomLinks({
+  links,
+  setLinks,
+}: {
+  links: string[];
+  setLinks: (links: string[]) => void;
+}) {
+  const [inCall, setInCall] = useState<string[]>(() => callUserIDs());
+  useEffect(() => voiceSession.subscribe(() => setInCall(callUserIDs())), []);
+  const wanted = useMemo(() => new Set([...links, ...inCall]), [links, inCall]);
+  const names = useDisplayNames(wanted.size > 0, wanted);
+  const nameOf = (id: string) => names[id] || "someone you no longer share a channel with";
+  const others = inCall.filter((id) => !links.includes(id));
+  const full = links.length >= MAX_ROOM_LINKS;
+
+  return (
+    <div class="chalk-profile-field" data-testid="mic-room-links">
+      <span class="chalk-profile-label">
+        sits next to me
+        <span class="chalk-profile-desc">
+          link a person who sits in the same room as you, like a housemate. while they are in your
+          voice room and talk, your mic needs a louder voice to open, so their voice does not leak in
+          through your microphone. link each other on both machines. while a linked person is in the
+          room, what you send has a short delay. this machine only.
+        </span>
+      </span>
+      {links.length > 0 && (
+        <ul class="chalk-profile-room-links">
+          {links.map((id) => (
+            <li key={id} data-testid="mic-room-link">
+              <span>{nameOf(id)}</span>
+              {inCall.includes(id) && <span class="chalk-profile-theme-desc"> (in this call)</span>}{" "}
+              <button
+                type="button"
+                class="chalk-profile-sound-preview"
+                onClick={() => setLinks(links.filter((l) => l !== id))}
+                aria-label={`unlink ${nameOf(id)}`}
+                data-testid="mic-room-unlink"
+              >
+                unlink
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul class="chalk-profile-room-links">
+          {others.map((id) => (
+            <li key={id} data-testid="mic-room-candidate">
+              <span>{nameOf(id)}</span>{" "}
+              <button
+                type="button"
+                class="chalk-profile-sound-preview"
+                disabled={full}
+                onClick={() => setLinks([...links, id])}
+                aria-label={`link ${nameOf(id)}`}
+                data-testid="mic-room-link-add"
+              >
+                link
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {links.length === 0 && others.length === 0 && (
+        <p class="chalk-profile-hint">join a voice room together with that person to link them here.</p>
+      )}
+    </div>
+  );
+}
+
+/** 159-4: callUserIDs returns the sorted user ids of the people in the current call. */
+function callUserIDs(): string[] {
+  const s = voiceSession.snap();
+  if (s.phase === "idle") return [];
+  const ids = new Set<string>();
+  for (const t of Object.values(s.tiles)) ids.add(t.userID);
+  return [...ids].sort();
+}
+
+/**
  * DeviceSelect: one "which of these do I use" dropdown.
  *
  * 44-9: hidden when the machine has nothing to choose between, unless a device
@@ -900,24 +995,7 @@ export function MicSettings({ tab, voicePrefs, onVoicePrefsChange }: MicSettings
           )}
 
           {mic.mode === "vad" && (
-            <div class="chalk-profile-field">
-              <label class="chalk-profile-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={mic.roomGuard}
-                  onChange={(e) => setMic({ roomGuard: (e.target as HTMLInputElement).checked })}
-                  data-testid="mic-room-guard"
-                />
-                <span>
-                  someone in the call sits next to me
-                  <span class="chalk-profile-desc">
-                    while another person in the call talks, your mic needs a louder voice to open, so
-                    their voice does not leak in through your microphone. works best when both of you
-                    turn it on. adds a short delay to what you send. this machine only.
-                  </span>
-                </span>
-              </label>
-            </div>
+            <RoomLinks links={mic.roomLinks} setLinks={(roomLinks) => setMic({ roomLinks })} />
           )}
 
           {(mic.mode === "vad" || mic.mode === "ptt") && (

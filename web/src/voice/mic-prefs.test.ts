@@ -14,6 +14,7 @@ import {
   LEGACY_VAD_OPEN,
   MAX_GAIN,
   MAX_HOLD_MS,
+  MAX_ROOM_LINKS,
   MIN_GAIN,
   micConstraints,
   needsRecapture,
@@ -37,7 +38,7 @@ test("normalize keeps a valid pref untouched", () => {
     keyTalk: "KeyV",
     keyMute: "KeyM",
     keyDeafen: "KeyD",
-    roomGuard: true,
+    roomLinks: ["user-bob"],
   };
   assert.deepEqual(normalizeMicPrefs(prefs), prefs);
 });
@@ -219,12 +220,12 @@ test("the synced half carries every tuning field but not the device", () => {
   });
   assert.equal("deviceId" in synced, false, "the device never leaves this machine");
   assert.equal("deviceLabel" in synced, false, "63-3: nor does its label");
-  assert.equal("roomGuard" in synced, false, "159-3: who sits next to you is a fact about this desk");
+  assert.equal("roomLinks" in synced, false, "159-4: who sits next to you is a fact about this desk");
   assert.equal(synced.gain, 1.6);
   // Every other field of MicPrefs is expected to sync; a new one added without
   // a decision about it should fail here rather than silently stay local.
   const expected = Object.keys(DEFAULT_MIC_PREFS)
-    .filter((k) => k !== "deviceId" && k !== "deviceLabel" && k !== "roomGuard")
+    .filter((k) => k !== "deviceId" && k !== "deviceLabel" && k !== "roomLinks")
     .sort();
   assert.deepEqual(Object.keys(synced).sort(), expected);
 });
@@ -237,11 +238,26 @@ test("comparing the synced half ignores the device", () => {
   assert.equal(sameSyncedMicPrefs(a, { ...a, mode: "ptt" }), false);
 });
 
-test("the room guard is off unless turned on, and takes only a boolean", () => {
-  assert.equal(normalizeMicPrefs({}).roomGuard, false);
-  assert.equal(normalizeMicPrefs({ roomGuard: true }).roomGuard, true);
-  assert.equal(normalizeMicPrefs({ roomGuard: 1 }).roomGuard, false);
+test("nobody is linked unless chosen, and the link list takes only clean ids", () => {
+  assert.deepEqual(normalizeMicPrefs({}).roomLinks, []);
+  assert.deepEqual(normalizeMicPrefs({ roomLinks: "bob" }).roomLinks, []);
+  assert.deepEqual(
+    normalizeMicPrefs({ roomLinks: ["bob", "", 7, "bob", "x".repeat(65), "carol"] }).roomLinks,
+    ["bob", "carol"],
+    "duplicates, empties, non-strings and absurd ids are dropped",
+  );
+  const many = Array.from({ length: 20 }, (_, i) => `u${i}`);
+  assert.equal(normalizeMicPrefs({ roomLinks: many }).roomLinks.length, MAX_ROOM_LINKS);
+});
+
+test("the 159-3 checkbox is dropped, not turned into a link", () => {
+  const p = normalizeMicPrefs({ roomGuard: true });
+  assert.equal("roomGuard" in p, false);
+  assert.deepEqual(p.roomLinks, []);
+});
+
+test("links never upload and never force a recapture", () => {
   const a = DEFAULT_MIC_PREFS;
-  assert.equal(sameSyncedMicPrefs(a, { ...a, roomGuard: true }), true, "never uploaded");
-  assert.equal(needsRecapture(a, { ...a, roomGuard: true }), false);
+  assert.equal(sameSyncedMicPrefs(a, { ...a, roomLinks: ["bob"] }), true);
+  assert.equal(needsRecapture(a, { ...a, roomLinks: ["bob"] }), false);
 });

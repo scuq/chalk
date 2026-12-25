@@ -12,8 +12,9 @@
 export const SPEAKING_POLL_MS = 250;
 
 /**
- * 159-3: the poll cadence while the room guard is on. It is shorter than
- * [SPEAKING_POLL_MS] so that the guard reacts sooner to a remote voice.
+ * 159-3: the poll cadence while at least one person is linked (159-4). It is
+ * shorter than [SPEAKING_POLL_MS] so that the guard reacts sooner to the
+ * voice of a linked person.
  */
 export const ROOM_GUARD_POLL_MS = 50;
 
@@ -43,4 +44,36 @@ export class SpeakingTracker {
     }
     return out.sort();
   }
+}
+
+/**
+ * 159-4: A RoomGuardState is the result of [roomGuardState] for one poll tick.
+ * Active reports whether a linked person is in the call. LinkedSpeaking
+ * reports whether one of those people speaks now.
+ */
+export interface RoomGuardState {
+  active: boolean;
+  linkedSpeaking: boolean;
+}
+
+/**
+ * 159-4: roomGuardState returns the room guard state for one poll tick.
+ * A peer is linked if its userID is in links. Active is true if at least one
+ * peer is linked. LinkedSpeaking is true if the key of a linked peer is in
+ * speakingKeys. If links is empty, both are false.
+ */
+export function roomGuardState(
+  peers: Iterable<{ key: string; userID: string }>,
+  speakingKeys: readonly string[],
+  links: readonly string[],
+): RoomGuardState {
+  if (links.length === 0) return { active: false, linkedSpeaking: false };
+  let active = false;
+  let linkedSpeaking = false;
+  for (const p of peers) {
+    if (!links.includes(p.userID)) continue;
+    active = true;
+    if (speakingKeys.includes(p.key)) linkedSpeaking = true;
+  }
+  return { active, linkedSpeaking };
 }

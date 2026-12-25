@@ -9,7 +9,7 @@ Latest release: **v0.15.12** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 159 is built, with all three slices. The manual checks are open. See "Phase 159" below.
+Phase 159 is built, with all four slices. 159-4 is not yet released. The manual checks are open. See "Phase 159" below.
 Phase 158 is built, with slice 158-1. The browser and app checks are open. Slice 158-2 is planned. See "Phase 158" below.
 Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
 Phase 150 is built. The phone check is open.
@@ -27,14 +27,20 @@ Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
 
-## Phase 159 — mictune: built, 159-1 to 159-3, with open checks
+## Phase 159 — mictune: built, 159-1 to 159-4, with open checks
 
 "when i speak" opens for a quiet microphone, auto tune places the marks, and
-the room guard keeps a neighbor out of the gate. Record in
+the room guard keeps the voice of a linked person out of the gate. 159-1 to
+159-3 ship in v0.15.12. 159-4 is not yet released. Record in
 [phases/PHASE-159-MICTUNE.md](phases/PHASE-159-MICTUNE.md).
 
 - The manual checks are open: the gate in a call, auto tune, two machines in
-  one room, and a retest by the Windows user who reported the problem.
+  one room, a third person who talks far away, and a retest by the Windows user who reported the problem.
+- A link is one-sided. Each person must link the other on their own machine.
+- A person can be linked only from the settings dialog. The call panel has no
+  link action on a tile.
+- A user of v0.15.12 who turned the old checkbox on must link the person once.
+  The old setting is dropped and not converted.
 - The iOS native engine has no room guard. It could send a scaled gate through
   `sendGate`.
 - The factor (3.16) and the look-ahead (120 ms) are constants, not tuned on real
