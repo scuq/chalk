@@ -166,7 +166,7 @@ half, with `steps(1, end)` and no fade (131-8). The word does not blink. It says
 not. The count badge at the end of the row stays and gives the number.
 The indicator keeps its red on the active row. If the user sets
 `prefers-reduced-motion: reduce`, the dot does not blink.
-Phase 157 changed this: the dot blinks only for five minutes, unless the user sets a pref
+Phase 157 changed this: the dot blinks only for one minute, unless the user sets a pref
 (see [PHASE-157-LIVEDOT.md](PHASE-157-LIVEDOT.md)).
 An empty room keeps the speaker glyph.
 The glyph box grew to hold the word, so a voice row with people in it is a few

@@ -7961,7 +7961,7 @@ body.chalk-resizing-y .chalk-composer-resizer {
     animation: none;
   }
 }
-/* 157-1: The dot does not blink. The app sets this class five minutes after
+/* 157-1: The dot does not blink. The app sets this class one minute after
    it sees the room become occupied. */
 .chalk-rec-dot--still {
   animation: none;
@@ -11409,7 +11409,7 @@ body.chalk-resizing-y .chalk-composer-resizer {
   }
 
   /* 147-3: the live dot of the voice tab. It wraps the .chalk-rec-dot of the
-     131 live indicator, so it blinks the same way, holds still after five minutes
+     131 live indicator, so it blinks the same way, holds still after one minute
      (157-1), and stays on under prefers-reduced-motion. The dot is 6px instead of 8px. */
   .chalk-zucker-tab-live {
     display: inline-flex;

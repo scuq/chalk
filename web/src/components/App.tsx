@@ -4381,7 +4381,7 @@ export function App() {
       liveBlinkForever,
     },
   ] = useDisplayPrefs();
-  // 157-1: The live dots blink for five minutes after this client sees a room
+  // 157-1: The live dots blink for one minute after this client sees a room
   // become occupied. Then they hold still, unless the device pref keeps them
   // blinking. `anyLiveBlinking` drives the one dot of the phone voice tab.
   const liveBlinkingFor = useLiveBlinking(state.voiceRosters, liveBlinkForever);

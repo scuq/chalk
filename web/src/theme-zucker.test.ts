@@ -273,7 +273,7 @@ test("the voice tab sits after chats, shows only with a voice room, and carries 
   assert.match(bar, /\{voiceRows\.length > 0 && \(\s*<button[\s\S]*?data-testid="zucker-tab-voice"/);
   // The dot reuses the live indicator, so it blinks as the desktop one does and
   // stays on under reduced motion.
-  // 157-1: After five minutes the dot takes the still class.
+  // 157-1: After one minute the dot takes the still class.
   assert.match(
     bar,
     /<span class="chalk-zucker-tab-live"[^>]*>\s*<span class=\{voiceLiveBlinking \? "chalk-rec-dot" : "chalk-rec-dot chalk-rec-dot--still"\} \/>/,

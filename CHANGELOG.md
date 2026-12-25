@@ -23,7 +23,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ### Changed
 - You now stay signed in while you use chalk, for up to one year from your sign-in. Before, a browser signed you out 30 days after sign-in, even when you used chalk every day. A device that you do not use for 30 days still signs you out. Every sign-in still needs your password and a code from your authenticator.
-- The red LIVE dot of a voice room now blinks for five minutes after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the five minutes start again.
+- The red LIVE dot of a voice room now blinks for one minute after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the minute starts again.
 
 ### Fixed
 - The transmit mode "when i speak" never opened the microphone for some users. The default marks were too high for a quiet microphone, so only "always on" worked. The default marks are now lower. If you never moved the marks, chalk uses the new default.

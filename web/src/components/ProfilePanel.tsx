@@ -966,7 +966,7 @@ export function ProfilePanel({
               </div>
 
               {/* 157-1: Per-device. On keeps the live dot of a voice room blinking
-                  after five minutes. */}
+                  after one minute. */}
               <div class="chalk-profile-field">
                 <label class="chalk-profile-checkbox-label">
                   <input
@@ -980,8 +980,8 @@ export function ProfilePanel({
                   <span>keep the live dot blinking</span>
                 </label>
                 <p class="chalk-profile-hint">
-                  off by default. the red dot of a voice room blinks for five
-                  minutes, then stays on. if your system asks for reduced
+                  off by default. the red dot of a voice room blinks for one
+                  minute, then stays on. if your system asks for reduced
                   motion, the dot never blinks.
                 </p>
               </div>

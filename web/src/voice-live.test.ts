@@ -1,4 +1,4 @@
-// 157-1: Tests for the five-minute blink clock of the voice LIVE dot.
+// 157-1: Tests for the one-minute blink clock of the voice LIVE dot.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -31,10 +31,10 @@ test("a room missing from the roster map drops its clock", () => {
   assert.deepEqual(nextLiveSince(s1, { a: [p("u1")] }, 2000), { a: 1000 });
 });
 
-test("the dot blinks for five minutes, then holds still", () => {
+test("the dot blinks for one minute, then holds still", () => {
   assert.equal(liveBlinking(0, LIVE_BLINK_MS - 1, false), true);
   assert.equal(liveBlinking(0, LIVE_BLINK_MS, false), false);
-  assert.equal(LIVE_BLINK_MS, 5 * 60_000);
+  assert.equal(LIVE_BLINK_MS, 60_000);
 });
 
 test("the keep-blinking pref overrides the clock", () => {

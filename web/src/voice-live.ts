@@ -1,4 +1,4 @@
-// 157-1: The LIVE dot of a voice room blinks for five minutes after this
+// 157-1: The LIVE dot of a voice room blinks for one minute after this
 // client sees the room become occupied. Then it holds still, unless the
 // device pref `liveBlinkForever` is on. The clock runs in this client only.
 // A reload or a reconnect restarts it. A room that empties and fills again
@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
 /** LIVE_BLINK_MS is the time in milliseconds that a live dot blinks. */
-export const LIVE_BLINK_MS = 5 * 60_000;
+export const LIVE_BLINK_MS = 60_000;
 
 /** Channel id -> epoch ms at which this client first saw the room occupied. */
 export type LiveSince = Record<string, number>;
