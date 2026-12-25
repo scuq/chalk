@@ -20,7 +20,8 @@ export type MessageMenuItem =
   | { kind: "copy" }
   | { kind: "remind"; label: string } // 87-3: opens the reminder modal, label from the opts
   | { kind: "edit" }
-  | { kind: "delete"; label: string };
+  | { kind: "delete"; label: string }
+  | { kind: "report" }; // 162-2: opens the report dialog
 
 export interface MessageMenuOpts {
   deleted: boolean;
@@ -42,6 +43,9 @@ export interface MessageMenuOpts {
   canDelete: boolean;
   /** Democratic channels call it "propose deletion" -- see deletepolicy.ts. */
   deleteLabel?: string;
+  /** 162-2: the report item. Absent means not offered. The caller offers it
+   *  for a message that the viewer did not send. */
+  canReport?: boolean;
 }
 
 /** The menu's items, in display order. Empty means there is nothing to
@@ -62,6 +66,8 @@ export function buildMessageMenu(opts: MessageMenuOpts): MessageMenuItem[] {
   if (opts.canRemind) items.push({ kind: "remind", label: opts.remindLabel ?? "remind me..." });
   if (opts.canEdit) items.push({ kind: "edit" });
   if (opts.canDelete) items.push({ kind: "delete", label: opts.deleteLabel ?? "delete" });
+  // 162-2: last, below delete.
+  if (opts.canReport) items.push({ kind: "report" });
   return items;
 }
 

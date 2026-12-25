@@ -44,6 +44,7 @@ const LABELS: Record<MessageMenuItem["kind"], string> = {
   remind: "remind me...", // 87-3: unused, the menu shows item.label. The Record needs every kind
   edit: "edit",
   delete: "delete",
+  report: "report...",
 };
 
 // 156-1: MessageMenu shows MessageSheet when the sheet prop is set. In all
@@ -104,10 +105,12 @@ function MessagePopover({ items, when, x, y, onPick, onQuickReact, onClose }: Pr
 
   if (items.length === 0) return null;
 
-  // Edit and delete are about owning or moderating a message rather than
-  // taking part in the conversation, and delete is irreversible -- so they
-  // sit below a rule, away from the items the pointer lands on first.
-  const ownerKinds = new Set(["edit", "delete"]);
+  // Edit, delete, and report are not about taking part in the conversation.
+  // Edit and delete are about owning or moderating a message, and delete is
+  // irreversible. Report goes to the operator, and it sends the name of the
+  // reporter. All three sit below a rule, away from the items the pointer
+  // lands on first.
+  const ownerKinds = new Set(["edit", "delete", "report"]);
   const common = items.filter((i) => !ownerKinds.has(i.kind));
   const owner = items.filter((i) => ownerKinds.has(i.kind));
 
@@ -193,7 +196,7 @@ function MessageSheet({ items, when, onPick, onQuickReact, onClose }: Props) {
 
   if (items.length === 0) return null;
 
-  const ownerKinds = new Set(["edit", "delete"]);
+  const ownerKinds = new Set(["edit", "delete", "report"]);
   const common = items.filter((i) => !ownerKinds.has(i.kind));
   const owner = items.filter((i) => ownerKinds.has(i.kind));
 

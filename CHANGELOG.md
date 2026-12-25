@@ -13,6 +13,7 @@ The engineering-level history (which slice shipped what) lives in
 ## Unreleased
 
 ### Added
+- You can now report a message to the operator of your server. Open the menu of a message that someone else sent, and select report. Choose a reason, add a note if you want, and choose if you share the text of the message. The server cannot read the message, so the operator sees the text only if you share it. Attachments are never shared.
 - You can now delete your account yourself. Open your profile, select security, and select delete account. Type your user name, and then give your password and a two-factor code. Your direct messages are deleted for both people. A channel that you own passes to another member. Your messages in other channels stay, shown without your name. This device forgets your keys.
 
 ### Fixed

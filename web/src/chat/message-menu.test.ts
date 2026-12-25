@@ -145,3 +145,17 @@ test("a pointer at the origin never yields a negative offset", () => {
   const { left, top } = clampMenuPosition({ x: 0, y: 0 }, SZ, VP);
   assert.ok(left >= 8 && top >= 8);
 });
+
+test("report comes last, and only when the caller offers it", () => {
+  assert.deepEqual(kinds({ canEdit: false, canDelete: false, canReport: true }), [
+    "react",
+    "reply",
+    "quote",
+    "copy",
+    "remind",
+    "report",
+  ]);
+  assert.equal(kinds({ canDelete: true, canReport: true }).at(-1), "report");
+  assert.ok(!kinds({}).includes("report"));
+  assert.deepEqual(kinds({ deleted: true, canReport: true }), []);
+});

@@ -1246,10 +1246,12 @@ same space.
   to report offensive content. A member reports one message to the operator,
   and can choose to share its decrypted text. The server stores a shared text
   in plaintext, as the reporter gave it, and cannot check it. Slice 162-1
-  (server: migration 0070, the store, and the routes) is built on 2026-12-25
-  and is not committed. Open: the client (162-2), the admin panel (162-3), the
-  retention of resolved reports, and a report in the review notes after 162-2
-  and 162-3 are built. The block button of guideline 1.2 stays open. See
+  (server: migration 0070, the store, and the routes) is built on 2026-12-25.
+  Slice 162-2 (client: the menu item and the dialog) is built on 2026-12-25
+  and is not committed. Until 162-3 is built, the operator reads reports only
+  through the admin API (`GET /api/admin/reports`). Open: the admin panel
+  (162-3), the look of the dialog in the phone sheet, the retention of
+  resolved reports, and a report in the review notes after 162-3 is built. The block button of guideline 1.2 stays open. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**

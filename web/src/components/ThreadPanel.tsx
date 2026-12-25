@@ -84,6 +84,8 @@ interface Props {
   // the channel feed's, which is why App keeps two of these.
   quote?: { key: string; text: string } | null;
   onQuoteMessage?: (text: string) => void;
+  // 162-2: reporting, forwarded to both lists (the thread head and the replies).
+  onReportMessage?: (m: Message, senderLabel: string) => void;
   // Forwarded to the reply composer: opening a thread puts the caret in it.
   // See Composer's focusKey.
   focusKey?: string | null;
@@ -156,6 +158,7 @@ export function ThreadPanel({
   onEditLast,
   quote,
   onQuoteMessage,
+  onReportMessage,
   focusKey,
   title,
   onShowParent,
@@ -254,6 +257,7 @@ export function ThreadPanel({
               onToggleReaction={onToggleReaction}
               onPickReaction={onPickReaction}
               onQuoteMessage={onQuoteMessage}
+              onReportMessage={onReportMessage}
               attachmentController={attachmentController}
               giphyPref={giphyPref}
               onRequestEnableGiphy={onRequestEnableGiphy}
@@ -298,6 +302,7 @@ export function ThreadPanel({
             onToggleReaction={onToggleReaction}
             onPickReaction={onPickReaction}
             onQuoteMessage={onQuoteMessage}
+            onReportMessage={onReportMessage}
             attachmentController={attachmentController}
             giphyPref={giphyPref}
             onRequestEnableGiphy={onRequestEnableGiphy}

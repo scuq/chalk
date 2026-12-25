@@ -532,6 +532,10 @@ interface Props {
   // item is not offered: the thread panel does not pass it, because a Reminder
   // holds no thread ID for the jump of 87-4 to open a thread with.
   onRemindMessage?: (m: Message) => void;
+  // 162-2: the menu's "report...". Receives the message and the sender label
+  // as this list shows it, so the dialog names the sender as the reader sees
+  // them. Absent means the item is not offered.
+  onReportMessage?: (m: Message, senderLabel: string) => void;
   // 87-3: the pending reminder of each message of this channel, by message ID.
   // A row that has an entry shows the clock mark. Absent means no marks.
   pendingReminders?: ReadonlyMap<string, Reminder>;
@@ -630,7 +634,14 @@ function fmtTimeAs(d: Date, fmt: "hms" | "hm" | "relative", now: Date): string {
   return fmtRelative(d, now);
 }
 
-export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete: loadedComplete, oldestSeq: loadedOldest, place, onPlaceDone, onPlace }: Props) {
+// Reports whether the viewer sent m. A row with a user ID matches by user ID.
+// A row without one matches by device ID.
+function isOwnMessage(m: Message, ownUserID: string | null | undefined, ownDevice: string | null | undefined): boolean {
+  const ownByUser = ownUserID != null && m.senderUserID !== "" && m.senderUserID === ownUserID;
+  return ownByUser || (ownDevice != null && m.sender === ownDevice);
+}
+
+export function MessageList({ messages: allMessages, channelID, unreadMark, ownDevice, ownUserID, ownHandle, members, presence, lastSeen, displayNames, empty, emptyTitle, display, isDM, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, pendingReminders, threadSeen, canDeleteMessage, onDeleteMessage, deleteLabelFor, canEditMessage, onEditMessage, editingMessageID, reactions, onToggleReaction, onPickReaction, attachmentController, avatarFor, showAvatars = false, giphyPref, onRequestEnableGiphy, linkPreviewHide, ephemeral, flashMessageID, onFlashDone, onLoadOlder, historyComplete: loadedComplete, oldestSeq: loadedOldest, place, onPlaceDone, onPlace }: Props) {
   // 143-4: the phase of the scroll.
   const phaseRef = useRef(new ScrollPhase());
   // 143-4b: the oldest seq that the feed shows, with its channel, and whether
@@ -919,8 +930,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
         canEdit: Boolean(canEditMessage?.(m) && onEditMessage),
         canDelete: Boolean(canDeleteMessage?.(m) && onDeleteMessage),
         deleteLabel: deleteLabelFor?.(m),
+        // 162-2: only for a message that the viewer did not send.
+        canReport: Boolean(onReportMessage) && !isOwnMessage(m, ownUserID, ownDevice),
       }),
-    [onPickReaction, onOpenThread, onQuoteMessage, onRemindMessage, pendingReminders, canEditMessage, onEditMessage, canDeleteMessage, onDeleteMessage, deleteLabelFor],
+    [onPickReaction, onOpenThread, onQuoteMessage, onRemindMessage, onReportMessage, ownUserID, ownDevice, pendingReminders, canEditMessage, onEditMessage, canDeleteMessage, onDeleteMessage, deleteLabelFor],
   );
 
   // Phase 9.6i: one userID → handle lookup instead of re-scanning members per
@@ -940,9 +953,7 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
   // already and quoting would have made three copies of it.
   const senderLabelOf = useCallback(
     (m: Message): string => {
-      const ownByUser =
-        ownUserID != null && m.senderUserID !== "" && m.senderUserID === ownUserID;
-      if (ownByUser || (ownDevice != null && m.sender === ownDevice)) {
+      if (isOwnMessage(m, ownUserID, ownDevice)) {
         return ownHandle && ownHandle.length > 0 ? ownHandle : "you";
       }
       const h = m.senderUserID ? handleByUser.get(m.senderUserID) : undefined;
@@ -2132,6 +2143,10 @@ export function MessageList({ messages: allMessages, channelID, unreadMark, ownD
                   break;
                 case "delete":
                   onDeleteMessage?.(m);
+                  break;
+                // 162-2: the dialog of the caller does the send.
+                case "report":
+                  onReportMessage?.(m, senderLabelOf(m));
                   break;
               }
             }}

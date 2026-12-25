@@ -54,9 +54,10 @@ The operator is the person or the organization that runs the server (see "Who is
 A report holds these items:
 
 - The channel, the message, and the time of the message.
+- Your account, as the reporter. The operator sees who reported.
 - The reason that you chose: spam, harassment, illegal, or other.
 - Your note, if you write one.
-- The text of the message, only if you choose to share it.
+- The text of the message, only if you choose to share it. A report never holds an attachment.
 
 The server cannot read a message, so a report holds the text only if you share it.
 You decide this for each report.

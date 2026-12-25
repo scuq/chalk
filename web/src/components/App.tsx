@@ -268,7 +268,7 @@ import {
   buildVoiceOccupants,
   previewText,
 } from "../chat/zucker";
-import { messageText } from "../chat/bodytext";
+import { clipboardText, messageText } from "../chat/bodytext";
 // 64-3/64-4/64-10: swipe right = back, on every screen that has a "back".
 import { useSwipeBack } from "../chat/use-swipe-back";
 import { usePhoneHistory } from "../nav/use-phone-history"; // 135-3
@@ -279,6 +279,7 @@ import { useDisplayPrefs } from "../display-prefs"; // 111-4
 import { dmChannelsToList } from "../avatars/prefetch"; // 112-10: DMs to list ahead of time
 import { ConfirmModal } from "./ConfirmModal";
 import { ReminderModal } from "./ReminderModal";
+import { ReportModal, type ReportTarget } from "./ReportModal";
 import { Composer } from "./Composer";
 import { TypingLine } from "./TypingLine";
 import { JoinNotice } from "./JoinNotice"; // 82-8
@@ -2211,6 +2212,15 @@ export function App() {
     setRemindTarget(null);
     setRemindError(null);
   }, []);
+
+  // 162-2: the message that the report dialog is about. Null means the dialog
+  // is closed. The text is what "copy" copies, so a gif or a snippet shares the
+  // same text. The reporter shares it only by choice, in the dialog.
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const onReportMessage = useCallback((m: Message, senderLabel: string) => {
+    setReportTarget({ channelID: m.channelID, id: m.id, ts: m.ts, senderLabel, text: clipboardText(m.body) });
+  }, []);
+  const closeReport = useCallback(() => setReportTarget(null), []);
   // The modal gives a due time that it has checked. The set is read from the
   // store here and not from state, so a change that the sync just made is not
   // lost.
@@ -7790,6 +7800,9 @@ export function App() {
               // are deleted when the call ends. The thread panel passes
               // neither prop.
               onRemindMessage={activeChannel.channelType === "voice" ? undefined : onRemindMessage}
+              // 162-2: also in a voice channel. A report is a record of the
+              // operator, and it stays after the call and its scratchpad end.
+              onReportMessage={onReportMessage}
               pendingReminders={pendingReminders}
               empty={!state.historyLoaded[activeChannel.id]
                 ? "loading history..."
@@ -7890,6 +7903,8 @@ export function App() {
             editing={editingThread}
             quote={quoteThread}
             onQuoteMessage={onQuoteThread}
+            // 162-2: reporting, as in the feed.
+            onReportMessage={onReportMessage}
             onEditSubmit={async (body) => {
               const ok = await submitEdit(editingThread, body);
               if (ok) setEditingThread(null);
@@ -8197,6 +8212,9 @@ export function App() {
         onRemove={onRemoveReminder}
         onCancel={closeRemind}
       />
+
+      {/* 162-2: the report dialog. Opens from the row menu. */}
+      <ReportModal target={reportTarget} onClose={closeReport} />
 
       {/* 87-4: the reminders panel. It mounts only while open, so its clock and
           its snooze state start new at each open. */}
