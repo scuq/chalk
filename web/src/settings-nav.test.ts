@@ -35,6 +35,12 @@ test("the layout width setting is findable by what it is called", () => {
   assert.equal(SECTION_TAB["appearance"], "appearance");
 });
 
+test("157-1: the live-dot blink setting is findable by what it is called", () => {
+  for (const q of ["live dot", "blink", "blinking"]) {
+    assert.ok(matchSections(q)!.has("appearance"), `"${q}" missed the section`);
+  }
+});
+
 test("a term can hit several sections", () => {
   const hits = matchSections("email")!;
   assert.ok(hits.has("identity"));

@@ -68,6 +68,9 @@ interface Props {
   // voice row's "1/4 live" and each live room's occupant line. Absent means
   // nobody anywhere, which is what an empty voiceRosters map says too.
   voiceOccupants?: Record<string, ZuckerOccupant[]>;
+  /** 157-1: If false, the live dot of the voice tab does not blink. Default
+   * true. */
+  voiceLiveBlinking?: boolean;
   // null hides the park tab (prefs.parkingLot.hidden), mirroring the sidebar.
   parkingName: string | null;
   // 147-2: the count of threads that need the user. Above 0, the threads tab
@@ -117,6 +120,7 @@ export function ZuckerList({
   presence,
   friends,
   voiceOccupants = {},
+  voiceLiveBlinking = true,
   parkingName,
   threadsUnread,
   remindersActive,
@@ -641,7 +645,7 @@ export function ZuckerList({
                   {inVoiceCount > 0 && (
                     <>
                       <span class="chalk-zucker-tab-live" aria-hidden="true" data-testid="zucker-tab-voice-live">
-                        <span class="chalk-rec-dot" />
+                        <span class={voiceLiveBlinking ? "chalk-rec-dot" : "chalk-rec-dot chalk-rec-dot--still"} />
                       </span>
                       <span class="chalk-zucker-tab-count">{inVoiceCount}</span>
                     </>

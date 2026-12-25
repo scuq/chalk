@@ -194,6 +194,10 @@ test("a voice room with people in it shows a blinking red LIVE light (131-4, 131
   assert.match(reduced[1], /animation:\s*none/, "reduced motion holds the dot steady");
 });
 
+test("157-1: a still live dot has no animation", () => {
+  assert.match(block(".chalk-rec-dot--still"), /animation:\s*none/, "the still dot does not blink");
+});
+
 test("the selected row is one rule on the derived tokens, with no per-theme copies", () => {
   const active = block(".chalk-sidebar-item--active");
   assert.match(active, /background:\s*var\(--chalk-bg-selected\)/, "the fill is the selected token");

@@ -965,6 +965,27 @@ export function ProfilePanel({
                 </p>
               </div>
 
+              {/* 157-1: Per-device. On keeps the live dot of a voice room blinking
+                  after five minutes. */}
+              <div class="chalk-profile-field">
+                <label class="chalk-profile-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={display.liveBlinkForever}
+                    onChange={(e) =>
+                      setDisplay({ liveBlinkForever: (e.target as HTMLInputElement).checked })
+                    }
+                    data-testid="display-live-blink-forever"
+                  />
+                  <span>keep the live dot blinking</span>
+                </label>
+                <p class="chalk-profile-hint">
+                  off by default. the red dot of a voice room blinks for five
+                  minutes, then stays on. if your system asks for reduced
+                  motion, the dot never blinks.
+                </p>
+              </div>
+
               {/* 111-4: the channel banner's off switch. Per-device like the
                   knobs above it -- a strip of picture is worth more of a
                   monitor than of a phone. */}

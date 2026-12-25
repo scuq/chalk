@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Changed
+- The red LIVE dot of a voice room now blinks for five minutes after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the five minutes start again.
+
 ## v0.15.11 — 12 December 2026 — Phone sheets for message actions and who reacted
 
 ### Changed

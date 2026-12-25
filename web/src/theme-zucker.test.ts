@@ -273,7 +273,11 @@ test("the voice tab sits after chats, shows only with a voice room, and carries 
   assert.match(bar, /\{voiceRows\.length > 0 && \(\s*<button[\s\S]*?data-testid="zucker-tab-voice"/);
   // The dot reuses the live indicator, so it blinks as the desktop one does and
   // stays on under reduced motion.
-  assert.match(bar, /<span class="chalk-zucker-tab-live"[^>]*>\s*<span class="chalk-rec-dot" \/>/);
+  // 157-1: After five minutes the dot takes the still class.
+  assert.match(
+    bar,
+    /<span class="chalk-zucker-tab-live"[^>]*>\s*<span class=\{voiceLiveBlinking \? "chalk-rec-dot" : "chalk-rec-dot chalk-rec-dot--still"\} \/>/,
+  );
   assert.match(block(".chalk-zucker-tab-live"), /color:\s*var\(--chalk-error\);/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.chalk-rec-dot \{\s*animation:\s*none;/);
   assert.match(list, /<span class="chalk-zucker-tab-label">voice<\/span>/);

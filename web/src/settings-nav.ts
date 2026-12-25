@@ -136,6 +136,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       "friends", "two columns", "columns",
       // 151-13b: the compact title bar of the Windows app.
       "title bar", "titlebar", "window", "compact",
+      // 157-1: The blink setting of the live dot of a voice room.
+      "live", "blink", "blinking", "live dot", "voice",
     ],
   },
   {

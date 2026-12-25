@@ -57,6 +57,7 @@ const FLAIR_DEFAULTS = {
   flairBurstMinutes: 4,
   seasonal: true,
   friendColumns: true,
+  liveBlinkForever: false,
 };
 
 test("normalize keeps a valid pref untouched", () => {
@@ -314,4 +315,11 @@ test("132-2: friend columns are on by default, on when absent, and off when stor
   assert.equal(normalizeDisplayPrefs({ font: "mono", scale: 1 }).friendColumns, true);
   assert.equal(normalizeDisplayPrefs({ friendColumns: false }).friendColumns, false);
   assert.equal(normalizeDisplayPrefs({ friendColumns: "no" }).friendColumns, true);
+});
+
+test("157-1: the live dot stops blinking by default, and keeps blinking only when stored on", () => {
+  assert.equal(DEFAULT_DISPLAY_PREFS.liveBlinkForever, false);
+  assert.equal(normalizeDisplayPrefs({ font: "mono", scale: 1 }).liveBlinkForever, false);
+  assert.equal(normalizeDisplayPrefs({ liveBlinkForever: true }).liveBlinkForever, true);
+  assert.equal(normalizeDisplayPrefs({ liveBlinkForever: "yes" }).liveBlinkForever, false);
 });

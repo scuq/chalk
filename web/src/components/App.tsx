@@ -369,6 +369,7 @@ import { PhoneRowSheet } from "./PhoneRowSheet"; // 135-8
 import { VoiceSinks, useVoiceRoom } from "./VoiceDock";
 import { CallRail } from "./CallRail"; // 131-1
 import { RecIndicator } from "./RecIndicator"; // 131-9
+import { useLiveBlinking } from "../voice-live"; // 157-1
 import { MicSettingsDialog } from "./MicSettingsDialog"; // 44-3
 import { SidebarResizer } from "./SidebarResizer";
 import { ComposerResizer } from "./ComposerResizer";
@@ -4377,8 +4378,16 @@ export function App() {
       flairBurstMinutes,
       seasonal: seasonalPref,
       friendColumns: friendColumnsPref,
+      liveBlinkForever,
     },
   ] = useDisplayPrefs();
+  // 157-1: The live dots blink for five minutes after this client sees a room
+  // become occupied. Then they hold still, unless the device pref keeps them
+  // blinking. `anyLiveBlinking` drives the one dot of the phone voice tab.
+  const liveBlinkingFor = useLiveBlinking(state.voiceRosters, liveBlinkForever);
+  const anyLiveBlinking = Object.entries(state.voiceRosters).some(
+    ([cid, roster]) => roster.length > 0 && liveBlinkingFor(cid),
+  );
   // 129-1: which season it is, re-read once a minute so a tab left open over
   // midnight crosses the edge of a season without a reload. A date in a gap
   // between two seasons has no season, and `season` is then null. 129-12: the
@@ -6990,7 +6999,7 @@ export function App() {
                 aria-label="back to the voice room"
                 data-testid="header-rec"
               >
-                <RecIndicator />
+                <RecIndicator blinking={liveBlinkingFor(railChannelID)} />
               </button>
             )}
           </div>
@@ -7243,6 +7252,7 @@ export function App() {
             displayNames={displayNames}
             voiceRosters={state.voiceRosters}
             recInHeader={railChannelID !== null && !isMobile} // 131-10: header shows the live light
+            liveBlinking={liveBlinkingFor} // 157-1
             unread={state.unread}
             onSelect={(id) => {
               dispatch({ kind: "set_active_channel", channelID: id });
@@ -7348,6 +7358,7 @@ export function App() {
               presence={state.presence}
               friends={zuckerFriends}
               voiceOccupants={zuckerVoiceOccupants}
+              voiceLiveBlinking={anyLiveBlinking} // 157-1
               parkingName={parking.hidden ? null : parking.name}
               threadsUnread={threadsNeedingYou}
               onOpenReminders={openReminders} // 87-4

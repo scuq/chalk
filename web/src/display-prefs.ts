@@ -86,6 +86,9 @@ export interface DisplayPrefs {
   // by default. Per-device, because the fit depends on the sidebar width
   // of the device.
   friendColumns: boolean;
+  // 157-1: If true, the LIVE dot of a voice room keeps blinking after five
+  // minutes. Off by default. Per-device, because motion belongs to the screen.
+  liveBlinkForever: boolean;
 }
 
 export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
@@ -105,6 +108,7 @@ export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
   flairBurstMinutes: 4,
   seasonal: true,
   friendColumns: true,
+  liveBlinkForever: false,
 };
 
 // 115-1: the flame's threshold bounds. Two in one minute is the smallest
@@ -236,6 +240,7 @@ export function normalizeDisplayPrefs(raw: unknown): DisplayPrefs {
     // 132-2: a missing value means on, so a device with older prefs gets
     // the columns.
     friendColumns: bool("friendColumns", DEFAULT_DISPLAY_PREFS.friendColumns),
+    liveBlinkForever: bool("liveBlinkForever", DEFAULT_DISPLAY_PREFS.liveBlinkForever),
   };
 }
 

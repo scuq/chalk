@@ -101,6 +101,9 @@ interface Props {
   /** 131-10: If true, the header shows the live light for the room you are
    * in, and that room's row keeps its plain speaker glyph. Default false. */
   recInHeader?: boolean;
+  /** 157-1: Reports whether the live dot of a room blinks. If absent, every
+   * dot blinks. */
+  liveBlinking?: (channelID: string) => boolean;
   // 33-2: unread + mention state by channel id (reducer-owned). Missing
   // entry means "nothing unread".
   unread: Record<string, ChannelUnread>;
@@ -287,6 +290,7 @@ export function Sidebar({
   displayNames,
   voiceRosters,
   recInHeader = false,
+  liveBlinking,
   unread,
   onSelect,
   onFriendClick,
@@ -1045,7 +1049,11 @@ export function Sidebar({
               the end of the row shows how many people are in the room. */}
           {isVoice && roster.length > 0 && !(recInHeader && inRoom) ? (
             <span class="chalk-chglyph chalk-chglyph--live">
-              <RecIndicator title={`${roster.length} in voice`} testID="sidebar-voice-live" />
+              <RecIndicator
+                title={`${roster.length} in voice`}
+                testID="sidebar-voice-live"
+                blinking={liveBlinking?.(ch.id) ?? true}
+              />
             </span>
           ) : (
             <span
