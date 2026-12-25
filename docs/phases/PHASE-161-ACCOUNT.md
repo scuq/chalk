@@ -2,7 +2,7 @@
 
 This phase lets a user delete their own account in the app. It also fixes the admin purge for a user with a DM. This document is the plan and the slice record.
 
-**Status:** built: 161-1, 161-2, and 161-3 (2026-12-25). 161-3 is not committed. The manual checks under "Open checks" are open.
+**Status:** built: 161-1, 161-2, and 161-3 (2026-12-25). All three slices ship in v0.16.1. The manual checks under "Open checks" are open.
 **Tags:** `#accountdelete` → `tools/where.sh -g accountdelete`
 
 ## The problem

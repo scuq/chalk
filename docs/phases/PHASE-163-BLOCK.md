@@ -2,7 +2,7 @@
 
 This phase lets a user block another user in the client, and makes a block act on messages and push notifications. This document is the plan and the slice record.
 
-**Status:** built, not yet released (2026-12-25). Slices 163-1 and 163-2 are committed. Slice 163-3 (collapse and in-app notifications) is built, and the commit is open. Manual checks and the open points below remain.
+**Status:** built, ships in v0.16.1 (2026-12-25). Manual checks and the open points below remain.
 **Tags:** `#block` → `tools/where.sh -g block`
 
 ## The problem
@@ -52,7 +52,7 @@ Decisions of the owner, 2026-12-25:
 | --- | --- | --- |
 | 163-1 | Server: refuse a DM send from the blocked user, drop the push to a blocker, and tests. | committed |
 | 163-2 | Client: the block and unblock actions in the three places, the blocked list from `blocked` in `friend_list_ack`, and the friend-remove fix. | committed |
-| 163-3 | Client: collapse messages from blocked users with "show", and stop the in-app notifications (sound and banner) from blocked users. | built, 2026-12-25, not committed |
+| 163-3 | Client: collapse messages from blocked users with "show", and stop the in-app notifications (sound and banner) from blocked users. | built, 2026-12-25 |
 
 ### 163-1 Server
 
@@ -109,7 +109,7 @@ Not verified: the phone sheet, and the long press on the roster.
 
 ### 163-3 Collapse and notifications
 
-Built on 2026-12-25, not committed.
+Built on 2026-12-25.
 
 - `web/src/components/MessageList.tsx`: a row is collapsed if all of these are true:
   - The message is not deleted.

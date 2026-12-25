@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.16.1 — 26 December 2026 — Report, block, and delete your own account
 
 ### Added
 - You can now block a user. Open the menu of a message that someone else sent, and select block sender. Or open the name menu of a friend in the sidebar, and select block. The blocked user can no longer send you friend requests, call you, or write to you in a direct message. You get no push notifications from them. In channels that you share, their messages are collapsed, with a show link, and you get no sounds or notifications for them. If you were friends, the friendship ends. To unblock a user, open friends and select blocked.

@@ -2,7 +2,7 @@
 
 This phase lets a user report one message to the operator of the server. This document is the plan and the slice record.
 
-**Status:** built (2026-12-25). All three slices work. Slices 162-1 and 162-2 are committed. Slice 162-3 (admin panel) is not committed. Open checks remain (see "Open checks").
+**Status:** built (2026-12-25). All three slices work and ship in v0.16.1. Open checks remain (see "Open checks").
 **Tags:** `#report` → `tools/where.sh -g report`
 
 ## The problem
@@ -50,7 +50,7 @@ The foreign keys of the report table use `ON DELETE SET NULL`. A deletion of an 
 | --- | --- | --- |
 | 162-1 | Server: migration `0070_message_reports.sql`, `internal/store/reports.go`, `internal/auth/reports_http.go`, and tests. | built, 2026-12-25 |
 | 162-2 | Client: a report action in the message menu (desktop popover and phone sheet), and a dialog with the reason, a note, and a check box to share the message text. | built, 2026-12-25 |
-| 162-3 | Admin panel: a reports tab with open and resolved lists, a resolve action with a note, and a link to the sender in the users tab. | built, 2026-12-25, not committed |
+| 162-3 | Admin panel: a reports tab with open and resolved lists, a resolve action with a note, and a link to the sender in the users tab. | built, 2026-12-25 |
 
 ### 162-1 Server
 
@@ -107,7 +107,7 @@ Not checked: the phone sheet, which shows the same items through the same code p
 
 ### 162-3 Admin panel
 
-Built on 2026-12-25, not committed.
+Built on 2026-12-25.
 
 - `web/src/auth/admin.ts`: the types `ReportStatus`, `AdminReport`, and `ListReportsResponse`, and the calls `listReports` (`GET /api/admin/reports`) and `resolveReport` (`POST /api/admin/reports/{id}/resolve`).
   - `AdminReport` mirrors the report JSON of the server. After an account is deleted, `reporter_id`, `reported_user_id`, and `resolved_by` are null, and the usernames and the channel name are empty. `resolved_at` is null while the report is open.

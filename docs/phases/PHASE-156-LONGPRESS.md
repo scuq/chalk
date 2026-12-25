@@ -2,7 +2,7 @@
 
 This phase changes two long-press results on the phone layout. The message menu is a bottom sheet, and a long press on a reaction opens a sheet with all reactors. This document is the plan and the slice record.
 
-**Status:** built, 156-1 to 156-3. 156-1 and 156-2 ship in v0.15.11 (12 December 2026). 156-3 is not yet released. The device checks are open.
+**Status:** built, 156-1 to 156-3. 156-1 and 156-2 ship in v0.15.11 (12 December 2026). 156-3 ships in v0.16.1 (26 December 2026). The device checks are open.
 **Tags:** `#reactions` → `tools/where.sh -g reactions`, `#mobile` → `tools/where.sh -g mobile`
 
 ## The problem
@@ -55,7 +55,7 @@ On the phone layout, `useIsMobile()` (`MOBILE_QUERY`) decides. The pointer type 
 1. 156-1 (built, client): the message menu is a bottom sheet on the phone layout. The code is in `web/src/components/MessageMenu.tsx`, `web/src/components/MessageList.tsx`, `web/src/chat/press.ts`, and `web/src/theme.css`. The test for `sheetArmed` is in `web/src/chat/press.test.ts`.
 2. 156-2 (built, client): a long press on a chip opens the reactors sheet, and the chips are easier to hit. The code is in `web/src/components/ReactionBar.tsx`, `web/src/chat/reactions.ts`, and `web/src/theme.css`. The test for `max` is in `web/src/chat/reactions.test.ts`.
 
-3. 156-3 (built, client, not yet released): a long press no longer closes the sheet when the finger lifts, and no text selection or callout shows on a sheet. The code is in `web/src/theme.css`, `web/src/chat/press.ts`, `web/src/components/useLiftGuard.ts`, `web/src/components/MessageMenu.tsx`, `web/src/components/PhoneRowSheet.tsx`, and `web/src/components/ReactionBar.tsx`. The tests are in `web/src/chat/press.test.ts` (five tests for `liftStep`) and `web/src/theme-phone.test.ts` (one test for the sheet rule).
+3. 156-3 (built, client, ships in v0.16.1): a long press no longer closes the sheet when the finger lifts, and no text selection or callout shows on a sheet. The code is in `web/src/theme.css`, `web/src/chat/press.ts`, `web/src/components/useLiftGuard.ts`, `web/src/components/MessageMenu.tsx`, `web/src/components/PhoneRowSheet.tsx`, and `web/src/components/ReactionBar.tsx`. The tests are in `web/src/chat/press.test.ts` (five tests for `liftStep`) and `web/src/theme-phone.test.ts` (one test for the sheet rule).
 
 ## 156-3: the lift click and the text selection
 

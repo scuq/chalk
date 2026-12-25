@@ -5,7 +5,7 @@ What is **not** done. Shipped history lives in [phase-log.md](phase-log.md)
 is the authority on what is still open, and `CLAUDE.md` points here rather than
 carrying it.
 
-Latest release: **v0.16.0** — keep this in step with the topmost `## vX.Y.Z`
+Latest release: **v0.16.1** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
@@ -531,13 +531,13 @@ has no TOTP step. Record in [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW
   gates, the `CHALK_REVIEW_MODE` env var and the row of the table
   `review_instance`. If the env var is set and the row is missing, chalkd does
   not start.
-- Slice 139-2 is built (2026-11-16, not committed): `chalkctl review` (init, up,
+- Slice 139-2 is built (2026-11-16): `chalkctl review` (init, up,
   down, status, registration, and remove), the second site block in the
   Caddyfile, and the repin in `chalkctl update`. Only the `--no-start` paths
   run in tests. The `systemctl` and `podman` steps are not verified on a real
   host.
 - Slice 139-3 is open: `review snapshot` and `review reset`.
-- Slice 139-4 is built (2026-12-25, not committed): the text of the review
+- Slice 139-4 is built (2026-12-25): the text of the review
   notes is in `docs/app-store.md`. The phase-log row is still to add. The
   changelog entry exists since 139-2. Open, manual: create the demo users and
   the reviewer account, and paste the notes with the real credentials into App
@@ -1170,7 +1170,7 @@ same space.
   longer than 7 days need it too. In the Home
   Screen web app the call still pauses in the background, and the call view
   says so. In the app the call continues, and the view does not say so.
-  Slice 136-7 is built (2026-12-25, not committed): the owner decided on
+  Slice 136-7 is built (2026-12-25): the owner decided on
   2026-12-25 to prepare an App Store release. The privacy manifest
   (`ios/chalk/PrivacyInfo.xcprivacy`) and its test (`tools/ios_privacy_test.go`)
   exist, and so do the privacy policy (`docs/privacy.md`), the support page
@@ -1233,7 +1233,7 @@ same space.
   - The main page shows the right-click menu of WebView2. Electron showed none.
   - Printing is not measured: Ctrl+P, and the print of the recovery phrase in a child window.
   - The server list holds 20 servers at most, and Electron has no limit. A Release build drops http addresses, also on import, and Electron allows http to loopback.
-- **Self-service account deletion** (161, built, manual checks open). Apple
+- **Self-service account deletion** (161, built, ships in v0.16.1, manual checks open). Apple
   guideline 5.1.1(v) says that an app that lets a user create an account must
   also let the user delete it in the app. All three slices are built. The store
   routine and migration 0069 (161-1) also fixed the admin purge for a user with
@@ -1248,7 +1248,7 @@ same space.
   and the new owner, and that the next send rotates the key. See
   [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
-- **Report a message** (162, shipped). Apple guideline 1.2 expects a way
+- **Report a message** (162, built, ships in v0.16.1). Apple guideline 1.2 expects a way
   to report offensive content. A member reports one message to the operator,
   and can choose to share its decrypted text. The server stores a shared text
   in plaintext, as the reporter gave it, and cannot check it. All three slices
@@ -1260,14 +1260,14 @@ same space.
   administrator of a new report, no count badge on the tab, and no word to the
   reporter of the outcome. The block of a user by a user is phase 163. See
   [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
-- **Block a user** (163, built, not yet released). Apple guideline 1.2 expects a
+- **Block a user** (163, built, ships in v0.16.1). Apple guideline 1.2 expects a
   way to block abusive users. All three slices are built on 2026-12-25. A DM
   refuses a send from a user whom the other member blocked (`dm_blocked`), and
   a push does not reach a blocker (163-1, committed). The block actions are in
   the message menu, the friends panel, and the roster name menu, with the
   friend-remove fix (163-2, committed). The client collapses the channel
   messages of a blocked user, with a show button, and drops their sounds,
-  banners, and title blinks (163-3, not committed). Not checked: the phone
+  banners, and title blinks (163-3, committed). Not checked: the phone
   sheet, the long press on the roster, the phone layout of the collapsed row,
   and the stop of sound and banner in a browser. Open: the conversation list
   and the sidebar previews and unread counts still show the newest message of a

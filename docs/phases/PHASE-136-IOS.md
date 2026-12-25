@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25, not committed). The owner enters the material in App Store Connect, takes the screenshots, and uploads, and these steps are open.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The owner enters the material in App Store Connect, takes the screenshots, and uploads, and these steps are open.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -103,7 +103,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-5b | The first upload to App Store Connect from the Mac of the owner. Needs the paid account. | first upload done. The internal TestFlight test is open. |
 | 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | not started |
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
-| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25, not committed. Open: the owner enters the material in App Store Connect, takes screenshots, and uploads. |
+| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Open: the owner enters the material in App Store Connect, takes screenshots, and uploads. |
 
 ### 136-1 device test
 
@@ -1166,7 +1166,7 @@ The pages are old, so check each fact in App Store Connect.
 
 ### 136-7 App Store submission preparation
 
-Built on 2026-12-25, not committed.
+Built on 2026-12-25.
 The owner decided on 2026-12-25 to prepare an App Store release from TestFlight.
 This replaces the decision that the app is not a public listing (see "Decisions from the owner" and "Rejected").
 The slice has words and one test as its output. It changes no app code.

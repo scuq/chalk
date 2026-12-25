@@ -4,7 +4,7 @@ A plan for a separate chalk instance that the Apple reviewer signs in to.
 The instance has its own database and no TOTP step at password login.
 The design was written on 16 November 2026.
 
-**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built (2026-11-16, not committed). Slice 139-4 is built (2026-12-25, not committed). Its manual steps are open. Create the demo users and the reviewer account. Paste the notes with the real credentials into App Store Connect, never into the repository. Slice 139-3 is not started.
+**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built and committed (2026-11-16). Slice 139-4 is built and committed (2026-12-25). Its manual steps are open. Create the demo users and the reviewer account. Paste the notes with the real credentials into App Store Connect, never into the repository. Slice 139-3 is not started.
 **Tag:** `#review` → `tools/where.sh -g review` (this file, the review-mode code in `internal/auth/`, and the migration).
 
 Decisions from the operator:
@@ -128,7 +128,7 @@ Result of a real chalkd run:
 
 ### 139-2 chalkctl review
 
-**Built (2026-11-16, not committed).**
+**Built (2026-11-16).**
 
 Commands:
 
@@ -212,7 +212,7 @@ Not started.
 
 ### 139-4 paperwork and review notes
 
-**Built (2026-12-25, not committed).** The manual steps are open.
+**Built (2026-12-25).** The manual steps are open.
 
 - The text of the review notes is in the section "Review notes (App Store Connect → App Review Information)" of [../app-store.md](../app-store.md). It has the server address, placeholders for the user name, the password, and the three demo users, and the steps to start a call.
   It tells the reviewer where to delete the account: **Profile**, **security**, **delete account** (slice 161-3). The deletion needs only the password.
