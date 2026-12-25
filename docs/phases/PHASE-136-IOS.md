@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25, not committed). The owner enters the material in App Store Connect, takes the screenshots, confirms the export statement, and uploads, and these steps are open.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25, not committed). The owner enters the material in App Store Connect, takes the screenshots, and uploads, and these steps are open.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -103,7 +103,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-5b | The first upload to App Store Connect from the Mac of the owner. Needs the paid account. | first upload done. The internal TestFlight test is open. |
 | 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | not started |
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
-| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25, not committed. Open: the owner enters the material in App Store Connect, takes screenshots, confirms the export statement, and uploads. |
+| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25, not committed. Open: the owner enters the material in App Store Connect, takes screenshots, and uploads. |
 
 ### 136-1 device test
 
@@ -1035,8 +1035,7 @@ What the app binary contains:
   It uses P-256 ECDH, HKDF-SHA256, and AES-128-GCM.
 - From slice 140-9d of phase 140, release builds hold WebRTC, and WebRTC holds BoringSSL. This is an own crypto implementation, and the operating system does not provide it.
   WebRTC uses DTLS-SRTP with standard algorithms.
-  Proposal, not a decision: the decision of 16 November 2026 already covers BoringSSL, because the algorithms are standard ones.
-  The owner must confirm this at the next upload.
+  Decision of the owner, 25 December 2026: the answer of 16 November 2026 (standard encryption algorithms in addition to those of the operating system) also covers BoringSSL inside WebRTC in release builds.
   The question of the annual self-classification report (see below) stays open.
 
 What the web client does:
@@ -1177,14 +1176,14 @@ What was built:
 - `ios/chalk/PrivacyInfo.xcprivacy`, the privacy manifest of the app target.
   The `chalk` folder joins the target as a whole in `project.xcproj`, so the file is a bundle resource.
   - `NSPrivacyTracking` is false, and no tracking domain is listed.
-  - The collected data types are Email Address, Name, and User ID. Each one is linked to the user, is not used for tracking, and has the purpose App Functionality.
+  - The collected data types are Email Address, Name, User ID, Device ID, Emails or Text Messages, and Other User Content. Each one is linked to the user, is not used for tracking, and has the purpose App Functionality. The reasons are in "Privacy nutrition label" of [../app-store.md](../app-store.md).
   - Required-reason API `UserDefaults`, reason `CA92.1`: the server list and the settings (`ios/Shared/SettingsStore.swift`, `ios/Shared/AppModel.swift`, `ios/Shared/ServerList.swift`).
   - Required-reason API System Boot Time, reason `35F9.1`: `ProcessInfo.systemUptime` for timing in `ios/chalk/ChalkWebView.swift` and in the call engine under `ios/chalk/Call/`.
   - The push extension (`ios/chalkPush`) uses no required-reason API, so it has no manifest.
 - `tools/ios_privacy_test.go`.
   `TestPrivacyManifestDeclaresEveryRequiredReasonAPI` scans the Swift sources of the app target (`ios/chalk`, `ios/Shared`, `ios/PushShared`) for the five categories of required-reason APIs.
   It fails in two cases. The code uses a category that the manifest does not declare, or the manifest declares a category that the code does not use.
-  It also checks that tracking is false and that the three data types are declared.
+  It also checks that tracking is false and that the six data types are declared.
   `TestPushExtensionUsesNoRequiredReasonAPI` fails if `ios/chalkPush` or `ios/PushShared` starts to use one. The extension then needs its own manifest.
 - [../privacy.md](../privacy.md), the privacy policy.
 - [../support.md](../support.md), the support page.
@@ -1192,21 +1191,24 @@ What was built:
 
 Decisions:
 
-- The manifest declares the three data types, although the app sends data only to the server that the user chooses.
+- The manifest declares the six data types, although the app sends data only to the server that the user chooses.
   The owner runs servers (the production host and the review instance), so for their users the developer is the operator.
   Message bodies, attachments, and profile pictures are end-to-end encrypted (avatars: migration 0060). The server cannot read them, so they are not collected in the sense of Apple.
   The owner chose to declare more and not less.
+- Decision of the owner, 25 December 2026, checked against the page of Apple "App privacy details" (read that day):
+  - Apple defines "collect" as sending data off the device and storing it in a readable form for longer than the request needs. End-to-end encrypted bodies, attachments, and avatars are not collected.
+  - Apple says to declare emails or text messages for in-app private messaging. The server reads the sender, the channel, and the time of each message, and not the contents, so the manifest declares Emails or Text Messages.
+  - Apple says to declare IP addresses by how the app uses them, and it names neither push tokens nor user agents. The manifest declares Device ID for the IP address and the user agent of a session and for the push device token. This mapping is conservative.
+  - Channel names are stored as plain text, so the manifest declares Other User Content.
 - The privacy policy and the support page are Markdown files in this repository, shown on GitHub. Rejected: a separate web site.
 
 Not verified:
 
 - The reason codes `CA92.1` and `35F9.1` come from secondary sources: the documentation of .NET MAUI, of Bugsnag, of Usercentrics, and of Expo. They were not checked against the page of Apple.
-- Whether the push token and the IP address of a session need an entry in the privacy label (see `docs/app-store.md`).
 
 Open:
 
 - The owner enters the material in App Store Connect and takes the screenshots.
-- The owner confirms the export statement for BoringSSL (see "Export compliance").
 - The owner uploads version 0.16.0 with `tools/ios-version.sh`, and checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
 - Guideline 1.2: chalk has no function to report content and no button to block a user. This is an open risk (see `docs/app-store.md`).
 - Guideline 4.2 stays a risk.

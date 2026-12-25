@@ -41,7 +41,36 @@ A server also stores your messages, edits, reactions, attachments, and profile p
 Your device encrypts them before it sends them, with keys that the server does not have.
 The server stores ciphertext and cannot read the content.
 The server can see metadata, such as who is a member of a channel and when messages arrive.
+For each message, the server can read the sender, the channel, and the time.
+It cannot read the content.
+The names of channels are not encrypted, so the server can read them.
 The file [threat-model.md](threat-model.md) lists what the server can see, and what it cannot.
+
+## Reports
+
+You can report a message to the operator of the server.
+The operator is the person or the organization that runs the server (see "Who is responsible").
+
+A report holds these items:
+
+- The channel, the message, and the time of the message.
+- The reason that you chose: spam, harassment, illegal, or other.
+- Your note, if you write one.
+- The text of the message, only if you choose to share it.
+
+The server cannot read a message, so a report holds the text only if you share it.
+You decide this for each report.
+If you share the text, the server stores it as plain text, as you gave it.
+The server cannot check that the text matches the message.
+
+The operator of the server can read a report.
+The developer of chalk can read it only on a server that the developer runs.
+The server finds the sender of the message, and you cannot name another user in a report.
+
+A report stays after you delete your account, or after the sender deletes theirs.
+The server deletes the account names from the report then.
+The text that you shared stays in the report.
+The server does not delete a resolved report at a set time.
 
 ## What leaves the server
 

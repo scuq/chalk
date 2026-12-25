@@ -263,11 +263,22 @@ backups, logs, an idle admin browsing tables, or a stolen database dump do
 not expose message content. This is the guarantee that genuinely holds today,
 and it is the one most compromises actually involve.
 
+One exception exists, by choice of a user (phase 162). A member can report a
+message to the operator and can share its decrypted text with the report. The
+server then stores that text in plaintext, as the reporter gave it. The server
+cannot check it against the ciphertext, so a reporter can alter it. The
+operator can read it, and so can anyone who reads the database, a backup, or
+a log of the database. It stays after either account is deleted. The reporter
+decides for each report. A report without the text holds no plaintext. See
+[phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
+
 The server still sees metadata in every case:
 
 - who has accounts (usernames, public keys)
 - who is in which channel
 - when messages were sent — timestamps and ordering
+- that a member reported a message, and the reason, since a report names the
+  channel and the message (phase 162)
 - message and attachment sizes
 - coarse online/offline status
 - that a message was edited and when — not its old or new text

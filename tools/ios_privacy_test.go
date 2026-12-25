@@ -105,7 +105,7 @@ func TestPrivacyManifestDeclaresEveryRequiredReasonAPI(t *testing.T) {
 	if strings.Contains(manifest, "<key>NSPrivacyCollectedDataTypeTracking</key>\n\t\t\t<true/>") {
 		t.Error("manifest marks a collected data type as used for tracking")
 	}
-	for _, typ := range []string{"EmailAddress", "Name", "UserID"} {
+	for _, typ := range []string{"EmailAddress", "Name", "UserID", "DeviceID", "EmailsOrTextMessages", "OtherUserContent"} {
 		if !strings.Contains(manifest, "<string>NSPrivacyCollectedDataType"+typ+"</string>") {
 			t.Errorf("manifest does not declare NSPrivacyCollectedDataType%s", typ)
 		}

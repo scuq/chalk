@@ -149,6 +149,9 @@ type HTTPDeps struct {
 	LinkPreview        *linkpreview.Client
 	LinkPreviewDomains []string
 	linkPreviewLimiter *ratelimit.RateLimiter
+	// 162-1: per-user budget for POST /api/reports (reports_http.go). Built in
+	// MountRegistration.
+	reportLimiter *ratelimit.RateLimiter
 
 	// 81-4: per-IP budgets for the anonymous auth surface. Built lazily in
 	// MountRegistration; see anon_limit.go.
@@ -239,6 +242,11 @@ func (d *HTTPDeps) MountRegistration(mux *http.ServeMux) error {
 	// budget (anon_limit.go). Session-gated routes are left alone -- the
 	// session itself is the bound there.
 	d.initAnonLimiters()
+	if d.reportLimiter == nil {
+		d.reportLimiter = ratelimit.New(reportRateLimit, reportRateWindow)
+	}
+	// 162-1: a member reports a message to the operator.
+	mux.HandleFunc("POST /api/reports", RequireSession(d.Store, d.handleCreateReport))
 	mux.HandleFunc("POST /api/auth/register/begin", d.limitAnon(d.handleRegisterBegin))
 	mux.HandleFunc("POST /api/auth/register/finish", d.limitAnon(d.handleRegisterFinish))
 	mux.HandleFunc("GET /api/auth/config", d.handleConfig)

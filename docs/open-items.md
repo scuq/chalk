@@ -391,10 +391,10 @@ The server part of phase 140 ships with v0.14.0. The iOS app build 0.14.0 (1) wa
 - The package links into release builds. Slice 140-9d put a list of licenses in
   the app. Nobody with legal training checked the list. Its texts come from the
   current sources of the projects, not from the versions in the binary. The
-  export record of phase 136 has a proposal, not a decision: the decision of
-  16 November 2026 already covers BoringSSL, because WebRTC uses DTLS-SRTP with
-  standard algorithms. The owner must confirm this at the next upload. The
-  question of the annual self-classification report stays open.
+  export record of phase 136 holds a decision of the owner of 25 December 2026:
+  the decision of 16 November 2026 also covers BoringSSL inside WebRTC in
+  release builds. The question of the annual self-classification report stays
+  open.
 - Slice 140-5a is built: a native SwiftUI call screen replaces the phone call
   view of the page, in Debug builds only. It shows no video in this slice. Simulator
   tests passed on the iPhone and the iPad, with the sound on. The device run passed on 29 November
@@ -1172,13 +1172,12 @@ same space.
   (`docs/support.md`), and the drafts for App Store Connect with the review
   notes (`docs/app-store.md`). The reason codes of the manifest were not
   checked against the page of Apple. Open: the screenshots, the entries in App
-  Store Connect, the owner's confirmation of the export statement for BoringSSL,
-  the upload of 0.16.0, a check that `aps-environment` of the archived app is
+  Store Connect, the upload of 0.16.0, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
-  chalk has no function to report content and no button to block a user, and
-  Apple can reject the app for this. Guideline 4.2 stays a risk. The privacy
-  label possibly needs an entry for the push token and the IP address of a
-  session.
+  The client has no function to report content and no button to block a user,
+  and Apple can reject the app for this. Phase 162 builds the report function.
+  Guideline 4.2 stays a risk. The privacy label is decided (2026-12-25): the
+  manifest declares six data types (see `docs/app-store.md`).
 - **A native macOS app** (138, [phases/PHASE-138-MACOS.md](phases/PHASE-138-MACOS.md)):
   in progress. Slice 138-1 compiles on the Mac (Debug build of 29 November
   2026). Its stop conditions passed on 1 December 2026: items 1 to 5 of the
@@ -1243,6 +1242,15 @@ same space.
   and the new owner, and that the next send rotates the key. See
   [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
+- **Report a message** (162, in progress). Apple guideline 1.2 expects a way
+  to report offensive content. A member reports one message to the operator,
+  and can choose to share its decrypted text. The server stores a shared text
+  in plaintext, as the reporter gave it, and cannot check it. Slice 162-1
+  (server: migration 0070, the store, and the routes) is built on 2026-12-25
+  and is not committed. Open: the client (162-2), the admin panel (162-3), the
+  retention of resolved reports, and a report in the review notes after 162-2
+  and 162-3 are built. The block button of guideline 1.2 stays open. See
+  [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**
 - **Database-credential hardening** (99, [phases/PHASE-99-DBCREDS.md](phases/PHASE-99-DBCREDS.md)):

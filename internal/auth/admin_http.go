@@ -83,6 +83,10 @@ func (d *HTTPDeps) MountAdmin(mux *http.ServeMux) error {
 	// 129-2: run-time switches for the whole server.
 	mux.HandleFunc("GET /api/admin/settings", d.handleAdminGetSettings)
 	mux.HandleFunc("PUT /api/admin/settings", d.handleAdminPutSettings)
+
+	// 162-1: reports of messages for the administrator.
+	mux.HandleFunc("GET /api/admin/reports", d.handleAdminListReports)
+	mux.HandleFunc("POST /api/admin/reports/{id}/resolve", d.handleAdminResolveReport)
 	return nil
 }
 

@@ -93,17 +93,28 @@ Suggested shots, in this order:
 
 ## Privacy nutrition label
 
-This is the proposal behind `ios/chalk/PrivacyInfo.xcprivacy`.
+This is the decision behind `ios/chalk/PrivacyInfo.xcprivacy`.
 The label in App Store Connect and the manifest must say the same.
+The owner decided on 2026-12-25, after a check against the page of Apple, [App privacy details](https://developer.apple.com/app-store/app-privacy-details/), read on 2026-12-25.
 
 Data linked to you, used for App Functionality, not used for tracking:
 
-- Contact Info: Email Address
-- Contact Info: Name
-- Identifiers: User ID
+- Contact Info: Email Address. The server stores the email address of the account.
+- Contact Info: Name. The server stores the user name and the display name.
+- Identifiers: User ID. The server gives each account an identifier.
+- Identifiers: Device ID. This covers the IP address and the user agent of each session, and the device token of a push registration. The server uses them for sessions and for security. This mapping is conservative, because Apple names neither of them.
+- User Content: Emails or Text Messages. Apple lists "sender, recipients, and contents" for an app that offers private messaging. The server reads the sender, the channel, and the time of each message. It does not read the contents.
+- User Content: Other User Content. The server stores the names of channels as plain text.
 
 Tracking: no.
 All other data types: not collected.
+
+What Apple says on the page, and how the decision follows it:
+
+- Apple defines "collect" as sending data off the device and storing it "in a readable form" for longer than the request needs. Message bodies, attachments, and profile pictures are end-to-end encrypted, so the server cannot read them. They are not collected.
+- Apple says to declare emails or text messages if the app offers in-app private messaging between users.
+- For IP addresses, Apple says to declare the data types that match the use of the address. Examples are precise location, coarse location, device ID, and diagnostics. Apple does not name push tokens or user agents.
+- App Functionality covers authentication, fraud prevention, and security measures.
 
 Why the app declares these types:
 The app sends data only to the server that the user chooses.
@@ -111,14 +122,10 @@ The owner runs servers (the production host and the review instance).
 For the users of those servers, the developer is the operator, so the developer holds the data.
 The owner chose to declare more and not less.
 
-The proposal treats these data as not collected: message bodies, attachments, and profile pictures.
-Devices encrypt them, and the server cannot read them.
-This reading is the owner's decision.
-The text was not checked against the definition of "collected" in the Apple documentation.
-
-Open question: the server also stores the IP address and the user agent of each session, and the device token of a push registration.
-These possibly fall under Identifiers (Device ID) or under another type.
-The owner must decide this against the current Apple definitions before the first submission.
+A shared report excerpt (phase 162) is the text of a message that the reporter chose to share.
+The server stores it as plain text.
+No slice has put this in the label yet, because the client part of the report function is not built.
+Check the label again when slice 162-2 ships.
 
 Required-reason APIs in the manifest:
 
@@ -166,14 +173,18 @@ What chalk has, checked in the code on 2026-12-25:
 
 What chalk does not have:
 
-- No function to report a message or a user. The server and the client have no such frame and no such button.
+- No function to report a message in the client. The server has the report routes (phase 162, slice 162-1). The client has no button for them yet.
 - No button for a user to block another user. The server handles the frames `friend_block` and `friend_unblock` (`internal/server/ws.go`), but the web client never sends them. `web/src/proto.ts` holds only the constants.
 - No content filter. The server cannot read message bodies, so it cannot filter them.
 
 This is an open risk. Apple can reject the app under guideline 1.2.
-The owner must decide before the submission.
-The options are to build a report function and a block button, or to explain in the review notes how the operator handles abuse.
+The owner decided on 2026-12-25 to build a report function (phase 162, [phases/PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md)).
+A user reports one message to the operator of the server. The reporter can choose to share the text of the message.
+The server part is built (slice 162-1, not committed).
+The client part (slice 162-2) and the admin view (slice 162-3) are not built.
 The review notes below do not claim a report function.
+Add a claim to the review notes only after slices 162-2 and 162-3 are built.
+The block button is still open.
 
 ## Export compliance
 
@@ -189,10 +200,10 @@ Answers for each build:
 What the build contains:
 
 - The notification extension decrypts pushes with CryptoKit, which belongs to the operating system.
-- Release builds hold WebRTC, and WebRTC holds BoringSSL. WebRTC uses DTLS-SRTP with standard algorithms. Proposal, not a decision: the decision of 2026-11-16 already covers BoringSSL. The owner must confirm this at the next upload, and this is pending.
+- Release builds hold WebRTC, and WebRTC holds BoringSSL. WebRTC uses DTLS-SRTP with standard algorithms. Decision of the owner, 2026-12-25: the answer of 2026-11-16 also covers BoringSSL inside WebRTC in release builds.
 - The web client comes from the server at run time. It is not part of the binary.
 
-Two questions stay open:
+Two questions stay open. The decision of 2026-12-25 does not close them:
 
 - The annual self-classification report to the US authorities for mass-market encryption. Check what applies and when it is due.
 - The question about distribution in France, if Apple asks it.

@@ -230,7 +230,7 @@ Setup:
 2. Compare the binary checksum with the value in the `Package.swift` of the package: `ffb1221be2138ecc6bc92300ae4f0157e18694d652db9921e4251992ea91a328`.
 3. Record in this file how `project.xcproj` stores the package. The record is in "Package storage" below.
 
-NOTE: The framework links into release builds too. Slice 140-9d decided the gate, and it shipped in v0.14.0. A build from this tree can go to TestFlight. The export statement for BoringSSL stays unconfirmed (see the export record in `docs/phases/PHASE-136-IOS.md`).
+NOTE: The framework links into release builds too. Slice 140-9d decided the gate, and it shipped in v0.14.0. A build from this tree can go to TestFlight. The owner decided on 2026-12-25 that the export statement covers BoringSSL (see the export record in `docs/phases/PHASE-136-IOS.md`).
 
 CAUTION: The copy of `project.xcproj` on the Mac was older than the copy in the repository. It lacked the `chalkMac` target.
 If you copy the whole file back, you remove that target.
@@ -1393,7 +1393,7 @@ This design is a record for a later start.
 - Unknown: if the first beep of the locked run (state `"running"`) was audible.
 - Camera access in the background needs a device check on iOS 17, the lowest supported version.
 - Slice 140-4 chose the statistics option, on 29 November 2026. The other options are not built. The own audio device follows only if the gate is too slow in practice (see "140-4 record").
-- Export: the package links into release builds, and it contains BoringSSL. Proposal, not a decision: the decision of 16 November 2026 (standard encryption algorithms in addition to those of the operating system) already covers BoringSSL, because WebRTC uses DTLS-SRTP with standard algorithms. The owner must confirm this at the next upload. The question of the annual self-classification report stays open (see the export record in `docs/phases/PHASE-136-IOS.md`).
+- Export: the package links into release builds, and it contains BoringSSL. Decision of the owner, 2026-12-25: the decision of 16 November 2026 (standard encryption algorithms in addition to those of the operating system) also covers BoringSSL inside WebRTC in release builds. WebRTC uses DTLS-SRTP with standard algorithms. The question of the annual self-classification report stays open (see the export record in `docs/phases/PHASE-136-IOS.md`).
 - Licenses: the list in the app was not checked by anyone with legal training. Its texts come from the current sources of the projects, not from the versions in the binary. The package ships only the license of WebRTC.
 - `docs/threat-model.md` names the call bridge and the data on it. Slice 140-3a added the bridge, slice 140-3b added two requests, and slice 140-5a added the `chalkCallView` handler. The entry is in the section "The iOS shell (phase 136)".
 - The voice fingerprint check in `call.ts` and `native-call.ts` read the identity with `fetchIdentity` and not through the pin store. Slice 142-4 fixed this for both engines: they now get the key through `peerKey`, and a member uses the pin store. A guest trusts the first key of each person in the session. The native engine in the iOS app was not run with a replaced identity.
