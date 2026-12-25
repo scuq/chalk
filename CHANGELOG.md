@@ -10,10 +10,17 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.16.0 — 25 December 2026 — Your microphone in the room header and linked neighbors
+
+### Added
+- On the desktop, the header of a voice room now shows your microphone while you are in that call. A small microphone icon shows the state. A line through it means that you are muted. A red dot means that chalk could not use the microphone that you chose. A faint bar to the right of the icon moves with your input level. Point to the icon to read the full text: the name of the microphone, if you are muted, and any notice. Click the icon to see the level in dB and to open the voice settings. The phone layout does not change.
 
 ### Changed
+- The red LIVE dot of a voice room now blinks for one minute instead of five before it stays on. The setting **keep the live dot blinking** still applies.
 - The option "someone in the call sits next to me" is now **sits next to me** in the microphone settings. You link the people who sit in the same room as you. The option switches on by itself while one of them is in your voice room. Only the voice of a linked person raises the level that your microphone needs to open. The voices of other people in the call do not. If you turned the old option on in v0.15.12, link the person once. The old setting does not carry over.
+
+### Fixed
+- If chalk could not find the microphone that you chose, the notice "not found — using the system default" stayed on the screen. It stayed even after you picked a microphone that works. The notice now goes away when a microphone opens without a problem.
 
 ## v0.15.12 — 25 December 2026 — Voice activation that opens, auto tune, and longer sign-ins
 
@@ -23,7 +30,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ### Changed
 - You now stay signed in while you use chalk, for up to one year from your sign-in. Before, a browser signed you out 30 days after sign-in, even when you used chalk every day. A device that you do not use for 30 days still signs you out. Every sign-in still needs your password and a code from your authenticator.
-- The red LIVE dot of a voice room now blinks for one minute after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the minute starts again.
+- The red LIVE dot of a voice room now blinks for five minutes after you see the room fill, and then stays on. This holds in the sidebar, in the header, and on the voice tab of the phone. To keep the dot blinking, select **keep the live dot blinking** in the Appearance settings. The setting applies to the one device. If your system asks for reduced motion, the dot never blinks. After a reload, the five minutes start again.
 
 ### Fixed
 - The transmit mode "when i speak" never opened the microphone for some users. The default marks were too high for a quiet microphone, so only "always on" worked. The default marks are now lower. If you never moved the marks, chalk uses the new default.

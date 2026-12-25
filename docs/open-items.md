@@ -5,11 +5,11 @@ What is **not** done. Shipped history lives in [phase-log.md](phase-log.md)
 is the authority on what is still open, and `CLAUDE.md` points here rather than
 carrying it.
 
-Latest release: **v0.15.12** — keep this in step with the topmost `## vX.Y.Z`
+Latest release: **v0.16.0** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
-Phase 159 is built, with all four slices. 159-4 is not yet released. The manual checks are open. See "Phase 159" below.
+Phase 159 is built, with all four slices. 159-4 ships in v0.16.0. The manual checks are open. See "Phase 159" below.
 Phase 158 is built, with slice 158-1. The browser and app checks are open. Slice 158-2 is planned. See "Phase 158" below.
 Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
 Phase 150 is built. The phone check is open.
@@ -31,7 +31,7 @@ phases are *planned, not started*.
 
 "when i speak" opens for a quiet microphone, auto tune places the marks, and
 the room guard keeps the voice of a linked person out of the gate. 159-1 to
-159-3 ship in v0.15.12. 159-4 is not yet released. Record in
+159-3 ship in v0.15.12. 159-4 ships in v0.16.0. Record in
 [phases/PHASE-159-MICTUNE.md](phases/PHASE-159-MICTUNE.md).
 
 - The manual checks are open: the gate in a call, auto tune, two machines in

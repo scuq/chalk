@@ -2,7 +2,7 @@
 
 This phase makes the red LIVE dot of a voice room stop blinking after one minute. A setting for each device keeps it blinking. This document is the plan and the slice record.
 
-**Status:** built, 157-1. It ships in v0.15.12 (25 December 2026). The device checks are open.
+**Status:** built, 157-1. The five-minute version shipped in v0.15.12. The one-minute window ships in v0.16.0 (25 December 2026). The device checks are open.
 **Tags:** `#voice` → `tools/where.sh -g voice`, `#roster` → `tools/where.sh -g roster`
 
 ## The problem

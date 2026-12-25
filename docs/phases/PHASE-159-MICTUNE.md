@@ -2,7 +2,7 @@
 
 This phase makes the "when i speak" mode open for quiet microphones. It also adds a button that places the two gate marks, and a link for two people who sit in one room. This document is the plan and the slice record.
 
-**Status:** built, 159-1 to 159-4. Slices 159-1 to 159-3 ship in v0.15.12 (25 December 2026). Slice 159-4 is built and not yet released. The manual checks are open.
+**Status:** built, 159-1 to 159-4. Slices 159-1 to 159-3 ship in v0.15.12 (25 December 2026). Slice 159-4 ships in v0.16.0. The manual checks are open.
 **Tags:** `#voice` → `tools/where.sh -g voice`
 
 ## The problem
@@ -93,7 +93,7 @@ Rejected in 159-4:
 1. 159-1 (built): `applyMicPrefs` pushes the gate. New defaults 0.05 and 0.02. The legacy mapping in `normalizeMicPrefs`. The tests are `web/src/voice/call-mic-prefs.test.ts`, `mic-prefs.test.ts`, and `native-call.test.ts`.
 2. 159-2 (built): auto tune in `web/src/voice/autotune.ts` and `MicSettings.tsx`. The test is `web/src/voice/autotune.test.ts`.
 3. 159-3 (built): the room guard in `vad.ts`, `mic-chain.ts`, `mic-prefs.ts`, `speaking.ts`, `call.ts`, and `MicSettings.tsx`. The tests are in `vad.test.ts` and `mic-prefs.test.ts`.
-4. 159-4 (built, not yet released): links to people replace the check box. The code is in `mic-prefs.ts`, `speaking.ts`, `mic-chain.ts`, `call.ts`, `MicSettings.tsx`, and `theme.css`. The tests are in `mic-prefs.test.ts`, `speaking.test.ts`, and `call-mic-prefs.test.ts`.
+4. 159-4 (built, ships in v0.16.0): links to people replace the check box. The code is in `mic-prefs.ts`, `speaking.ts`, `mic-chain.ts`, `call.ts`, `MicSettings.tsx`, and `theme.css`. The tests are in `mic-prefs.test.ts`, `speaking.test.ts`, and `call-mic-prefs.test.ts`.
 
 ## Manual checks
 
