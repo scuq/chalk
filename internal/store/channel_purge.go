@@ -13,11 +13,17 @@ package store
 // composite FKs into messages -- and the guest principals themselves, via
 // users.guest_channel_id ON DELETE CASCADE).
 //
-// Governance rows go FIRST and explicitly: proposals.created_by and
-// proposal_votes.voter_id reference users(id) with NO ACTION (0036), and the
-// order in which one statement's cascades fire is not something to bet a
-// janitor on -- a guest row deleted before a vote row that names it would
-// abort the whole purge.
+// Governance rows go FIRST and explicitly. Before migration 0069,
+// proposals.created_by and proposal_votes.voter_id referenced users(id) with
+// NO ACTION (0036), so a guest row deleted before a vote row that names it
+// aborted the whole purge. Migration 0069 dropped those foreign keys, and the
+// channel-row delete would now cascade the rows anyway, because
+// proposals.channel_id is ON DELETE CASCADE. The explicit deletes stay so the
+// purge does not depend on the order in which cascades fire.
+//
+// 161-1: PurgeChannel and purgeChannelTx share one body. purgeChannelTx runs
+// in the transaction of the caller, so a user deletion can purge a channel
+// inside its own transaction (internal/store/account_delete.go).
 
 import (
 	"context"
@@ -50,6 +56,21 @@ type PurgeChannelStats struct {
 func (s *Store) PurgeChannel(ctx context.Context, channelID uuid.UUID) (PurgeChannelStats, error) {
 	var st PurgeChannelStats
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
+		var perr error
+		st, perr = purgeChannelTx(ctx, tx, channelID)
+		return perr
+	})
+	if err != nil {
+		return PurgeChannelStats{}, err
+	}
+	return st, nil
+}
+
+// purgeChannelTx does the work of PurgeChannel in the transaction tx. It does
+// not commit. If the channel does not exist, it returns ErrNotFound.
+func purgeChannelTx(ctx context.Context, tx pgx.Tx, channelID uuid.UUID) (PurgeChannelStats, error) {
+	var st PurgeChannelStats
+	err := func() error {
 		var createdAt time.Time
 		qerr := tx.QueryRow(ctx,
 			`SELECT created_at FROM channels WHERE id = $1 FOR UPDATE`,
@@ -131,7 +152,7 @@ func (s *Store) PurgeChannel(ctx context.Context, channelID uuid.UUID) (PurgeCha
 			return fmt.Errorf("purge channel row: %w", derr)
 		}
 		return nil
-	})
+	}()
 	if err != nil {
 		return PurgeChannelStats{}, err
 	}

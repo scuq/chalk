@@ -344,7 +344,7 @@ func (d *HTTPDeps) handleAdminUnblockUser(w http.ResponseWriter, r *http.Request
 
 // handleAdminSoftDeleteUser sets users.deleted_at. Sessions and WS
 // conns are kicked just like block. The user row stays so their
-// messages can keep their sender_id pointer.
+// messages can keep their sender_device_id pointer.
 func (d *HTTPDeps) handleAdminSoftDeleteUser(w http.ResponseWriter, r *http.Request) {
 	RequireAdmin(d.Store, func(w http.ResponseWriter, r *http.Request, su *SessionUser) {
 		targetID, perr := parseUserID(r)
@@ -387,9 +387,11 @@ func (d *HTTPDeps) handleAdminSoftDeleteUser(w http.ResponseWriter, r *http.Requ
 // "purged_user" so the same person can't immediately re-register.
 //
 // The cascade wipes sessions, passkeys, recovery_codes, invites,
-// friends, channel members, presence. Messages have sender_id set
-// to NULL via the ON DELETE SET NULL on the FK; the body survives
-// and the UI renders "(deleted)" for the sender.
+// friends, channel members, presence. The DMs of the user are purged
+// for both sides. A channel that the user owned passes to the next
+// member, or is purged if no non-guest member is left. Messages keep
+// their body: messages.sender_device_id is set to NULL through the
+// devices cascade.
 func (d *HTTPDeps) handleAdminPurgeUser(w http.ResponseWriter, r *http.Request) {
 	RequireAdmin(d.Store, func(w http.ResponseWriter, r *http.Request, su *SessionUser) {
 		targetID, perr := parseUserID(r)

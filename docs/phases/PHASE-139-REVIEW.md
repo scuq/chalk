@@ -239,4 +239,4 @@ The operator does these after slices 139-1 to 139-3 ship. Steps 3 to 6 and the n
 Apple guideline 5.1.1(v) says that an app that lets a user create an account must also let the user delete it in the app.
 chalk has no self-service account deletion. A search of `web/src` and `internal` found none.
 The reviewer can create an account in the iOS app, so Apple can reject the app, whatever the review instance does.
-This needs its own phase. Ask the operator before work starts.
+Phase 161 builds it (see [PHASE-161-ACCOUNT.md](PHASE-161-ACCOUNT.md)). Until slice 161-3 ships, the risk stays open.

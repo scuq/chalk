@@ -1211,11 +1211,14 @@ same space.
   - The main page shows the right-click menu of WebView2. Electron showed none.
   - Printing is not measured: Ctrl+P, and the print of the recovery phrase in a child window.
   - The server list holds 20 servers at most, and Electron has no limit. A Release build drops http addresses, also on import, and Electron allows http to loopback.
-- **Self-service account deletion**, not planned yet. Apple guideline 5.1.1(v)
+- **Self-service account deletion** (161, in progress). Apple guideline 5.1.1(v)
   says that an app that lets a user create an account must also let the user
-  delete it in the app. chalk has none, so Apple can reject the iOS app for it.
-  The review instance of phase 139 does not change this. It needs its own phase.
-  Ask the operator before work starts. See
+  delete it in the app. Slice 161-1 is built: the store routine, migration
+  0069, and a store test. It also fixed the admin purge for a user with a DM.
+  Slice 161-2 (the endpoint and the announcements) and slice 161-3 (the web
+  page) are not started, so the iOS app still has no way to delete an account.
+  The review instance of phase 139 does not change this. See
+  [phases/PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) and
   [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW.md).
 - **The SFU seam** (voice design Slice I) for rooms too large for a mesh.
 - **Governance `set_config` proposals.**

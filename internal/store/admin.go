@@ -12,8 +12,9 @@ package store
 //
 //   BlockUser / UnblockUser — set / clear users.blocked_at
 //   SoftDeleteUser — set users.deleted_at
-//   PurgeUser — hard-DELETE the row + cascade + return former
-//     identity so the caller can add the email to the blacklist
+//   PurgeUser — hard-DELETE the row + cascade, purge the DMs, hand over
+//     owned channels, and return the former identity (the caller can add
+//     the email to the blacklist) and the channels that changed
 //
 //   ListUsers — paginated list with optional search across username
 //     / display_name / email; orders by created_at DESC
@@ -256,7 +257,7 @@ func (s *Store) UnblockUser(ctx context.Context, userID uuid.UUID) error {
 }
 
 // SoftDeleteUser sets users.deleted_at = now() for userID. The user
-// row stays so the email remains claimed and messages.sender_id
+// row stays so the email remains claimed and messages.sender_device_id
 // stays valid. Returns ErrNotFound if no such user,
 // ErrCannotModifyAdmin if userID is the admin row.
 //
@@ -295,9 +296,9 @@ func (s *Store) SoftDeleteUser(ctx context.Context, userID uuid.UUID) error {
 
 // ---- Purge --------------------------------------------------------------
 
-// PurgedUser captures the identity of a hard-deleted user so the
-// caller can add the email to the blacklist after the DELETE
-// commits.
+// PurgedUser captures the identity of a hard-deleted user. The caller can add
+// the email to the blacklist after the DELETE commits. AccountDeletion embeds
+// it.
 type PurgedUser struct {
 	UserID      uuid.UUID
 	Username    string
@@ -305,62 +306,45 @@ type PurgedUser struct {
 	Email       string
 }
 
-// PurgeUser hard-deletes the users row for userID. Cascading FKs
-// (sessions, passkeys, recovery_codes, invites, friends, channel
-// members, presence) wipe related data; messages.sender_id is set
-// to NULL via the ON DELETE SET NULL from migration 0009 so the
-// message bodies survive but become orphaned (displayed as
-// "(deleted)" in the UI).
+// PurgeUser hard-deletes the users row for userID in one transaction. It
+// calls deleteUserTx, which the self-service account deletion also uses.
+// Cascading FKs (sessions, passkeys, recovery_codes, invites, friends,
+// channel members, presence) wipe related data. The DMs of the user are
+// purged for both sides. Each non-DM channel that the user owned passes to
+// the next member, or is purged if no non-guest member is left. Each channel
+// that stays loses the key wraps of the user and is marked for key rotation.
+//
+// Messages and attachments of the user stay in the kept channels. The
+// messages.sender_device_id column is set to NULL through the cascade from
+// the devices table.
 //
 // Returns the identity that was deleted (so the caller can add the
-// email to email_blacklist), ErrNotFound if the row was already
-// gone, or ErrCannotModifyAdmin if userID is the admin row (the
-// refuse_admin_delete trigger would also fire; the application
-// guard makes the user-facing error a clean 409).
+// email to email_blacklist) and the channels that changed. Returns
+// ErrNotFound if the row was already gone, or ErrCannotModifyAdmin if userID
+// is the admin row (the refuse_admin_delete trigger would also fire; the
+// application guard makes the user-facing error a clean 409).
+//
+// PurgeUser does not tell the other members. The caller announces the
+// returned channel lists after the commit.
 //
 // PurgeUser does NOT itself touch email_blacklist; that's a
 // separate step the HTTP handler runs after a successful purge.
 // Keeping them separate means a transient blacklist failure
 // doesn't undo the purge.
-func (s *Store) PurgeUser(ctx context.Context, userID uuid.UUID) (PurgedUser, error) {
+func (s *Store) PurgeUser(ctx context.Context, userID uuid.UUID) (AccountDeletion, error) {
 	if userID == uuid.Nil {
-		return PurgedUser{}, fmt.Errorf("PurgeUser: userID required")
+		return AccountDeletion{}, fmt.Errorf("PurgeUser: userID required")
 	}
-	var pu PurgedUser
+	var ad AccountDeletion
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
-		var role string
-		err := tx.QueryRow(ctx,
-			`SELECT id, username::text, display_name, email::text, role
-			   FROM users WHERE id = $1`,
-			userID,
-		).Scan(&pu.UserID, &pu.Username, &pu.DisplayName, &pu.Email, &role)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lookup user: %w", err)
-		}
-		if role == "admin" {
-			return ErrCannotModifyAdmin
-		}
-		// The DELETE cascades via FKs to all dependent tables. The
-		// messages table has ON DELETE SET NULL on sender_id so
-		// message bodies survive.
-		tag, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
-		if err != nil {
-			return fmt.Errorf("delete user: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			// Raced with another purge — extremely unlikely given
-			// admin-only access, but report cleanly.
-			return ErrNotFound
-		}
-		return nil
+		var derr error
+		ad, derr = deleteUserTx(ctx, tx, userID)
+		return derr
 	})
 	if err != nil {
-		return PurgedUser{}, err
+		return AccountDeletion{}, err
 	}
-	return pu, nil
+	return ad, nil
 }
 
 // ---- Listing ------------------------------------------------------------

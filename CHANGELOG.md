@@ -10,6 +10,11 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
+## Unreleased
+
+### Fixed
+- An administrator can now delete a user who has direct messages. Before, the delete failed and the user stayed. Now chalk deletes the direct messages of the user for both people. A channel that the user owned passes to another member. If no other member remains, chalk deletes the channel. Messages that the user sent in other channels stay.
+
 ## v0.16.0 — 25 December 2026 — Your microphone in the room header and linked neighbors
 
 ### Added
