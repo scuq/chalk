@@ -385,15 +385,18 @@ failed in the `lint` job. These changes followed:
   It skips when the dev Postgres container does not run. That is always the
   case in CI.
 
-CI dispatch results at the time of writing:
+CI dispatch results:
 
 - The `windows` job passed on WebView2 1.0.4443.33. It built with warnings as
   errors, and the tests passed.
 - The third dispatch (`a56fee9`) passed `lint`, `windows`, and `build-image`.
   The `unit` job failed, as the bullet above describes.
-- The `ios` job was still running.
-- No dispatch has yet passed `unit`. The result of `integration` after the CI
-  fixes is not recorded here.
+- The `ios` job of the third dispatch passed the Swift tests. The simulator
+  run had 124 tests in 21 suites. The macOS run had 104 tests in 21 suites.
+- The fourth dispatch (`abe32ec`, run 51933660371) passed every job: `lint`,
+  `unit` (with `govulncheck`), `integration`, `build-image`, `windows`, and
+  `ios`. It is the first green `integration` run in CI. The `e2e` job did not
+  run, because the workflow has `if: false` on it.
 
 ## Slices
 
@@ -509,7 +512,9 @@ the design section records it.
 shaped windows on macOS and Windows from 104-6 does not change. It belongs to
 phase 104, not to this phase.
 
-128-6 has one open item. The `windows` job of CI has passed on the new
-WebView2 package. Before you tag v0.16.3, start the CI workflow by hand again,
-now that the CI fixes are in. The `lint`, `unit`, `integration`, and
-`build-image` jobs must all pass. Do not tag until they do.
+128-6 has one open item. The run of the caddy test on a runner without
+`-short` is open (see the third dispatch above).
+
+Done on 2026-12-26: the fourth CI dispatch passed `lint`, `unit`,
+`integration`, `build-image`, `windows`, and `ios`. This was the check before
+the tag v0.16.3.

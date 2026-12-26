@@ -45,6 +45,10 @@ on:
         description: Build the desktop archives even if desktop/ is unchanged
         type: boolean
         default: false
+      force_ios:
+        description: Upload the iOS app even if its sources are unchanged
+        type: boolean
+        default: false
 
 permissions:
   contents: write      # create the Release + upload assets
@@ -198,6 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.desktop.outputs.changed }}
+      ios: ${{ steps.ios.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -209,6 +214,13 @@ jobs:
         run: |
           if [ "$FORCE" = true ]; then changed=true
           else changed=$(tools/desktop-changed.sh "$GITHUB_REF_NAME"); fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - id: ios
+        env:
+          FORCE: ${{ inputs.force_ios }}
+        run: |
+          if [ "$FORCE" = true ]; then changed=true
+          else changed=$(tools/ios-changed.sh "$GITHUB_REF_NAME"); fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
   # The Electron shell from desktop/. It builds Linux only, for both CPU
@@ -392,6 +404,19 @@ jobs:
           path: dist-native/*
           retention-days: 1
           if-no-files-found: error
+
+  # 136-10: this job uploads the iOS app to App Store Connect. The app is not
+  # part of the release assets.
+  # It runs only if the iOS sources changed or force_ios is on.
+  # The release job does not wait for it, so an iOS failure does not block the release.
+  native-ios:
+    needs: changes
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.ios == 'true' }}
+    uses: ./.github/workflows/ios.yml
+    with:
+      version: ${{ github.ref_name }}
+      upload: true
+    secrets: inherit
 
   # ---- One Release carrying all of it -------------------------------------
   # The native Windows app from windows/ (phase 151), built on a Windows runner.

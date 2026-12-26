@@ -138,9 +138,13 @@ Decision of the owner, 2026-12-26: the owner is not a trader under the EU Digita
 
 ## Upload and release checklist
 
-1. Run `tools/ios-version.sh` on the Mac. It sets `MARKETING_VERSION` of the app and of the push extension to the topmost version of `CHANGELOG.md`, 0.16.2, and sets the build number to 1. The owner ran it on 2026-12-26, so the project file is at 0.16.2, build 1. The archive and the upload of 0.16.2 are the next step.
-2. Archive the app in Xcode.
-3. Upload the archive to App Store Connect.
+1. Start the upload. The default path is GitHub (slice 136-10):
+   - On a `v*` tag, the release workflow uploads the app if the iOS sources changed since the previous tag. The version is the tag, and the build number is the GitHub run number.
+   - For a manual run, go to Actions, then **ios**, then **Run workflow**. Turn **upload** on. With **upload** off, the run is a dry run.
+   - To upload although the iOS sources did not change, run the release workflow by hand with `force_ios` on.
+   - The first run on GitHub has not happened yet. Do a dry run first.
+2. Fallback, from the Mac: run `tools/ios-version.sh`. It sets `MARKETING_VERSION` of the app and of the push extension to the topmost version of `CHANGELOG.md`, 0.16.3, and sets the build number to 1. The owner ran it on 2026-12-26, so the project file is at 0.16.3, build 1. Then archive the app in Xcode.
+3. Fallback, from the Mac: upload the archive to App Store Connect.
 4. Wait for the processing of the build. Answer the encryption questions of the build.
 5. Run an internal TestFlight test of the build.
 6. Check the entitlement of the archived app. `ios/chalk/chalk.entitlements` says `development` for `aps-environment`. Run `codesign -d --entitlements :- chalk.app` on the archived app and read the value. It must be `production`, because a TestFlight build or an App Store build sends to the production host of Apple (phase 136, slice 136-4a).

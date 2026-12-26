@@ -4,3 +4,4 @@ Report, block, and delete your own account. The iPad top bar clears the status b
 - Block a user. Open the menu of a message that someone else sent, and select block sender. The blocked user can no longer send you friend requests, call you, or write to you in a direct message. You get no push notifications from them.
 - Delete your account. Open your profile, select security, and select delete account.
 - Fix on iPad. The top bar no longer sits under the status bar. Before, the clock and the battery covered the logo and the user menu.
+- Notifications. On iPhone and iPad, the app asks to send you notifications after you sign in. It starts with direct messages. If you turn notifications off in settings, they stay off on that device.

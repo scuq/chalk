@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.2, build 1 (2026-12-26). The owner archives and uploads 0.16.2, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26). Slice 136-9 (build warnings) is built (2026-12-26), with one item open.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.3, build 1 (2026-12-26). The owner archives and uploads 0.16.3, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26). Slice 136-9 (build warnings) is built (2026-12-26), with one item open. Slice 136-10 (the release uploads the iOS app) is built (2026-12-26) and has not run on GitHub yet. The dry run and the first upload are open. Slice 136-10 replaces slice 136-5c.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -98,14 +98,15 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-4b | Device rows, a sealed WebSocket frame, fan-out from the dispatcher, chalkd builds the sender. No account needed. | built, 2026-11-16 |
 | 136-4c | chalkctl support for the key, and the `docs/deployment.md` env table. No account needed. | built, 2026-11-16 |
 | 136-4d | Shell registration, the bridge, the extension, the tap, a device test. Part 1 needs no account. Parts 1 and 2 need no account. The rest needs the paid account. | parts 1, 2, and 3 built, 2026-11-16. Part 3 checked on a device. |
-| 136-5 | Distribution through TestFlight. Three parts. See below. | 136-5a built, 2026-11-16. 136-5b: first upload done. The internal TestFlight test is open. 136-5c not started. |
+| 136-5 | Distribution through TestFlight. Three parts. See below. | 136-5a built, 2026-11-16. 136-5b: first upload done. The internal TestFlight test is open. 136-5c replaced by 136-10. |
 | 136-5a | Release preparation: Web Inspector in Debug only, deployment target 17.0, ignore rules, a CI job for the Swift tests, the export compliance record. No account needed. | built, 2026-11-16 |
 | 136-5b | The first upload to App Store Connect from the Mac of the owner. Needs the paid account. | first upload done. The internal TestFlight test is open. |
-| 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | not started |
+| 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | replaced by 136-10 |
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
-| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Screenshots done (2026-12-26). Open: the owner archives and uploads 0.16.2, enters the material in App Store Connect, and submits for App Review. |
+| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Screenshots done (2026-12-26). Open: the owner archives and uploads 0.16.3, enters the material in App Store Connect, and submits for App Review. |
 | 136-8 | The iPad top bar: the desktop header stays below the iOS status bar. See below. | built, 2026-12-26 |
 | 136-9 | Build warnings: five Xcode warnings cleared, no change in behavior. See below. | built, 2026-12-26. Open: the "Update to recommended settings" prompt in Xcode. |
+| 136-10 | The release uploads the iOS app to App Store Connect from GitHub. See below. | built, 2026-12-26. Not run on GitHub yet. Open: the dry run, the first upload, and the checks of that build. |
 
 ### 136-1 device test
 
@@ -988,7 +989,7 @@ The slice has three parts. Part a needs no account and is built.
 | --- | --- | --- | --- |
 | 136-5a | Release preparation. | no | built, 2026-11-16 |
 | 136-5b | The first upload from the Mac of the owner. | yes | first upload done. The internal TestFlight test is open. |
-| 136-5c | A GitHub release job. | yes | not started |
+| 136-5c | A GitHub release job. | yes | replaced by 136-10 |
 
 On 16 November 2026 the owner decided: the first upload is done locally from the Mac, and the GitHub release job comes later.
 The owner checked that the free macOS runners of GitHub offer Xcode 27.
@@ -1094,9 +1095,10 @@ The operator must set up the review instance (the manual checklist of phase 139)
 
 The owner decided on 16 November 2026 that a native app carries the chalk version in its own project file.
 This breaks the rule of one version number in the repository.
+Amended on 2026-12-26 (slice 136-10): for an upload from GitHub, the version comes from the tag and the build number is the GitHub run number. The project file is not changed. The hand-set version stays for an upload from the Mac with `tools/ios-version.sh`.
 The same rule applies to the native macOS app of phase 138 and to a possible Android app.
 
-- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.16.2, build 1 since 2026-12-26 (`tools/ios-version.sh`). The script sets the next version. The app and the extension must have the same version, or Apple warns.
+- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.16.3, build 1 since 2026-12-26 (`tools/ios-version.sh`). The script sets the next version. The app and the extension must have the same version, or Apple warns.
 - The target `chalkTests` stays at `1.0`, because it never ships.
 - The owner runs `tools/ios-version.sh` before each upload to Apple. It sets the version to the current chalk release (phase 144-4).
 - The app does not need a new version for each chalk release, because it only loads the web client from the server. A server update never needs a new app build.
@@ -1109,15 +1111,16 @@ Rejected: stamp the version at archive time from the git tag with a script.
 This keeps the rule of one version number.
 It loses the Archive button of Xcode for the local upload.
 The script `tools/ios-version.sh` is not this: the owner runs it before the archive, and it edits the project file.
+Slice 136-10 accepts this option for the upload from GitHub, where no Archive button exists. `tools/ios-release.sh` takes the version and the build number as arguments.
 
 #### 136-5b: the first upload from the Mac
 
 Needs the paid account.
 The first upload of version 0.12.5 succeeded on 16 November 2026, after the fix in "First upload failure".
 TestFlight processing of the build and the internal test are not done.
-The project is at 0.16.2, build 1, since 2026-12-26. The archive and the upload of 0.16.2 are open (see slice 136-7).
+The project is at 0.16.3, build 1, since 2026-12-26. The archive and the upload of 0.16.3 are open (see slice 136-7). The default path is now the GitHub upload of slice 136-10.
 
-The steps of the owner:
+The steps of the owner for the first upload from the Mac. Since slice 136-10 the default path is GitHub (see "136-10"), and the Mac is the fallback:
 
 1. Select the team in Xcode.
 2. Make the App ID.
@@ -1129,6 +1132,8 @@ The steps of the owner:
 8. Test with TestFlight internal testers first.
 
 #### 136-5c: the GitHub release job
+
+Slice 136-10 replaced this plan on 2026-12-26. The owner chose manual signing with profiles in secrets, because a key with the Developer role possibly cannot make or download profiles. This section is the original plan, and it is not current.
 
 - A new `ios` job in `.github/workflows/release.yml` runs on a macOS runner for each `v*` tag.
   1. It sets the version. How it does this is open, because of the decision in "Version of the app". The job possibly reads the version from the project file or sets `MARKETING_VERSION` from the tag.
@@ -1214,7 +1219,7 @@ Open:
 
 - The screenshots are done (`ios/appstore/screenshots/`). The text of each field and the answers for each form are in `ios/appstore/`.
 - The owner enters the material in App Store Connect, and submits for App Review.
-- The owner archives and uploads version 0.16.2 (`tools/ios-version.sh` ran on 2026-12-26), and checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
+- The owner uploads version 0.16.3 (`tools/ios-version.sh` ran on 2026-12-26). Slice 136-10 gives the default path, which is GitHub. The owner then checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
 - Guideline 1.2: chalk has a function to report a message (phase 162) and a function to block a user (phase 163), and the review notes claim both. Apple can still reject the app under this guideline (see `docs/app-store.md`).
 - Guideline 4.2 stays a risk.
 
@@ -1231,7 +1236,7 @@ A test in `web/src/theme-phone.test.ts` holds the rule.
 ### 136-9 Build warnings
 
 Built on 2026-12-26.
-Xcode showed five build warnings before the 0.16.2 archive.
+Xcode showed five build warnings before the 0.16.3 archive.
 They are cleared and the behavior does not change.
 
 - `applyRoute()` in `ios/chalk/Call/CallEngine.swift` uses the audio session option `.allowBluetoothHFP`. Before, it used `.allowBluetooth`. The SDK marks the old name deprecated and names the new one as its replacement. Both have the raw value 0x4. The new one is available from iOS 1.0, so the deployment target 17.0 is fine. Bluetooth headsets in calls behave the same.
@@ -1245,6 +1250,79 @@ If the owner accepts it, Xcode rewrites build settings in the project file.
 The change cannot be reviewed from the command line before the owner accepts it.
 The owner accepts it in Xcode in a separate change.
 Then the owner reviews the diff of `ios/chalk.xcodeproj/project.xcproj`.
+
+### 136-10 The release uploads the iOS app
+
+Built on 2026-12-26.
+The workflow has not run on GitHub yet.
+The slice moves the build for App Store Connect from the Mac to GitHub.
+It replaces the plan of 136-5c.
+
+Decisions of the owner, 2026-12-26:
+
+- GitHub makes the iOS build for App Store Connect. The Mac is the fallback.
+- The version comes from the tag, as for macOS and Windows. The build number is the GitHub run number.
+  This replaces the hand-set version for uploads (see "Version of the app").
+  `tools/ios-version.sh` stays for an upload from the Mac.
+- An upload happens only in these two cases:
+  1. The iOS sources changed since the previous tag.
+  2. A manual run of `release.yml` sets `force_ios`.
+- Signing is manual, with the Apple Distribution certificate and two App Store profiles.
+  The owner chose this because a key with the Developer role possibly cannot make or download profiles through the API. This is not verified.
+  The Developer ID certificate of macOS cannot sign App Store builds.
+
+What was built:
+
+- `ios/chalk.xcodeproj/project.xcproj`: the `chalk` target has `PROVISIONING_PROFILE_SPECIFIER = $(CHALK_PROFILE_APP)`. The `chalkPush` target has `$(CHALK_PROFILE_PUSH)`.
+  Both variables are empty on the Mac, so automatic signing there does not change. A simulator build passes.
+  The macOS target shares the bundle id `at.73c.chalk` and is not affected.
+  CI sets the variables for manual signing.
+- `tools/ios-release.sh <version> <build> <outdir>` runs from `ios/`. It uses bash 3.2 and passes shellcheck. It does these steps:
+  1. It installs the two App Store profiles. It checks their bundle ids, and that they are App Store profiles with no devices and no `get-task-allow`.
+  2. It archives with manual signing ("Apple Distribution").
+  3. It exports an `.ipa`.
+  4. It checks the exported app. The signatures must be valid, and `get-task-allow` must be absent.
+     `chalk.app` must have `aps-environment` set to `production`. The extension must have `production` or no value.
+     The version and the build number must be the requested ones.
+  5. If `UPLOAD=1`, it exports again with the destination `upload`, with the App Store Connect API key.
+  The header of the script lists the environment variables.
+- `tools/ios-changed.sh <tag>` prints `true` or `false`.
+  The base is the `v*` tag before `<tag>` in version order.
+  It compares `ios/chalk/`, `ios/chalkPush/`, `ios/PushShared/`, `ios/Shared/`, `ios/Info.plist`, `ios/chalk.xcodeproj/`, and `tools/ios-release.sh`.
+  On past tags it printed `true` for v0.16.2, `true` for v0.16.1, and `false` for v0.15.12.
+- `.github/workflows/ios.yml` is a reusable workflow (`workflow_call` with `version` and `upload`) and a manual run (`workflow_dispatch` with `version` and `upload`).
+  For a manual run, `upload` is off by default, and that is a dry run.
+  The job runs on the `xcode-27` runner. It imports the certificate into a job keychain, decodes the profiles and the API key, and runs the script.
+  It always removes the keychain, the profiles, and the key.
+- `.github/workflows/release.yml` has the input `force_ios`, the output `ios` of the `changes` job, and the job `native-ios`, which calls `ios.yml` with `upload` on.
+  The `release` job does not wait for `native-ios`, so an iOS failure never blocks the release.
+
+Secrets, added on 2026-12-26:
+
+| Secret | Content |
+| --- | --- |
+| `IOS_DIST_P12_B64` | The Apple Distribution certificate, as base64 of the `.p12` file. |
+| `IOS_DIST_P12_PASSWORD` | The password of the `.p12` file. |
+| `IOS_PROFILE_APP_B64` | The profile "chalk App Store" for `at.73c.chalk`. |
+| `IOS_PROFILE_PUSH_B64` | The profile "chalk Push App Store" for `at.73c.chalk.chalkPush`. |
+
+The upload uses the team API key of the macOS job (`MACOS_NOTARY_KEY_*`). Its name is "github-chalk", and it has the Developer role, which can upload builds.
+
+CAUTION: The certificate and both profiles expire on 26 December 2027.
+Before that date, do these steps in order:
+
+1. Make a new Apple Distribution certificate.
+2. Make two new App Store profiles with it.
+3. Update the four secrets.
+
+Manual checklist, all open:
+
+- Run `ios.yml` by hand with `upload` off. The dry run must pass.
+- Run the first upload. The build must show in App Store Connect and in TestFlight.
+- Answer the encryption questions of the build (see "Export compliance").
+- Install the build from TestFlight. Check that push works, which needs `aps-environment` set to `production`.
+
+Open question: if the export of Xcode 27 still accepts an upload with an API key of the Developer role. The expected answer is yes. No run has shown it.
 
 ## Threat model draft
 

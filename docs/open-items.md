@@ -5,7 +5,7 @@ What is **not** done. Shipped history lives in [phase-log.md](phase-log.md)
 is the authority on what is still open, and `CLAUDE.md` points here rather than
 carrying it.
 
-Latest release: **v0.16.2** — keep this in step with the topmost `## vX.Y.Z`
+Latest release: **v0.16.3** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
@@ -1174,7 +1174,7 @@ same space.
   uploads the registration again after each welcome). The rule that chalkd sends no push to a user
   with a device online stays per user, so an online desktop suppresses the push to the phone.
   While Xcode is attached, a swipe does not close the connection of the app, so the server keeps the
-  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Also open: 136-5c the GitHub release job, and the device checks. The Beta App Review sign-in is done (phase 139: a review instance with
+  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Slice 136-10 is built (2026-12-26): the release workflow uploads the iOS app from GitHub when the iOS sources changed. It has not run on GitHub yet. Open: a dry run of `ios.yml` with upload off, the first upload (the build must show in App Store Connect and in TestFlight), the encryption questions of that build, an install from TestFlight with a check that push works (`aps-environment` `production`), and the question if the export of Xcode 27 accepts the API key with the Developer role (expected yes). The certificate and both profiles expire on 2027-12-26: make a new certificate, then new profiles, then update the four `IOS_*` secrets. 136-5c is replaced by 136-10. Also open: the device checks. The Beta App Review sign-in is done (phase 139: a review instance with
   no TOTP step, ready on 2026-12-26). The export compliance decision is made (2026-11-16, standard
   encryption). `ios/Info.plist` has no `ITSAppUsesNonExemptEncryption` key, because the first upload
   failed with it set to `true` and no code. Open owner steps: answer the
@@ -1198,8 +1198,8 @@ same space.
   notes (`docs/app-store.md`). The reason codes of the manifest were not
   checked against the page of Apple. The screenshots are done (2026-12-26,
   `ios/appstore/screenshots/`), and the text of each field is in `ios/appstore/`.
-  The project is at 0.16.2, build 1. Open: the entries in App
-  Store Connect, the App Review submission, the archive and the upload of 0.16.2, a check that `aps-environment` of the archived app is
+  The project is at 0.16.3, build 1. Open: the entries in App
+  Store Connect, the App Review submission, the archive and the upload of 0.16.3, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
   The client has a function to report a message (phase 162), and the review
   notes claim it. The client has a button to block a user (phase 163), and the
