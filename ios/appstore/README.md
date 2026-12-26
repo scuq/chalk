@@ -3,7 +3,7 @@
 This directory holds the text and the screenshots for the App Store listing of the chalk iOS app.
 Each text field has its own file, so a copy takes exactly one field.
 The rationale, the decisions, and the submission checklist are in [../../docs/app-store.md](../../docs/app-store.md).
-The state of this file is 2026-12-26, for version 0.16.1 of the app.
+The state of this file is 2026-12-26, for version 0.16.2 of the app.
 
 Never write real credentials in this directory.
 The reviewer user name and password stay in App Store Connect only.
@@ -22,13 +22,13 @@ The counts below are characters, and for the keywords also bytes.
 | Promotional Text | `promotional-text.txt` | 170 | 141 |
 | Description | `description.txt` | 4000 | 1494 |
 | Keywords | `keywords.txt` | 100 bytes | 89 characters, 89 bytes |
-| What's New in This Version | `whats-new.txt` | 4000 | 569 |
+| What's New in This Version | `whats-new.txt` | 4000 | 744 |
 | App Review Information, Notes | `review-notes.txt` | 4000 (possibly) | 3316 |
 
 Rules for the files:
 
 - `keywords.txt` has commas and no spaces after the commas.
-- `whats-new.txt` is the text for 0.16.1. It comes from `## v0.16.1` in `CHANGELOG.md`. Write a new text for each version.
+- `whats-new.txt` is the text for 0.16.2. It covers `## v0.16.1` and `## v0.16.2` in `CHANGELOG.md`, because 0.16.1 was never uploaded. Write a new text for each version.
 - `review-notes.txt` has two placeholders: `<reviewer user>` and `<password>`. Replace both in App Store Connect.
 - `review-notes.txt` names the demo users ada, kai, and noa, and the channel general.
 - Contact name, phone number, and email address have their own fields in App Review Information. The notes do not repeat them.
@@ -124,7 +124,7 @@ Answer: the owner is not a trader. The owner decided this on 2026-12-26.
 
 ### Version and review
 
-- Choose the processed build of version 0.16.1.
+- Choose the processed build of version 0.16.2.
 - Answer the encryption questions of the build as in "Export compliance" below.
 - Enter the review information from `review-notes.txt`. The review instance is `https://chalk-a.abyle.org` (phase 139).
 - Choose the release type: manual, automatic, or phased.

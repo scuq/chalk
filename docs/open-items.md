@@ -1181,8 +1181,8 @@ same space.
   notes (`docs/app-store.md`). The reason codes of the manifest were not
   checked against the page of Apple. The screenshots are done (2026-12-26,
   `ios/appstore/screenshots/`), and the text of each field is in `ios/appstore/`.
-  The project is at 0.16.1, build 1. Open: the entries in App
-  Store Connect, the App Review submission, the archive and the upload of 0.16.1, a check that `aps-environment` of the archived app is
+  The project is at 0.16.2, build 1. Open: the entries in App
+  Store Connect, the App Review submission, the archive and the upload of 0.16.2, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
   The client has a function to report a message (phase 162), and the review
   notes claim it. The client has a button to block a user (phase 163), and the

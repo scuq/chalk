@@ -138,7 +138,7 @@ Decision of the owner, 2026-12-26: the owner is not a trader under the EU Digita
 
 ## Upload and release checklist
 
-1. Run `tools/ios-version.sh` on the Mac. It sets `MARKETING_VERSION` of the app and of the push extension to the topmost version of `CHANGELOG.md`, 0.16.1, and sets the build number to 1. The owner ran it on 2026-12-26, so the project file is at 0.16.1, build 1. The archive and the upload of 0.16.1 are the next step.
+1. Run `tools/ios-version.sh` on the Mac. It sets `MARKETING_VERSION` of the app and of the push extension to the topmost version of `CHANGELOG.md`, 0.16.2, and sets the build number to 1. The owner ran it on 2026-12-26, so the project file is at 0.16.2, build 1. The archive and the upload of 0.16.2 are the next step.
 2. Archive the app in Xcode.
 3. Upload the archive to App Store Connect.
 4. Wait for the processing of the build. Answer the encryption questions of the build.
