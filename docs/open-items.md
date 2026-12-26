@@ -1362,7 +1362,7 @@ Two deliberate exclusions:
   `NODE_ENV=production`, so released images ship unminified bundles with inline
   sourcemaps. Costlier since 52-2 (the MediaPipe chunk is 153 KB minified vs
   737 KB as shipped).
-- Phase 128 has an open owner decision. An audit of the public workflow logs on 2026-12-26 found that the `image` job wrote SLSA provenance with the account email of the pusher. The job printed it in the logs of 46 runs, and it is attached to every image published to GHCR with provenance. The workflow now has `provenance: false`. The owner must decide about the logs of the earlier runs (delete them for each run) and about the published images (rebuild or delete them). Details are in
+- Phase 128 has an open owner decision. An audit of the public workflow logs on 2026-12-26 found that the `image` job wrote SLSA provenance with the account email of the pusher. The job printed it in the logs of 46 runs, and it is attached to every image published to GHCR with provenance. The workflow now has `provenance: false`. On 2026-12-26 the owner deleted the logs of the 46 runs with the GitHub API. None of the 46 logs can be downloaded, and a rescan of all run logs on GitHub found the email in none of them. The owner must decide about the published images that were pushed before `provenance: false`: rebuild or delete them. Deployed servers need the old versions for rollback, so the images stay for now. Details are in
   [phases/PHASE-128-TOOLCHAIN.md](phases/PHASE-128-TOOLCHAIN.md).
 - Phase 128 left five items open on purpose:
   - Preact 10.29.8 to 11.x (major release, its own phase with a UI sweep, because Preact 11 no longer appends `px` to numeric style values).

@@ -529,12 +529,16 @@ logs found no credential. It found a privacy leak.
   `mode=max`. The only fix is `provenance: false`, which is set in
   `release.yml`. Nothing in chalk uses the attestation. `chalkctl` verifies the
   cosign signature and reads the OCI labels. The SBOM stays.
-- Open for the owner: the logs of the earlier runs and the provenance of the
-  images already published still carry the email. The owner can delete the
-  logs for each run. The published images need a rebuild or a deletion.
+- Closed: on 2026-12-26 the owner deleted the logs of the 46 runs with the
+  GitHub API. None of the 46 logs can be downloaded. A rescan of every run
+  log still on GitHub found the email in none of them.
+- Open for the owner: the images published to GHCR before `provenance: false`
+  still carry the provenance with the email. Deployed servers need the old
+  versions for rollback, so the images stay for now. The owner can rebuild or
+  delete them later.
 
-128-6 has two open items. The owner decision about the old logs and the
-published images is the second (see the audit note above). The run of the caddy test on a runner without
+128-6 has two open items. The owner decision about the published images is the
+second (see the audit note above). The run of the caddy test on a runner without
 `-short` is open (see the third dispatch above).
 
 Done on 2026-12-26: the fourth CI dispatch passed `lint`, `unit`,
