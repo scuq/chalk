@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: shellcheck bootstrap
+      - name: shellcheck
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
-          find bootstrap -name '*.sh' -print0 | xargs -0 shellcheck -x
+          git ls-files -z '*.sh' | xargs -0 shellcheck -x
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -79,6 +79,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # 128-6: the integration tests need a migrated database and the fixture
+      # users from users.sql. Without this step, the tests fail on the empty
+      # database that the postgres service starts with.
+      - name: migrate and load the fixture users
+        env:
+          CHALK_DB_URL: postgres://chalk:chalk@127.0.0.1:5432/chalk?sslmode=disable
+        run: |
+          go build -o "$RUNNER_TEMP/chalkd" ./cmd/chalkd
+          CHALK_TOTP_ENC_KEY="$(head -c 32 /dev/urandom | base64)" "$RUNNER_TEMP/chalkd" --migrate-only --tls-mode=off
+          psql "$CHALK_DB_URL" -v ON_ERROR_STOP=1 -q -f test/integration/fixtures/users.sql
       - name: integration tests
         env:
           CHALK_TEST_PGURL: postgres://chalk:chalk@127.0.0.1:5432/chalk?sslmode=disable

@@ -46,9 +46,9 @@ if ! command -v docker >/dev/null 2>&1; then
   die "docker not on PATH; install docker or set CHALK_DB_URL manually and use 'make run'"
 fi
 
-if docker ps --format '{{.Names}}' | grep -qx "$PG_NAME"; then
+if grep -qx "$PG_NAME" <<<"$(docker ps --format '{{.Names}}')"; then
   ok "postgres container $PG_NAME already running"
-elif docker ps -a --format '{{.Names}}' | grep -qx "$PG_NAME"; then
+elif grep -qx "$PG_NAME" <<<"$(docker ps -a --format '{{.Names}}')"; then
   log "starting existing postgres container $PG_NAME"
   docker start "$PG_NAME" >/dev/null
   ok "postgres started"

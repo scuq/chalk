@@ -10,7 +10,7 @@ if [ "$confirm" != "wipe" ]; then
   exit 1
 fi
 
-if ! docker ps --format '{{.Names}}' | grep -q '^chalk-pg$'; then
+if ! grep -q '^chalk-pg$' <<<"$(docker ps --format '{{.Names}}')"; then
   echo "chalk-pg is not running. start the dev stack first." >&2
   exit 1
 fi

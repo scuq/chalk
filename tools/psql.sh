@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # Prefer the running container; fall back to host psql if installed.
-if docker ps --format '{{.Names}}' | grep -q '^chalk-pg$'; then
+if grep -q '^chalk-pg$' <<<"$(docker ps --format '{{.Names}}')"; then
   exec docker exec -it chalk-pg psql -U chalk -d chalk
 fi
 

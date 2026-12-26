@@ -323,10 +323,46 @@ These steps passed:
 These steps did not run on the build machine:
 
 - The Windows app. The machine cannot build it. The `windows` job of CI
-  (build with warnings as errors, then the tests) runs only on manual
-  dispatch. The release workflow builds the app from the tag.
+  (build with warnings as errors, then the tests) built it instead. See the CI
+  part below.
 - The iOS and macOS apps. No native dependency changed. The WebRTC update is
   deferred.
+
+128-6 also fixed the CI workflow (`.github/workflows/ci.yml`). CI runs only on
+manual dispatch, so its faults stayed unseen. The first dispatch for 128-6
+failed in the `lint` job. These changes followed:
+
+- The `lint` job ran `find bootstrap -name '*.sh'`, but the `bootstrap/`
+  directory no longer exists. `find` failed, shellcheck got no files, and it
+  exited with 123. The step is now named `shellcheck`. It checks every tracked
+  shell script with `git ls-files -z '*.sh' | xargs -0 shellcheck -x`.
+- shellcheck 0.12.0 reported six SC2337 warnings. They were in
+  `tools/reset-db.sh`, `tools/psql.sh`, `tools/macos-native-package.sh`,
+  `tools/dev.sh` (two), and `tools/dev-reset-with-auth.sh`. With `pipefail`,
+  `cmd | grep -q` can fail at random. `grep -q` exits on the first match, and
+  the upstream command can then die of SIGPIPE. Each pipe became
+  `grep -q PATTERN <<<"$(cmd)"`. The scripts are bash. The macOS script also
+  runs on bash 3.2, which has here-strings. shellcheck 0.12.0 is now clean on
+  all 13 tracked scripts. The CI runner has shellcheck 0.11.0, which this
+  slice did not run.
+- The `integration` job never had a working run. It did not migrate the
+  database, and it did not load `test/integration/fixtures/users.sql`, which
+  the suite needs. The job has a new step before the tests, named "migrate and
+  load the fixture users". It builds `chalkd`, runs `chalkd --migrate-only
+  --tls-mode=off` with a random `CHALK_TOTP_ENC_KEY`, and loads the fixtures
+  with `psql -v ON_ERROR_STOP=1`. This is the procedure that passed locally.
+- `govulncheck ./...` (the `unit` job runs it) reports "No vulnerabilities
+  found" on go1.27.5 with the updated modules. It ran in the
+  `golang:1.27-alpine` container, because the build machine mixes a system Go
+  1.26 with the toolchain switch of the module.
+
+CI dispatch results at the time of writing:
+
+- The `windows` job passed on WebView2 1.0.4443.33. It built with warnings as
+  errors, and the tests passed.
+- The `ios` job was still running.
+- No dispatch has yet run `lint`, `unit`, `integration`, and `build-image`
+  after the CI fixes.
 
 ## Slices
 
@@ -442,7 +478,7 @@ the design section records it.
 shaped windows on macOS and Windows from 104-6 does not change. It belongs to
 phase 104, not to this phase.
 
-128-6 has one open item. No local run built the Windows app with the new
-WebView2 package. Before you tag v0.16.3, start the CI workflow by hand, so
-that the `windows` job builds and tests the app. Or watch the Windows job of
-the release workflow, and do not publish the release until it passes.
+128-6 has one open item. The `windows` job of CI has passed on the new
+WebView2 package. Before you tag v0.16.3, start the CI workflow by hand again,
+now that the CI fixes are in. The `lint`, `unit`, `integration`, and
+`build-image` jobs must all pass. Do not tag until they do.

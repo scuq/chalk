@@ -47,7 +47,7 @@ codesign --verify --deep --strict "$bundle" || fail "the code signature of the b
 if [ "${NOTARIZED:-}" = 1 ]; then
   xcrun stapler validate "$bundle" >/dev/null || fail "the bundle has no valid stapled ticket"
   spctl --assess --type execute "$bundle" || fail "Gatekeeper does not accept the bundle"
-  ! codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q get-task-allow ||
+  ! grep -q get-task-allow <<<"$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null)" ||
     fail "the bundle has the get-task-allow entitlement"
 fi
 

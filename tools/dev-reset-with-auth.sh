@@ -46,7 +46,7 @@ if ! docker inspect "$PG_NAME" >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! docker ps --format '{{.Names}}' | grep -qx "$PG_NAME"; then
+if ! grep -qx "$PG_NAME" <<<"$(docker ps --format '{{.Names}}')"; then
   echo "error: container '$PG_NAME' is not running" >&2
   echo "       start it first with: make dev" >&2
   exit 1
