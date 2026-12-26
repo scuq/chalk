@@ -71,8 +71,9 @@ jobs:
           v=${VERSION#v}
           [ -n "$v" ] || v=$(awk '/^## v[0-9]/ { print substr($2, 2); exit }' ../CHANGELOG.md)
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "build=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "chalk $v ($GITHUB_RUN_NUMBER)"
+          b=$(date -u +%y%j%H%M)
+          echo "build=$b" >> "$GITHUB_OUTPUT"
+          echo "chalk $v ($b)"
 
       - name: Import the certificate, the profiles and the API key
         shell: bash

@@ -512,7 +512,29 @@ the design section records it.
 shaped windows on macOS and Windows from 104-6 does not change. It belongs to
 phase 104, not to this phase.
 
-128-6 has one open item. The run of the caddy test on a runner without
+Found while auditing the logs (2026-12-26): an audit of the public workflow
+logs found no credential. It found a privacy leak.
+
+- Credentials: the logs hold no private key, token, or password. GitHub masked
+  the secrets (875 masked references). The API key id and the issuer id did
+  not appear unmasked. 53 runs still had logs. 92 runs were past the retention
+  time.
+- Leak: the `image` job had `provenance: true`. In a public repository,
+  buildx then writes SLSA provenance that holds the full GitHub event
+  payload. The payload includes the account email of the pusher, which is not
+  public on the GitHub profile. The job printed the payload in the "Metadata"
+  group (46 runs). It is also attached to every image that was published to
+  GHCR with provenance.
+- Fix: a local test showed that buildx writes the payload in `mode=min` and in
+  `mode=max`. The only fix is `provenance: false`, which is set in
+  `release.yml`. Nothing in chalk uses the attestation. `chalkctl` verifies the
+  cosign signature and reads the OCI labels. The SBOM stays.
+- Open for the owner: the logs of the earlier runs and the provenance of the
+  images already published still carry the email. The owner can delete the
+  logs for each run. The published images need a rebuild or a deletion.
+
+128-6 has two open items. The owner decision about the old logs and the
+published images is the second (see the audit note above). The run of the caddy test on a runner without
 `-short` is open (see the third dispatch above).
 
 Done on 2026-12-26: the fourth CI dispatch passed `lint`, `unit`,

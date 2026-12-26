@@ -112,7 +112,9 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           pull: true
-          provenance: true
+          # 128-6: provenance is off. In a public repository, buildx writes the
+          # GitHub event payload, with the email of the pusher, into it.
+          provenance: false
           sbom: true
           tags: |
             ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}

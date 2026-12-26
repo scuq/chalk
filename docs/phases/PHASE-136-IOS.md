@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.3, build 1 (2026-12-26). The owner archives and uploads 0.16.3, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26). Slice 136-9 (build warnings) is built (2026-12-26), with one item open. Slice 136-10 (the release uploads the iOS app) is built (2026-12-26) and has not run on GitHub yet. The dry run and the first upload are open. Slice 136-10 replaces slice 136-5c.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.3, build 1 (2026-12-26). The owner archives and uploads 0.16.3, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26). Slice 136-9 (build warnings) is built (2026-12-26), with one item open. Slice 136-10 (the release uploads the iOS app) is built (2026-12-26). The dry run passed, and the first upload (0.16.3 (154)) is done (2026-12-26). The encryption questions, the install from TestFlight, and the check of push are open. Slice 136-10 replaces slice 136-5c.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -106,7 +106,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Screenshots done (2026-12-26). Open: the owner archives and uploads 0.16.3, enters the material in App Store Connect, and submits for App Review. |
 | 136-8 | The iPad top bar: the desktop header stays below the iOS status bar. See below. | built, 2026-12-26 |
 | 136-9 | Build warnings: five Xcode warnings cleared, no change in behavior. See below. | built, 2026-12-26. Open: the "Update to recommended settings" prompt in Xcode. |
-| 136-10 | The release uploads the iOS app to App Store Connect from GitHub. See below. | built, 2026-12-26. Not run on GitHub yet. Open: the dry run, the first upload, and the checks of that build. |
+| 136-10 | The release uploads the iOS app to App Store Connect from GitHub. See below. | built, 2026-12-26. The dry run passed, and the first upload is done (0.16.3 (154)). Open: the encryption questions, the install from TestFlight, and the check of push. |
 
 ### 136-1 device test
 
@@ -1095,7 +1095,7 @@ The operator must set up the review instance (the manual checklist of phase 139)
 
 The owner decided on 16 November 2026 that a native app carries the chalk version in its own project file.
 This breaks the rule of one version number in the repository.
-Amended on 2026-12-26 (slice 136-10): for an upload from GitHub, the version comes from the tag and the build number is the GitHub run number. The project file is not changed. The hand-set version stays for an upload from the Mac with `tools/ios-version.sh`.
+Amended on 2026-12-26 (slice 136-10): for an upload from GitHub, the version comes from the tag and the build number comes from the time of the run (see "136-10"). The project file is not changed. The hand-set version stays for an upload from the Mac with `tools/ios-version.sh`.
 The same rule applies to the native macOS app of phase 138 and to a possible Android app.
 
 - `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.16.3, build 1 since 2026-12-26 (`tools/ios-version.sh`). The script sets the next version. The app and the extension must have the same version, or Apple warns.
@@ -1254,14 +1254,14 @@ Then the owner reviews the diff of `ios/chalk.xcodeproj/project.xcproj`.
 ### 136-10 The release uploads the iOS app
 
 Built on 2026-12-26.
-The workflow has not run on GitHub yet.
+The dry run and the first upload ran on 2026-12-26 (see "Runs on 2026-12-26").
 The slice moves the build for App Store Connect from the Mac to GitHub.
 It replaces the plan of 136-5c.
 
 Decisions of the owner, 2026-12-26:
 
 - GitHub makes the iOS build for App Store Connect. The Mac is the fallback.
-- The version comes from the tag, as for macOS and Windows. The build number is the GitHub run number.
+- The version comes from the tag, as for macOS and Windows. The build number is the UTC time of the run (see "Build number").
   This replaces the hand-set version for uploads (see "Version of the app").
   `tools/ios-version.sh` stays for an upload from the Mac.
 - An upload happens only in these two cases:
@@ -1315,14 +1315,41 @@ Before that date, do these steps in order:
 2. Make two new App Store profiles with it.
 3. Update the four secrets.
 
-Manual checklist, all open:
+#### Runs on 2026-12-26
 
-- Run `ios.yml` by hand with `upload` off. The dry run must pass.
-- Run the first upload. The build must show in App Store Connect and in TestFlight.
-- Answer the encryption questions of the build (see "Export compliance").
-- Install the build from TestFlight. Check that push works, which needs `aps-environment` set to `production`.
+The dry run of `ios.yml` (run 51938591785, `upload` off) passed:
 
-Open question: if the export of Xcode 27 still accepts an upload with an API key of the Developer role. The expected answer is yes. No run has shown it.
+- One identity was imported, and both profiles were found.
+- The archive and the export succeeded.
+- `chalk.app` has `aps-environment` set to `production`. The extension has no `aps-environment`.
+- The version and the build number were 0.16.3 (1).
+
+The release run for v0.16.3 (51938984337) succeeded for every job except `native-ios`.
+GitHub cancelled `native-ios` after 15 minutes with the message "The job was not acquired by Runner of type hosted even after multiple attempts".
+No `xcode-27` runner was free, and no step ran.
+`gh run rerun 51938984337 --failed` ran the job again at the tag.
+It uploaded 0.16.3 (154) to App Store Connect.
+This closes the open question about an upload with an API key of the Developer role: the upload works.
+
+#### Build number
+
+The first upload used the GitHub run number as the build number.
+This was not correct for two reasons.
+The tag path used the counter of the release workflow (154).
+A manual run of `ios.yml` would have used the counter of that workflow (2), and Apple refuses a lower build number.
+
+The build number is now the output of `date -u +%y%j%H%M`.
+It has the year, the day of the year, the hour, and the minute, in UTC, in nine digits. An example is 263601144.
+It rises with every minute on both paths.
+It stays below 2^31, because Apple tools can read the build number as a 32-bit integer.
+Two uploads of one version in the same minute give the same build number. The owner accepts this.
+
+Manual checklist:
+
+- Done: the first upload. The build is 0.16.3 (154).
+- Open: answer the encryption questions of the build in App Store Connect (see "Export compliance").
+- Open: install the build from TestFlight.
+- Open: check that push arrives, which needs `aps-environment` set to `production`.
 
 ## Threat model draft
 

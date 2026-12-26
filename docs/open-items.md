@@ -1174,7 +1174,7 @@ same space.
   uploads the registration again after each welcome). The rule that chalkd sends no push to a user
   with a device online stays per user, so an online desktop suppresses the push to the phone.
   While Xcode is attached, a swipe does not close the connection of the app, so the server keeps the
-  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Slice 136-10 is built (2026-12-26): the release workflow uploads the iOS app from GitHub when the iOS sources changed. It has not run on GitHub yet. Open: a dry run of `ios.yml` with upload off, the first upload (the build must show in App Store Connect and in TestFlight), the encryption questions of that build, an install from TestFlight with a check that push works (`aps-environment` `production`), and the question if the export of Xcode 27 accepts the API key with the Developer role (expected yes). The certificate and both profiles expire on 2027-12-26: make a new certificate, then new profiles, then update the four `IOS_*` secrets. 136-5c is replaced by 136-10. Also open: the device checks. The Beta App Review sign-in is done (phase 139: a review instance with
+  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Slice 136-10 is built (2026-12-26): the release workflow uploads the iOS app from GitHub when the iOS sources changed. The dry run passed, and the first upload (0.16.3 (154)) is done. The upload with the API key of the Developer role works. The build number is now the UTC time of the run (`date -u +%y%j%H%M`), not the run number. Open: the encryption questions of that build, an install from TestFlight, and a check that push works (`aps-environment` `production`). The certificate and both profiles expire on 2027-12-26: make a new certificate, then new profiles, then update the four `IOS_*` secrets. 136-5c is replaced by 136-10. Also open: the device checks. The Beta App Review sign-in is done (phase 139: a review instance with
   no TOTP step, ready on 2026-12-26). The export compliance decision is made (2026-11-16, standard
   encryption). `ios/Info.plist` has no `ITSAppUsesNonExemptEncryption` key, because the first upload
   failed with it set to `true` and no code. Open owner steps: answer the
@@ -1362,6 +1362,8 @@ Two deliberate exclusions:
   `NODE_ENV=production`, so released images ship unminified bundles with inline
   sourcemaps. Costlier since 52-2 (the MediaPipe chunk is 153 KB minified vs
   737 KB as shipped).
+- Phase 128 has an open owner decision. An audit of the public workflow logs on 2026-12-26 found that the `image` job wrote SLSA provenance with the account email of the pusher. The job printed it in the logs of 46 runs, and it is attached to every image published to GHCR with provenance. The workflow now has `provenance: false`. The owner must decide about the logs of the earlier runs (delete them for each run) and about the published images (rebuild or delete them). Details are in
+  [phases/PHASE-128-TOOLCHAIN.md](phases/PHASE-128-TOOLCHAIN.md).
 - Phase 128 left five items open on purpose:
   - Preact 10.29.8 to 11.x (major release, its own phase with a UI sweep, because Preact 11 no longer appends `px` to numeric style values).
   - `stasel/WebRTC` 157.0.0 to 159.0.0 (needs a call test between two real devices, and the iOS build is in App Review).
