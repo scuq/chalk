@@ -1,5 +1,5 @@
 import Foundation
-import WebRTC
+@preconcurrency import WebRTC
 
 /// Keeps the audio of a call running while the room has no other person.
 ///

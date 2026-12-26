@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.2, build 1 (2026-12-26). The owner archives and uploads 0.16.2, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26).
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.2, build 1 (2026-12-26). The owner archives and uploads 0.16.2, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26). Slice 136-9 (build warnings) is built (2026-12-26), with one item open.
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -105,6 +105,7 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
 | 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Screenshots done (2026-12-26). Open: the owner archives and uploads 0.16.2, enters the material in App Store Connect, and submits for App Review. |
 | 136-8 | The iPad top bar: the desktop header stays below the iOS status bar. See below. | built, 2026-12-26 |
+| 136-9 | Build warnings: five Xcode warnings cleared, no change in behavior. See below. | built, 2026-12-26. Open: the "Update to recommended settings" prompt in Xcode. |
 
 ### 136-1 device test
 
@@ -1224,6 +1225,24 @@ The top padding of the base `.chalk-header` rule in `web/src/theme.css` is now `
 In a browser the inset is 0, so nothing changes there.
 The owner checked it in the iPad simulator.
 A test in `web/src/theme-phone.test.ts` holds the rule.
+
+### 136-9 Build warnings
+
+Built on 2026-12-26.
+Xcode showed five build warnings before the 0.16.2 archive.
+They are cleared and the behavior does not change.
+
+- `applyRoute()` in `ios/chalk/Call/CallEngine.swift` uses the audio session option `.allowBluetoothHFP`. Before, it used `.allowBluetooth`. The SDK marks the old name deprecated and names the new one as its replacement. Both have the raw value 0x4. The new one is available from iOS 1.0, so the deployment target 17.0 is fine. Bluetooth headsets in calls behave the same.
+- `ios/chalk/Call/CallKeepAlive.swift` uses `@preconcurrency import WebRTC`. Before, it used `import WebRTC`. This removes four Sendable warnings. The completion closures of the keep-alive connection pair capture `RTCPeerConnection` and `RTCMediaConstraints`, and the WebRTC package does not mark them Sendable. Xcode suggested this change. The project stays in the Swift 5 language mode.
+
+The unsigned Release build of the `chalk` scheme on the Mac has no Swift warnings.
+The unit tests pass: Swift Testing, 124 tests in 21 suites.
+
+Open: the Xcode prompt "Update to recommended settings" is not accepted.
+If the owner accepts it, Xcode rewrites build settings in the project file.
+The change cannot be reviewed from the command line before the owner accepts it.
+The owner accepts it in Xcode in a separate change.
+Then the owner reviews the diff of `ios/chalk.xcodeproj/project.xcproj`.
 
 ## Threat model draft
 

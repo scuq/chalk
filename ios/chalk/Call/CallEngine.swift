@@ -683,7 +683,7 @@ final class NativeCallEngine {
     /// connected. Without it, the call plays to the earpiece. WebRTC applies its own
     /// configuration when it activates the session, so the options go there too.
     private func applyRoute() {
-        var options: AVAudioSession.CategoryOptions = [.allowBluetooth]
+        var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP]
         if speakerOn { options.insert(.defaultToSpeaker) }
         let config = RTCAudioSessionConfiguration.webRTC()
         config.categoryOptions = options
