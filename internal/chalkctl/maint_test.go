@@ -198,6 +198,9 @@ func caddyValidate(t *testing.T, content string) ([]byte, error) {
 // if the maintenance handler swallowed it, update and restore would health-
 // check the notice and roll back a healthy deployment.
 func TestCaddyfileMaintenanceServesTheNotice(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a caddy container; skipped with -short")
+	}
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Skip("docker not available; skipping served-response test")
 	}
@@ -214,7 +217,7 @@ func TestCaddyfileMaintenanceServesTheNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := exec.Command("docker", "run", "-d", "--rm", "-p", "127.0.0.1::80",
+	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::80",
 		"-v", filepath.Join(dir, "Caddyfile")+":/etc/caddy/Caddyfile:ro",
 		"docker.io/library/caddy:"+DefaultCaddyTag).CombinedOutput()
 	if err != nil {
@@ -225,7 +228,8 @@ func TestCaddyfileMaintenanceServesTheNotice(t *testing.T) {
 
 	portOut, err := exec.Command("docker", "port", id, "80/tcp").Output()
 	if err != nil {
-		t.Fatalf("docker port: %v", err)
+		logs, _ := exec.Command("docker", "logs", id).CombinedOutput()
+		t.Fatalf("docker port: %v\ncaddy logs:\n%s", err, logs)
 	}
 	hostPort := strings.TrimSpace(strings.Split(string(portOut), "\n")[0])
 	base := "http://" + hostPort
