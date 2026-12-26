@@ -14,7 +14,7 @@ Decisions from the owner:
 - Toasts and the taskbar badge: the built-in Windows Runtime APIs, through the target framework `net10.0-windows10.0.26100.0`. No toast package.
 - Ed25519 for the update signature: a verifier that the project writes. No package.
 - Tests: a console runner that the project writes. No test framework.
-- The only new dependency is the NuGet package `Microsoft.Web.WebView2`, pinned at 1.0.4370.26.
+- The only new dependency is the NuGet package `Microsoft.Web.WebView2`, pinned at 1.0.4370.26. Slice 128-6 moved the pin to 1.0.4443.33 (see PHASE-128-TOOLCHAIN.md).
 
 ---
 

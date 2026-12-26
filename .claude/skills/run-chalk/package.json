@@ -4,6 +4,6 @@
   "type": "module",
   "description": "The own Playwright driver install of the run-chalk skill. Pinned >=1.55 because the chat UI needs Chromium >=137 (WebCrypto Ed25519).",
   "devDependencies": {
-    "@playwright/test": "^1.62.1"
+    "@playwright/test": "^1.66.1"
   }
 }

@@ -1,6 +1,8 @@
 # Phase 128 — toolchain and dependency refresh
 
-**Status:** all five slices built (2026-10-31). The phase shipped. These steps
+**Status:** all six slices built. Slices 128-1 to 128-5 were built on 2026-10-31
+and shipped. Slice 128-6 was built on 2026-12-26 and ships in v0.16.3. These
+steps
 passed on go1.27.3 for the first three slices:
 `go build`, `go vet`, `gofmt -l`, the Go suite without the database
 variables, `tsc --noEmit`, `node test.mjs`, `node build.mjs`, and a docker
@@ -11,7 +13,8 @@ not the toolchain: it does not contain the fixture users from
 `fixtures/users.sql`. The test that looks for the bob fixture fails with
 "not found". The same 64 tests failed the same way after 128-2, so the module
 bumps did not change the result. Slice 128-5 passed the desktop chain
-(`tsc --noEmit`, `node test.mjs`, `node build.mjs`).
+(`tsc --noEmit`, `node test.mjs`, `node build.mjs`). The verification of
+slice 128-6 is in its own block below.
 
 **Tags:** `#toolchain` → `tools/where.sh -g toolchain`
 
@@ -257,6 +260,74 @@ The run logged one console error: a 404 on `/api/server-identity`. The server
 answers 404 on purpose when it has no identity key configured, and the dev
 stack has none. It is not an Electron matter.
 
+128-6 is the refresh of December 2026. It moves pins in every part of the
+repository, except the native iOS and macOS projects:
+
+- `go.mod` moves from `go 1.27.3` to `go 1.27.5`. CI and the release read the
+  version through `go-version-file`. `docker/Dockerfile` keeps
+  `golang:1.27-alpine`.
+- The direct Go modules `coder/websocket`, `jackc/pgx/v5`, and
+  `golang.org/x/crypto` move to the versions in the Versions table. The
+  indirect modules move with them.
+- `go-webauthn/x` stays at 0.3.1 on purpose. `go get -u` raised it to 0.4.1,
+  but `go-webauthn/webauthn` 0.18.2 is the latest release, and it requires
+  0.3.1. The passkey sign-in is the sensitive path (see the webauthn entry in
+  `CLAUDE.md`). The indirect module therefore stays at the version that its
+  direct user was released with.
+- In `web/`, `@mediapipe/tasks-vision` moves from 1.2.0 to 1.5.0. The owner
+  chose to include it. `hash-wasm` (Argon2id for sign-in), `fake-indexeddb`
+  (tests only), and `typescript` also move. The MediaPipe runtime goes into a
+  new hashed directory, so browsers do not keep the cached 1.2 files.
+- In `desktop/`, `electron` moves from 45.2.1 to 45.8.2, and
+  `@electron/packager` from 20.3.0 to 20.3.1. The `allowScripts` key follows
+  `electron@45.8.2`.
+- `npm audit fix`, without `--force`, cleared the audit findings in the
+  desktop build tooling: `cross-spawn` (critical, command injection on
+  Windows), `glob`, `minimatch`, and `semver`. It changed only
+  `desktop/package-lock.json`. The findings were older than this slice. The
+  deferred item about five moderate findings (128-5) is closed. `npm audit`
+  reports 0 vulnerabilities in `web/`, `desktop/`, and `test/e2e/`.
+- In `test/e2e/`, `@playwright/test` moves to 1.66.1, `@types/node` to
+  24.19.5, and `typescript` to 7.1.2. `@types/node` stays on 24, the same major
+  version as Node 24 in CI. The driver of the `run-chalk` skill moves to
+  `@playwright/test` ^1.66.1, which has Chromium headless shell 161.
+- In `windows/`, the NuGet package `Microsoft.Web.WebView2` moves from
+  1.0.4370.26 to 1.0.4443.33.
+- The runtime stage of `docker/Dockerfile` moves from
+  `gcr.io/distroless/static-debian12:nonroot` to
+  `gcr.io/distroless/static-debian13:nonroot`. The owner chose it. It closes
+  the deferred item from 128-1.
+
+These steps passed:
+
+- `go build`, `go vet`, `gofmt -l` (empty), and `go test -race ./...`.
+- `test/integration` with `-race`. It ran against a scratch database that
+  `chalkd --migrate-only` migrated and `fixtures/users.sql` filled. Without the
+  fixtures, 58 tests fail, before and after the update, for the reason
+  given at the top of this document. The count of 58 comes from the current
+  suite, so it differs from the older count of 64.
+- In `web/`: `tsc --noEmit`, `node test.mjs` (2354 passed), and
+  `node build.mjs`.
+- A browser probe in Chromium with a fake camera. It turned on "blur my
+  background" and started the camera preview in the media settings. The three
+  MediaPipe files loaded with status 200. The preview showed the blurred
+  picture, with no error. Segmentation settled at about 19 ms of a 50 ms
+  budget.
+- In `desktop/`: `tsc --noEmit`, `node test.mjs` (65 passed), `node build.mjs`,
+  and `node package.mjs --platform linux --arch arm64`, which packaged with
+  Electron 45.8.2.
+- In `test/e2e/`: `tsc --noEmit`.
+- `docker build -f docker/Dockerfile` on distroless Debian 13. `chalkd
+  --version` runs in the image.
+
+These steps did not run on the build machine:
+
+- The Windows app. The machine cannot build it. The `windows` job of CI
+  (build with warnings as errors, then the tests) runs only on manual
+  dispatch. The release workflow builds the app from the tag.
+- The iOS and macOS apps. No native dependency changed. The WebRTC update is
+  deferred.
+
 ## Slices
 
 - 128-1 (built): Go 1.27.3 and Node 24 build toolchain, Alpine 3.24 dev
@@ -272,6 +343,10 @@ stack has none. It is not an Electron matter.
 - 128-5 (built): Electron 43.4.1 to 45.2.1. The 43 line is still supported
   (43.8.6), but it loses support when Electron 46 ships. Electron 46 is in
   alpha. `docs/browser-support.md` now says Chromium 156.
+- 128-6 (built 2026-12-26, ships in v0.16.3): the December 2026 refresh. Go
+  1.27.5, the Go modules, the npm packages of `web/`, `desktop/`, and
+  `test/e2e/`, MediaPipe 1.5, Electron 45.8.2, the WebView2 package, and
+  distroless Debian 13. `go-webauthn/x` stays at 0.3.1.
 
 ## Versions
 
@@ -298,22 +373,50 @@ stack has none. It is not an Electron matter.
 | `typescript` | `test/e2e/package.json` | 5.6.3 | 7.0.2 | 128-4, built |
 | `@types/node` | `test/e2e/package.json` | 22 | ^24.19.2 | 128-4, built |
 | Electron | `desktop/package.json` | 43.4.1 | 45.2.1 | 128-5, built |
+| Go | `go.mod` | 1.27.3 | 1.27.5 | 128-6, built |
+| `coder/websocket` | `go.mod` | 1.8.15 | 1.8.17 | 128-6, built |
+| `jackc/pgx/v5` | `go.mod` | 5.12.0 | 5.14.0 | 128-6, built |
+| `golang.org/x/crypto` | `go.mod` | 0.58.0 | 0.62.0 | 128-6, built |
+| `fxamacker/cbor/v2` | `go.mod` | 2.9.4 | 2.10.0 | 128-6, built |
+| `go-viper/mapstructure/v2` | `go.mod` | 2.5.0 | 2.6.0 | 128-6, built |
+| `golang-jwt/jwt/v5` | `go.mod` | 5.3.1 | 5.4.0 | 128-6, built |
+| `jackc/puddle/v2` | `go.mod` | 2.2.3 | 2.2.4 | 128-6, built |
+| `philhofer/fwd` | `go.mod` | 1.2.0 | 1.2.1 | 128-6, built |
+| `tinylib/msgp` | `go.mod` | 1.6.4 | 1.6.5 | 128-6, built |
+| `golang.org/x/sync` | `go.mod` | 0.24.0 | 0.25.0 | 128-6, built |
+| `golang.org/x/sys` | `go.mod` | 0.49.0 | 0.51.0 | 128-6, built |
+| `golang.org/x/text` | `go.mod` | 0.43.0 | 0.45.0 | 128-6, built |
+| `@mediapipe/tasks-vision` | `web/package.json` | 1.2.0 | 1.5.0 | 128-6, built |
+| `hash-wasm` | `web/package.json` | 4.12.0 | 4.13.0 | 128-6, built |
+| `fake-indexeddb` | `web/package.json` | 6.2.7 | 6.2.9 | 128-6, built |
+| `typescript` | `web/package.json`, `desktop/package.json`, `test/e2e/package.json` | 7.0.2 | 7.1.2 | 128-6, built |
+| Electron | `desktop/package.json` | 45.2.1 | 45.8.2 | 128-6, built |
+| `@electron/packager` | `desktop/package.json` | 20.3.0 | 20.3.1 | 128-6, built |
+| `@playwright/test` | `test/e2e/package.json` | 1.64.1 | 1.66.1 | 128-6, built |
+| `@playwright/test` | `.claude/skills/run-chalk/package.json` | ^1.62.1 | ^1.66.1 | 128-6, built |
+| `@types/node` | `test/e2e/package.json` | ^24.19.2 | 24.19.5 | 128-6, built |
+| `Microsoft.Web.WebView2` | `windows/chalk/chalk.csproj` | 1.0.4370.26 | 1.0.4443.33 | 128-6, built |
+| Distroless runtime | `docker/Dockerfile` | `static-debian12:nonroot` | `static-debian13:nonroot` | 128-6, built |
 
 These pins are current and do not change: `descope/virtualwebauthn` 1.0.5,
-`google/uuid` 1.6.0, `esbuild` 0.28.2, `typescript` 7.0.2 in `web/`,
-`hash-wasm` 4.12.0, `qrcode-generator` 2.0.4, and `@electron/packager` 20.3.0.
+`google/uuid` 1.6.0, `esbuild` 0.28.2, `qrcode-generator` 2.0.4, and
+`go-webauthn/x` 0.3.1 (see 128-6 for the reason).
 
 ## Deferred
 
-- Preact 10.29.8 to 11.1.1. It is a major release that touches every
+- Preact 10.29.8 to 11.x. It is a major release that touches every
   component. It gets its own phase after someone reads its migration guide.
-- `gcr.io/distroless/static-debian13`. The image exists, but it has no
-  security driver now.
+  Preact 11 no longer appends `px` to numeric style values. This can break
+  the layout without an error, and the test suite has no DOM. The phase needs
+  a UI sweep.
+- `stasel/WebRTC` 157.0.0 to 159.0.0, for the calls in the native iOS and
+  macOS apps. The update needs a call test between two real devices. The iOS
+  build is about to go to App Review (128-6).
+- `@types/node` 26. It is a major release. It follows a Node major upgrade
+  (128-6).
 - Node 26 as the build image. Wait until it has several patch releases.
 - The `test/e2e` suite. Its specs predate auth v2 (see the 128-4 block). It
   needs a revival.
-- The 5 moderate `npm audit` findings in `desktop/` under `@electron/packager`.
-  They stay until a packager release moves off the old `glob` and `minimatch`.
 
 ## Rejected
 
@@ -326,9 +429,9 @@ These pins are current and do not change: `descope/virtualwebauthn` 1.0.5,
 `go build` on a machine with `GOTOOLCHAIN=auto` downloads Go 1.27.3. That
 download can take some time.
 
-Open: run `test/integration` again on go1.27.3 against a database seeded with
-`fixtures/users.sql`. Until then, the DB-backed integration result is not
-known for this toolchain.
+Done on 2026-12-26 by 128-6: `test/integration` passed with `-race` on go1.27.5
+against a migrated scratch database with `fixtures/users.sql` loaded. The
+DB-backed integration result is now known for this toolchain.
 
 128-3 leaves no open item. The real-browser test is done. The 128-3 block in
 the design section records it.
@@ -338,3 +441,8 @@ the design section records it.
 128-5 leaves no open item. The probe found nothing to follow up. The verification of
 shaped windows on macOS and Windows from 104-6 does not change. It belongs to
 phase 104, not to this phase.
+
+128-6 has one open item. No local run built the Windows app with the new
+WebView2 package. Before you tag v0.16.3, start the CI workflow by hand, so
+that the `windows` job builds and tests the app. Or watch the Windows job of
+the release workflow, and do not publish the release until it passes.

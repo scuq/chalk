@@ -1363,11 +1363,11 @@ Two deliberate exclusions:
   sourcemaps. Costlier since 52-2 (the MediaPipe chunk is 153 KB minified vs
   737 KB as shipped).
 - Phase 128 left five items open on purpose:
-  - Preact 10.29.8 to 11.1.1 (major release, its own phase).
-  - `gcr.io/distroless/static-debian13` (no security driver).
+  - Preact 10.29.8 to 11.x (major release, its own phase with a UI sweep, because Preact 11 no longer appends `px` to numeric style values).
+  - `stasel/WebRTC` 157.0.0 to 159.0.0 (needs a call test between two real devices, and the iOS build is in App Review).
+  - `@types/node` 26 (major release, follows a Node major upgrade).
   - Node 26 as the build image (wait for patch releases).
   - The `test/e2e` suite (its specs predate auth v2).
-  - Five moderate `npm audit` findings in `desktop/` under `@electron/packager` (old `glob` and `minimatch`).
 
   Reasons are in the Deferred section of
   [phases/PHASE-128-TOOLCHAIN.md](phases/PHASE-128-TOOLCHAIN.md).

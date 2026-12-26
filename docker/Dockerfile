@@ -77,7 +77,7 @@ RUN if [ "${TARGETARCH:-$(go env GOHOSTARCH)}" = "$(go env GOHOSTARCH)" ]; then 
     else echo "cross-compiled for ${TARGETARCH}: run check skipped"; fi
 
 # ---- Runtime stage -------------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 
 # Re-declare the build args in this stage so they're in scope for LABEL.
 # (ARGs do not cross stage boundaries; they must be re-declared per stage.)
