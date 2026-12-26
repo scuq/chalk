@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.16.3 — 26 December 2026 — Notifications on by default in the iOS app, and updated libraries
 
 ### Added
 - In the iOS app on iPhone and iPad, chalk now asks to send you notifications after you sign in. It starts with direct messages. If you turn notifications off in settings, they stay off on that device. Browsers do not change.
