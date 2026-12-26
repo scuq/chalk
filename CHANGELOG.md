@@ -10,7 +10,7 @@ The engineering-level history (which slice shipped what) lives in
 
 ---
 
-## Unreleased
+## v0.16.2 — 26 December 2026 — iPad top bar below the status bar
 
 ### Fixed
 - On an iPad, the top bar of the chalk app no longer sits under the status bar. Before, the clock and the battery covered the logo and the user menu.
