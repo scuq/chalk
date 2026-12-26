@@ -407,7 +407,8 @@ html {
   align-items: center;
   justify-content: space-between;
   /* 154-1: the left inset keeps the logo off the window edge now that the shell has no left padding. */
-  padding: var(--chalk-s4) 0 var(--chalk-s3) var(--chalk-s3);
+  /* 136-8: the top inset keeps the header below the iOS status bar on iPad, where the app uses the desktop layout. In a browser the inset is 0. */
+  padding: calc(var(--chalk-s4) + env(safe-area-inset-top, 0px)) 0 var(--chalk-s3) var(--chalk-s3);
   border-bottom: 1px solid var(--chalk-border);
 }
 

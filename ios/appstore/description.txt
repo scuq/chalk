@@ -1,0 +1,18 @@
+chalk is a group chat that you host yourself. This app connects to a chalk server: your own, or the server of a person who invited you. The app has no server of its own. You need an account on a chalk server to use it.
+
+What you can do:
+- Talk in channels, in direct messages, and in threads. Reply, quote, react with emoji, edit your own messages, and set reminders on a message.
+- Send pictures, video, and files.
+- Make voice and video calls. The camera can blur the room behind you, and a call can continue in a small window while you use another app.
+- Keep a call running when you lock the screen or switch to another app.
+- Keep a list of up to 20 servers and switch between them.
+
+Privacy:
+- Messages, edits, reactions, attachments, and profile pictures are encrypted on your device with keys that the server does not have. The server stores only ciphertext.
+- The server still sees who is in a channel and when messages arrive.
+- Notifications show the real text only on your phone. Apple gets the device token and ciphertext. A notification needs a server whose operator set it up for this app.
+- chalk has no advertising, no analytics, and no tracking.
+
+Sign-in needs your password and a code from an authenticator app. Passkeys do not work in this app. The app opens links in your browser and shows only the page of your server.
+
+chalk is open source. Its source code and its threat model are public. The threat model says what the encryption protects, and what it does not protect.

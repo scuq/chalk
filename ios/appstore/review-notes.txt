@@ -1,0 +1,34 @@
+chalk is a self-hosted chat. The app connects to a chalk server that the user enters on the first screen. This is a demo server for App Review only. It has its own database and no real users. Sign-in on this server needs the password only. There is no two-factor code.
+
+Server address: https://chalk-a.abyle.org
+User name: <reviewer user>
+Password: <password>
+
+Demo users in the demo conversations: ada, kai, and noa.
+
+Steps:
+1. Open the app. On the first screen, type the server address above and select connect.
+2. Sign in with the user name and the password.
+3. Open the channel general. Read the messages and write one.
+4. Open a voice room and select join. A demo user is in the room, so you can hear and see a call. The app then shows its native call screen.
+5. Optional: turn on the camera and the background blur, and then open another app. The call continues in a small window.
+
+Account deletion (guideline 5.1.1(v)): select Profile, then security, then delete account. Type the user name and select Continue. On this server the password alone confirms the deletion. A normal server also asks for a two-factor code. If you delete the account that you signed in with, you cannot sign in again.
+
+Reporting (guideline 1.2): open the menu of a message that ada sent, and select report. Choose a reason, add a note if you want, and select send report. The report goes to the operator of the server. The reporter can choose to share the text of the message. The operator lists the reports in the admin panel, and can block or delete the account of the sender.
+
+Blocking (guideline 1.2): open the menu of a message that ada sent, and select block sender. Select block to confirm. You can also open the name menu of a person in the sidebar, and select block. The server then refuses friend requests, calls, and direct messages from the blocked user to you, and sends you no push notifications from them. Their messages in shared channels collapse to one line. Select show to read one. To unblock, open friends, select the tab blocked, and select unblock.
+
+Passkeys: do not use passkeys. Sign in with the password. WebKit refuses WebAuthn for a server domain that the build does not list. This is a known limit.
+
+Guideline 4.2: the app is not a web view of a web site. A native part of the app does these things:
+- A native WebRTC call engine in Swift. It sends and receives the audio and video of a call, and it draws a native call screen. The camera blur uses the Vision framework.
+- Picture in Picture for calls, with AVPictureInPictureVideoCallViewController.
+- A notification service extension. It decrypts end-to-end encrypted push notifications on the device with CryptoKit (RFC 8291). Apple sees only ciphertext.
+- Registration for remote notifications, with the Apple Push Notification service.
+- Background audio, so a call continues when the screen is locked.
+- A call observer (CXCallObserver) that mutes chalk when a phone call starts. The app is not a CallKit provider.
+- Keychain sharing between the app and the extension, for the key that decrypts pushes.
+- A list of up to 20 servers, and a check that an address is a chalk server before the app saves it.
+- Recovery of the page after iOS stops its process, which keeps the place where the user was reading.
+- Download of files with the share sheet.

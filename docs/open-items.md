@@ -18,7 +18,7 @@ Phase 143 is in progress. Slices 143-1, 143-2, 143-3, 143-4a, and 143-4b are bui
 Phase 142 shipped in v0.13.1. Three checks on a phone are open.
 Phase 141 is in progress. Slices 141-1 and 141-5 are built, and some device checks are open.
 Phase 140 is built and shipped in v0.14.0, and 140-8 is deferred. Slices 140-1 and 140-2 are done. Slices 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-5c, 140-5d, 140-6, 140-7, 140-9a, 140-9b, 140-9c, and 140-9d are built. Slice 140-9d shipped in v0.14.0: the native engine is in release builds, and it needs the new version of the app. The device checks of 140-1, 140-3a, 140-3b, 140-4, 140-5a, 140-5b, 140-6, 140-7, 140-9a, and 140-9b passed, except open checks of 140-4, 140-5a, 140-5b, 140-6, 140-7, and 140-9b. The device run of 140-9c passed. The first device run of 140-5c found a crash, which is fixed. The second run had no crash and found a black self-view, which is fixed. The device run of 140-5d closed the last check of 140-5c. In that run, the camera indicator of iOS stayed on after three very fast taps. The fix is built, and the device run passed all six indicator checks.
-Phase 139 is in progress. Slices 139-1, 139-2, and 139-4 are built, and slice 139-3 is open. The manual steps are open.
+Phase 139 is in progress. Slices 139-1, 139-2, and 139-4 are built, and slice 139-3 is open. The manual steps of 139-4 are done (2026-12-26).
 Phase 137 is the newest work. It is built, with all twelve slices, and the device checks are open.
 Phase 135 is built. All ten slices are built. The device checks are open.
 Phase 133 is built, with the voice room, and seven points of it are open.
@@ -539,12 +539,11 @@ has no TOTP step. Record in [phases/PHASE-139-REVIEW.md](phases/PHASE-139-REVIEW
 - Slice 139-3 is open: `review snapshot` and `review reset`.
 - Slice 139-4 is built (2026-12-25): the text of the review
   notes is in `docs/app-store.md`. The phase-log row is still to add. The
-  changelog entry exists since 139-2. Open, manual: create the demo users and
-  the reviewer account, and paste the notes with the real credentials into App
-  Store Connect, never into the repository.
-- The operator does the manual steps in the phase doc after 139-3 ships. This
-  includes the DNS record, the demo accounts, and the first real run of
-  `chalkctl review`.
+  changelog entry exists since 139-2. The manual steps are done
+  (2026-12-26): the owner says the review instance is ready, and the review
+  information (sign-in) went in with the TestFlight submission. The credentials
+  are not in the repository. Open: the notes for the App Review submission.
+- Slice 139-3 is not started.
 
 ## Phase 137 — phone polish: built, the device checks are open
 
@@ -1158,8 +1157,8 @@ same space.
   uploads the registration again after each welcome). The rule that chalkd sends no push to a user
   with a device online stays per user, so an online desktop suppresses the push to the phone.
   While Xcode is attached, a swipe does not close the connection of the app, so the server keeps the
-  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Also open: 136-5c the GitHub release job, the Beta App Review sign-in (phase 139 decided it: a review instance with
-  no TOTP step, with its manual steps open), and the device checks. The export compliance decision is made (2026-11-16, standard
+  user online. The first upload (136-5b) succeeded on 16 November 2026. Open for the account: the TestFlight processing and the internal TestFlight test of 136-5b. Also open: 136-5c the GitHub release job, and the device checks. The Beta App Review sign-in is done (phase 139: a review instance with
+  no TOTP step, ready on 2026-12-26). The export compliance decision is made (2026-11-16, standard
   encryption). `ios/Info.plist` has no `ITSAppUsesNonExemptEncryption` key, because the first upload
   failed with it set to `true` and no code. Open owner steps: answer the
   encryption questions in App Store Connect for each build in line with the decision. Optional follow-up:
@@ -1176,8 +1175,10 @@ same space.
   exist, and so do the privacy policy (`docs/privacy.md`), the support page
   (`docs/support.md`), and the drafts for App Store Connect with the review
   notes (`docs/app-store.md`). The reason codes of the manifest were not
-  checked against the page of Apple. Open: the screenshots, the entries in App
-  Store Connect, the upload of 0.16.0, a check that `aps-environment` of the archived app is
+  checked against the page of Apple. The screenshots are done (2026-12-26,
+  `ios/appstore/screenshots/`), and the text of each field is in `ios/appstore/`.
+  The project is at 0.16.1, build 1. Open: the entries in App
+  Store Connect, the App Review submission, the archive and the upload of 0.16.1, a check that `aps-environment` of the archived app is
   `production` (the entitlements file says `development`), and guideline 1.2.
   The client has a function to report a message (phase 162), and the review
   notes claim it. The client has a button to block a user (phase 163), and the
@@ -1301,6 +1302,13 @@ Two deliberate exclusions:
 
 ## Deferred cleanup, all verified still open
 
+- On a fresh device, the previews in the conversation list show "[encrypted
+  message — key not available yet]", also after the user opens a channel. They
+  decrypt only after the app restarts. Found on 2026-12-26 in the screenshot
+  runs in the iOS simulator. The cause is unknown.
+- On an iPad, the app uses the desktop layout, and opening a channel focuses
+  the composer. The on-screen keyboard then comes up. Found on 2026-12-26 in
+  the screenshot runs.
 - `RegisterFromInviteScreen` still registers passkey-first
   (`navigator.credentials.create()`), out of step with the auth-v2 password +
   TOTP flow every other entry point uses. In the native apps the page shows a

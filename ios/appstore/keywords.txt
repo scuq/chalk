@@ -1,0 +1,1 @@
+chat,group chat,encrypted,self-hosted,voice,video call,messenger,e2ee,private,team,server

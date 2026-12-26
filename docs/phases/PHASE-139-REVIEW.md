@@ -4,7 +4,7 @@ A plan for a separate chalk instance that the Apple reviewer signs in to.
 The instance has its own database and no TOTP step at password login.
 The design was written on 16 November 2026.
 
-**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built and committed (2026-11-16). Slice 139-4 is built and committed (2026-12-25). Its manual steps are open. Create the demo users and the reviewer account. Paste the notes with the real credentials into App Store Connect, never into the repository. Slice 139-3 is not started.
+**Status: in progress.** Slice 139-1 is built and committed. Slice 139-2 is built and committed (2026-11-16). Slice 139-4 is built and committed (2026-12-25). Its manual steps are done (2026-12-26): the owner says that the review instance is ready, and the review information (sign-in) went in with the TestFlight submission. Slice 139-3 is not started.
 **Tag:** `#review` → `tools/where.sh -g review` (this file, the review-mode code in `internal/auth/`, and the migration).
 
 Decisions from the operator:
@@ -212,7 +212,7 @@ Not started.
 
 ### 139-4 paperwork and review notes
 
-**Built (2026-12-25).** The manual steps are open.
+**Built (2026-12-25).** The manual steps are done (2026-12-26).
 
 - The text of the review notes is in the section "Review notes (App Store Connect → App Review Information)" of [../app-store.md](../app-store.md). It has the server address, placeholders for the user name, the password, and the three demo users, and the steps to start a call.
   It tells the reviewer where to delete the account: **Profile**, **security**, **delete account** (slice 161-3). The deletion needs only the password.
@@ -220,11 +220,14 @@ Not started.
 - The open decision at 136-5 is closed. This phase answers it, and [PHASE-136-IOS.md](PHASE-136-IOS.md) has the correction ("Decided: Beta App Review sign-in").
 - The `docs/phase-log.md` index row is still to add. The `CHANGELOG.md` entry exists since 139-2.
 
-Open, manual:
+Done, manual (2026-12-26):
 
-- Create the three demo users and the reviewer account on the review instance (see the manual checklist).
-- Decide if the reviewer gets a separate account for the deletion test. The notes have a line for it, and it can be deleted.
-- Paste the notes into App Store Connect with the real credentials. Never write the credentials in the repository.
+- The owner created the demo users and the reviewer account on the review instance.
+- The owner entered the review information (sign-in) with the TestFlight submission. The credentials are not in the repository.
+
+The text of the notes is now `ios/appstore/review-notes.txt`, with placeholders for the credentials.
+The decision on a separate account for the deletion test is open (see `ios/appstore/README.md`).
+The entry of the notes for the App Review submission is open.
 
 ## Manual checklist
 

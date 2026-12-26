@@ -1,0 +1,1 @@
+Group chat on a server that you or your team run. Messages are end-to-end encrypted. Voice and video calls keep running when you switch apps.

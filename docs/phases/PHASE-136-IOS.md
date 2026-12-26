@@ -4,7 +4,7 @@ A plan for a small iPhone app that wraps the chalk web page.
 The goal is that a voice call continues when the user switches apps or locks the screen.
 The design was written on 14 November 2026.
 
-**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The owner enters the material in App Store Connect, takes the screenshots, and uploads, and these steps are open.
+**Status: in progress.** Slice 136-1 is built and measured on a device (2026-11-16). The gate passed. Slice 136-2 is built and checked on a device (2026-11-16), with two checks open. A follow-up of 136-2 has a device check open. Slice 136-4 is split into four parts. Parts 136-4a, 136-4b, and 136-4c are built (2026-11-16). Part 136-4d is built in parts 1, 2, and 3. Part 3 is checked on a device. Slice 136-3 is built and checked on a device (2026-11-16), with two details open. Slice 136-5a is built (2026-11-16). Slice 136-5b: first upload done (2026-11-16), internal TestFlight test open. Slices 136-5c and 136-6 are not started. Slice 136-7 (App Store submission preparation) is built (2026-12-25). The screenshots are done (2026-12-26, `ios/appstore/screenshots/`). The project is at version 0.16.1, build 1 (2026-12-26). The owner archives and uploads 0.16.1, enters the material in App Store Connect, and submits for App Review, and these steps are open. Slice 136-8 (the iPad top bar) is built (2026-12-26).
 **Tag:** `#ios` → `tools/where.sh -g ios` (this file and the `ios/` directory).
 
 Decisions from the owner:
@@ -103,7 +103,8 @@ Slices 136-1, 136-2, and 136-3 are built, and 136-4a, 136-4b, and 136-4c are bui
 | 136-5b | The first upload to App Store Connect from the Mac of the owner. Needs the paid account. | first upload done. The internal TestFlight test is open. |
 | 136-5c | A GitHub release job that uploads each tagged build. Needs the paid account. | not started |
 | 136-6 | Optional: lock-screen call controls and audio route selection. Use CallKit only if a later iOS version removes the conflict. | not started |
-| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Open: the owner enters the material in App Store Connect, takes screenshots, and uploads. |
+| 136-7 | App Store submission preparation: privacy manifest and its test, privacy policy, support page, App Store listing draft (`docs/app-store.md`). See below. | built, 2026-12-25. Screenshots done (2026-12-26). Open: the owner archives and uploads 0.16.1, enters the material in App Store Connect, and submits for App Review. |
+| 136-8 | The iPad top bar: the desktop header stays below the iOS status bar. See below. | built, 2026-12-26 |
 
 ### 136-1 device test
 
@@ -1092,7 +1093,7 @@ The owner decided on 16 November 2026 that a native app carries the chalk versio
 This breaks the rule of one version number in the repository.
 The same rule applies to the native macOS app of phase 138 and to a possible Android app.
 
-- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.14.1 on 2026-12-25. `tools/ios-version.sh` sets the next version. The app and the extension must have the same version, or Apple warns.
+- `MARKETING_VERSION` of the targets `chalk` and `chalkPush` was `0.12.5` at the first upload. The project file holds 0.16.1, build 1 since 2026-12-26 (`tools/ios-version.sh`). The script sets the next version. The app and the extension must have the same version, or Apple warns.
 - The target `chalkTests` stays at `1.0`, because it never ships.
 - The owner runs `tools/ios-version.sh` before each upload to Apple. It sets the version to the current chalk release (phase 144-4).
 - The app does not need a new version for each chalk release, because it only loads the web client from the server. A server update never needs a new app build.
@@ -1111,7 +1112,7 @@ The script `tools/ios-version.sh` is not this: the owner runs it before the arch
 Needs the paid account.
 The first upload of version 0.12.5 succeeded on 16 November 2026, after the fix in "First upload failure".
 TestFlight processing of the build and the internal test are not done.
-The project is at 0.14.1 since then. The upload of 0.16.0 is open (see slice 136-7).
+The project is at 0.16.1, build 1, since 2026-12-26. The archive and the upload of 0.16.1 are open (see slice 136-7).
 
 The steps of the owner:
 
@@ -1208,10 +1209,21 @@ Not verified:
 
 Open:
 
-- The owner enters the material in App Store Connect and takes the screenshots.
-- The owner uploads version 0.16.0 with `tools/ios-version.sh`, and checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
-- Guideline 1.2: chalk has no function to report content and no button to block a user. This is an open risk (see `docs/app-store.md`).
+- The screenshots are done (`ios/appstore/screenshots/`). The text of each field and the answers for each form are in `ios/appstore/`.
+- The owner enters the material in App Store Connect, and submits for App Review.
+- The owner archives and uploads version 0.16.1 (`tools/ios-version.sh` ran on 2026-12-26), and checks `aps-environment` of the archived app with `codesign -d --entitlements :- chalk.app`. `ios/chalk/chalk.entitlements` says `development`.
+- Guideline 1.2: chalk has a function to report a message (phase 162) and a function to block a user (phase 163), and the review notes claim both. Apple can still reject the app under this guideline (see `docs/app-store.md`).
 - Guideline 4.2 stays a risk.
+
+### 136-8 The iPad top bar
+
+Built on 2026-12-26.
+On an iPad the app uses the desktop layout.
+The desktop top bar (`.chalk-header`) sat under the iOS status bar, so the clock and the battery covered the logo and the user menu.
+The top padding of the base `.chalk-header` rule in `web/src/theme.css` is now `calc(var(--chalk-s4) + env(safe-area-inset-top, 0px))`.
+In a browser the inset is 0, so nothing changes there.
+The owner checked it in the iPad simulator.
+A test in `web/src/theme-phone.test.ts` holds the rule.
 
 ## Threat model draft
 

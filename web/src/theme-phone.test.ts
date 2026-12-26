@@ -168,3 +168,9 @@ test("on touch, a bottom sheet takes no text selection, and its fields still do"
   assert.ok(fields, "no rule for fields in a sheet");
   assert.match(fields[1], /-webkit-user-select:\s*text;/);
 });
+
+test("the desktop header clears the status bar in the iOS app, and adds nothing in a browser", () => {
+  const m = /\n\.chalk-header \{([^}]*)\}/.exec(css);
+  assert.ok(m, "no base header rule");
+  assert.match(m[1], /padding:\s*calc\(var\(--chalk-s4\) \+ env\(safe-area-inset-top, 0px\)\)/);
+});
