@@ -13,6 +13,8 @@ Steps:
 4. Open a voice room and select join. A demo user is in the room, so you can hear and see a call. The app then shows its native call screen.
 5. Optional: turn on the camera and the background blur, and then open another app. The call continues in a small window.
 
+Notifications: after you sign in, the app asks for permission to send notifications. You can select Allow or Don't Allow. The app works in both cases. A user can turn notifications off in the push settings of the app.
+
 Account deletion (guideline 5.1.1(v)): select Profile, then security, then delete account. Type the user name and select Continue. On this server the password alone confirms the deletion. A normal server also asks for a two-factor code. If you delete the account that you signed in with, you cannot sign in again.
 
 Reporting (guideline 1.2): open the menu of a message that ada sent, and select report. Choose a reason, add a note if you want, and select send report. The report goes to the operator of the server. The reporter can choose to share the text of the message. The operator lists the reports in the admin panel, and can block or delete the account of the sender.

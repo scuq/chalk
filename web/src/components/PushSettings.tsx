@@ -8,7 +8,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { TypePushState, type PushStatePayload } from "../proto";
 import { iosShellPresent } from "../ios-shell";
-import { enableNativePush, nativePushBridge } from "../notify/ios-push";
+import { enableNativePush, nativePushBridge, setNativePushOptOut } from "../notify/ios-push";
 import {
   disablePush,
   enablePush,
@@ -106,6 +106,8 @@ export function PushSettings({ serverEnabled, client, sealed }: Props) {
   };
 
   const toggle = (want: boolean) => {
+    // 164-1: in the app, the switch sets or clears the flag that stops the automatic register on this device.
+    if (native) setNativePushOptOut(!want);
     // enablePush asks for permission, so it must run inside this click handler.
     // Turning push off is the same call in the app: push_unsubscribe.
     const enable = native ? enableNativePush : enablePush;

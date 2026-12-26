@@ -1,5 +1,6 @@
 // 136-4d: tests of the page side of the iOS push bridge: the reply check, the
-// payload, the reconcile plan, and the tap target. The app side is in ios/chalkTests/PushTests.swift.
+// payload, the reconcile plan, and the tap target. The 164-1 tests at the end
+// cover push on by default: the planner, the opt-out flag, and the automatic register. The app side is in ios/chalkTests/PushTests.swift.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PushStatePayload } from "../proto";
@@ -10,11 +11,17 @@ import {
   IOS_OPEN_SLOT,
   nativeBadgeMessage,
   nativePushBridge,
+  nativePushOptedOut,
+  NATIVE_OPT_OUT_KEY,
   openTargetFromIOS,
   parseNativeReply,
+  planNativeAuto,
   planNativeReconcile,
+  reconcileNativePush,
+  setNativePushOptOut,
   type NativeReply,
 } from "./ios-push";
+import type { PushClient } from "./push";
 
 const P256DH = "B" + "A".repeat(86);
 const AUTH = "A".repeat(22);
@@ -139,5 +146,102 @@ test("143-2: a bad early target is dropped", () => {
     const early: unknown[] = [];
     installIOSOpenListener(() => {}, (t) => early.push(t))();
     assert.deepEqual(early, []);
+  });
+});
+
+// 164-1: push is on by default in the iOS app. These tests cover the automatic register.
+
+const offered: PushStatePayload = { enabled: true, subscribed: false, key_current: true, apns_topic: "at.73c.chalk" };
+
+test("164-1: the app turns push on by itself only when the server offers APNs and the session has no row", () => {
+  assert.equal(planNativeAuto(offered, false), true);
+  assert.equal(planNativeAuto({ ...offered, enabled: false }, false), false);
+  assert.equal(planNativeAuto({ ...offered, apns_topic: undefined }, false), false);
+  assert.equal(planNativeAuto({ ...offered, subscribed: true, kind: "apns" }, false), false);
+});
+
+test("164-1: a user who turned push off on this device is not signed up again", () => {
+  assert.equal(planNativeAuto(offered, true), false);
+});
+
+// memStore returns a stand-in for localStorage that keeps its values in a Map.
+function memStore() {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+    m,
+  };
+}
+
+test("164-1: the opt-out flag is set by turning push off and cleared by turning it on", () => {
+  const st = memStore();
+  assert.equal(nativePushOptedOut(st), false);
+  setNativePushOptOut(true, st);
+  assert.equal(st.m.get(NATIVE_OPT_OUT_KEY), "1");
+  assert.equal(nativePushOptedOut(st), true);
+  setNativePushOptOut(false, st);
+  assert.equal(nativePushOptedOut(st), false);
+  assert.equal(nativePushOptedOut(null), false);
+});
+
+// runInShell runs fn with a window that has the app bridge, and with storage st. The bridge answers each request with reply and records it in posts.
+async function runInShell(reply: unknown, st: ReturnType<typeof memStore>, fn: (posts: unknown[]) => Promise<void>) {
+  const g = globalThis as { window?: unknown; localStorage?: unknown };
+  const before = { window: g.window, localStorage: g.localStorage };
+  const posts: unknown[] = [];
+  g.window = { webkit: { messageHandlers: { chalkPush: { postMessage: async (m: unknown) => (posts.push(m), reply) } } } };
+  g.localStorage = st;
+  try {
+    await fn(posts);
+  } finally {
+    g.window = before.window;
+    g.localStorage = before.localStorage;
+  }
+}
+
+// fakeClient answers push_state with state, and any other request with a subscribed state. It records each request in sent.
+function fakeClient(state: PushStatePayload) {
+  const sent: { type: string; payload?: unknown }[] = [];
+  const client: PushClient = {
+    isSealed: () => true,
+    request: async <P, R>(type: string, payload?: P) => {
+      sent.push({ type, payload });
+      return (type === "push_state" ? state : { ...state, subscribed: true, kind: "apns" }) as R;
+    },
+  };
+  return { client, sent };
+}
+
+// These three tests run in this order, because autoTried keeps its value between them.
+// The first test must not set autoTried, and the second must set it.
+test("164-1: with the opt-out flag set, the app is not asked", async () => {
+  const st = memStore();
+  setNativePushOptOut(true, st);
+  await runInShell(good, st, async (posts) => {
+    const { client, sent } = fakeClient(offered);
+    await reconcileNativePush(client);
+    assert.deepEqual(posts, []);
+    assert.deepEqual(sent.map((r) => r.type), ["push_state"]);
+  });
+});
+
+test("164-1: a session with no row asks the app with the prompt and subscribes to DMs", async () => {
+  await runInShell(good, memStore(), async (posts) => {
+    const { client, sent } = fakeClient(offered);
+    await reconcileNativePush(client);
+    assert.deepEqual(posts, [{ op: "register", prompt: true }]);
+    assert.deepEqual(sent.map((r) => r.type), ["push_state", "push_subscribe_apns"]);
+    assert.equal((sent[1].payload as { scope: string }).scope, "dms");
+  });
+});
+
+test("164-1: the automatic register runs once per page load, so a reconnect does not ask again", async () => {
+  await runInShell({ ok: false, error: "denied" }, memStore(), async (posts) => {
+    const { client, sent } = fakeClient(offered);
+    await reconcileNativePush(client);
+    assert.deepEqual(posts, []);
+    assert.deepEqual(sent.map((r) => r.type), ["push_state"]);
   });
 });

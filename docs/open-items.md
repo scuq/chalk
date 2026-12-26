@@ -9,6 +9,7 @@ Latest release: **v0.16.2** — keep this in step with the topmost `## vX.Y.Z`
 heading in `CHANGELOG.md`. The `/release` skill updates it as part of cutting a
 release. A stale pointer is worse than none, because it still reads as current.
 
+Phase 164 is built, with slice 164-1. It ships in v0.16.3. The device checks are open. See "Phase 164" below.
 Phase 159 is built, with all four slices. 159-4 ships in v0.16.0. The manual checks are open. See "Phase 159" below.
 Phase 158 is built, with slice 158-1. The browser and app checks are open. Slice 158-2 is planned. See "Phase 158" below.
 Phase 153 is in progress. Slices 153-1 to 153-5 are built. The device checks are open.
@@ -26,6 +27,20 @@ Phase 131 has two small open points.
 Phase 130 has two open points. The phase-doc index at the top of
 [phase-log.md](phase-log.md) is the complete list of what exists and which
 phases are *planned, not started*.
+
+## Phase 164 — pushask: built, 164-1, with open device checks
+
+Push is on by default in the iOS app. After sign-in the app asks for notification
+permission, and a user who allows it gets direct-message pushes. Browsers and the
+macOS app keep the opt-in of phase 65. 164-1 ships in v0.16.3. Record in
+[phases/PHASE-164-PUSHASK.md](phases/PHASE-164-PUSHASK.md).
+
+- The device checks are open. Run them on a real iPhone: the prompt after the
+  first sign-in, a push after Allow, no second prompt after Don't Allow, the
+  switch off and on, a server with push off, and the App Review instance.
+- **Accepted property:** the opt-out flag belongs to the device, not to an
+  account. A second account on the same device gets no automatic prompt. It can
+  turn push on with the switch.
 
 ## Phase 159 — mictune: built, 159-1 to 159-4, with open checks
 
@@ -1018,6 +1033,8 @@ subscribe.
   rules are sealed, so the server cannot read them, and the service worker
   cannot drop a push without risking a revoked subscription on iOS. A channel
   muted in chalk still pushes under scope `all`.
+- **Superseded in the iOS app by phase 164:** push there is on by default.
+  Browsers keep the opt-in.
 - **Open:** all real-device checks (an iPhone on a deployed HTTPS instance,
   Android Chrome, desktop Chrome or Firefox). The list is in the phase doc
   under "Decisions from 65-9". The `notificationclick` handler of the worker has no automated test. The probe covers the page side only.

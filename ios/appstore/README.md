@@ -23,7 +23,7 @@ The counts below are characters, and for the keywords also bytes.
 | Description | `description.txt` | 4000 | 1494 |
 | Keywords | `keywords.txt` | 100 bytes | 89 characters, 89 bytes |
 | What's New in This Version | `whats-new.txt` | 4000 | 744 |
-| App Review Information, Notes | `review-notes.txt` | 4000 (possibly) | 3316 |
+| App Review Information, Notes | `review-notes.txt` | 4000 (possibly) | 3535 |
 
 Rules for the files:
 
@@ -187,6 +187,7 @@ The notes in `review-notes.txt` tell the reviewer where the functions are:
 - Report a message: the message menu.
 - Block a user: the message menu, or the name menu in the sidebar.
 - Unblock a user: **friends**, then the tab **blocked**.
+- Notifications: the app asks for permission after sign-in.
 
 Before you submit, the owner makes sure of these points:
 

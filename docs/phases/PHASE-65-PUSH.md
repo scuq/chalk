@@ -341,7 +341,9 @@ Requires real hardware:
   later `init --force` does not turn push on from the default. Push contacts
   the services of Apple and Google, so the operator turns it on with
   `chalkctl push enable`. A fresh `init` writes it on. Each user still opts in
-  for each device.
+  for each device. In the iOS app, phase 164 changed this: the app asks after
+  sign-in, and push is on by default there (see
+  [PHASE-164-PUSHASK.md](PHASE-164-PUSHASK.md)).
 - **Resolved in 65-4: rotation leaves stale rows.** After
   `chalkctl push rotate-key --yes`, the rows of devices that have not opened
   chalk again stay in `push_subscriptions`, and pushes to them fail. 65-4
@@ -451,7 +453,9 @@ Requires real hardware:
   binding of 65-1. After a new login, push is off until the user turns it on
   again. The rejected alternative uploaded any browser subscription found at
   start. On a shared browser, a new account would then get the opt-in of the
-  previous account without consent.
+  previous account without consent. This stays true for browsers. In the iOS
+  app, push is on by default since phase 164, with a flag on the device for a
+  user who turned push off (see [PHASE-164-PUSHASK.md](PHASE-164-PUSHASK.md)).
 - **No reconcile on an unsealed connection.** Push frames are sealed-only, so
   `reconcilePush` returns at once.
 - **Permission.** Reconcile never requests it, because the request needs a

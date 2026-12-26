@@ -26,6 +26,13 @@
 // If the user turned notifications off in the iOS Settings app, the page sends push_unsubscribe.
 // If the app cannot answer, the page does nothing.
 //
+// Default on (164-1): a session with no row asks the app with a prompt, and uploads with the scope "dms".
+// This happens only if the server offers APNs and the user did not turn push off in the app on this device.
+// This happens at most once in each page load.
+// iOS shows its permission prompt only while the user has not decided.
+// If the user allowed push before, the app answers with no prompt. If the user refused, the app answers "denied" and the page does nothing.
+// Browsers and the macOS app have no chalkPush handler, so they keep the opt-in of phase 65.
+//
 // A tap on a notification reaches the page as a chalk-ios-open event (see installIOSOpenListener).
 
 import {
@@ -127,6 +134,54 @@ export function planNativeReconcile(server: PushStatePayload, reply: NativeReply
   return { kind: "upload", scope };
 }
 
+/** NATIVE_OPT_OUT_KEY is the localStorage key that holds "1" after the user turns push off in the app. The flag belongs to the device, not to an account (164-1). */
+export const NATIVE_OPT_OUT_KEY = "chalk.push.ios.optout";
+
+interface FlagStore {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+}
+
+function flagStore(): FlagStore | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** nativePushOptedOut reports whether the flag NATIVE_OPT_OUT_KEY is set. It reports false if the storage is missing or fails. */
+export function nativePushOptedOut(store: FlagStore | null = flagStore()): boolean {
+  try {
+    return store?.getItem(NATIVE_OPT_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** setNativePushOptOut sets the flag NATIVE_OPT_OUT_KEY if off is true, and clears it if off is false. It ignores a storage error. */
+export function setNativePushOptOut(off: boolean, store: FlagStore | null = flagStore()): void {
+  try {
+    if (off) store?.setItem(NATIVE_OPT_OUT_KEY, "1");
+    else store?.removeItem(NATIVE_OPT_OUT_KEY);
+  } catch {
+    /* the storage failed: the flag keeps its old value */
+  }
+}
+
+/**
+ * planNativeAuto reports whether the page turns push on by itself for this
+ * session (164-1). It returns true only if the server offers APNs, the session
+ * has no row, and optedOut is false.
+ */
+export function planNativeAuto(server: PushStatePayload, optedOut: boolean): boolean {
+  return !!server.enabled && !!server.apns_topic && !server.subscribed && !optedOut;
+}
+
+/** NATIVE_AUTO_SCOPE is the scope of a subscription that the page makes by itself (164-1). It is the default scope: direct messages only. */
+export const NATIVE_AUTO_SCOPE: PushScope = "dms";
+
 // register asks the app for a registration. It never throws: a missing bridge or a failed post gives "unavailable".
 async function register(prompt: boolean): Promise<NativeReply> {
   const bridge = nativePushBridge();
@@ -150,7 +205,8 @@ async function upload(client: PushClient, reg: NativeRegistration, scope: PushSc
 
 /**
  * enableNativePush registers this device for push at the given scope. It asks
- * the app with a prompt, so call it from a click handler. It throws
+ * the app with a prompt. The settings switch calls it from a click handler.
+ * reconcileNativePush asks with a prompt by itself, but not through this function. It throws
  * push_native_denied or push_native_unavailable if the app gives no
  * registration. It throws push_disabled if the server offers no APNs.
  */
@@ -164,18 +220,29 @@ export async function enableNativePush(client: PushClient, scope: PushScope): Pr
 
 // running is the reconcile in progress. A second call returns it.
 let running: Promise<void> | null = null;
+// 164-1: autoTried is true after the first automatic register of this page load. A reconnect then does not ask again.
+let autoTried = false;
 
 /**
  * reconcileNativePush makes the APNs row of this session agree with the app
- * (see planNativeReconcile). It does nothing outside the app, on an unsealed
- * connection, or if the session has no APNs row. It logs an error and does not throw.
+ * (see planNativeReconcile). It does nothing outside the app or on an unsealed
+ * connection. If the session has no row, it does the automatic register of
+ * 164-1 when planNativeAuto allows it (at most once in each page load). It logs
+ * an error and does not throw.
  */
 export function reconcileNativePush(client: PushClient): Promise<void> {
   if (!nativePushBridge() || !client.isSealed()) return Promise.resolve();
   if (running) return running;
   running = (async () => {
     const server = await client.request<undefined, PushStatePayload>(TypePushState);
-    if (!server.subscribed || server.kind !== "apns") return;
+    if (!server.subscribed) {
+      if (autoTried || !planNativeAuto(server, nativePushOptedOut())) return;
+      autoTried = true;
+      const auto = await register(true);
+      if (auto.ok) await upload(client, auto.reg, NATIVE_AUTO_SCOPE);
+      return;
+    }
+    if (server.kind !== "apns") return;
     const reply = await register(false);
     const action = planNativeReconcile(server, reply);
     if (action.kind === "upload" && reply.ok) {

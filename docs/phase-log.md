@@ -151,6 +151,7 @@ as-built rather than a contemporaneous plan.
 | 161 | account — a user deletes their own account in the app, and the admin purge no longer fails for a user with a DM *(built, 161-1 to 161-3, ships in v0.16.1, manual checks open)* | [PHASE-161-ACCOUNT.md](phases/PHASE-161-ACCOUNT.md) |
 | 162 | report — a user reports a message to the server operator, and can share its text; the operator lists and resolves reports in the admin panel *(built, 162-1 to 162-3, ships in v0.16.1, manual checks open)* | [PHASE-162-REPORT.md](phases/PHASE-162-REPORT.md) |
 | 163 | block — a user blocks another user; the server refuses their DM sends and pushes, and the client collapses their channel messages and mutes their sounds and notifications *(built, 163-1 to 163-3, ships in v0.16.1, manual checks open)* | [PHASE-163-BLOCK.md](phases/PHASE-163-BLOCK.md) |
+| 164 | pushask — push is on by default in the iOS app: after sign-in the app asks for notification permission and subscribes to direct messages; browsers and the macOS app keep the opt-in *(built, 164-1, ships in v0.16.3, device checks open)* | [PHASE-164-PUSHASK.md](phases/PHASE-164-PUSHASK.md) |
 
 Every number above is claimed by a topic in `docs/tags.md`, so the code behind
 any of them is reachable with `tools/where.sh -g <topic>`.

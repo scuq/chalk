@@ -459,7 +459,7 @@ Rejected:
 
 Rules that stay the same as Web Push (phase 65):
 
-- Push is opt-in per device.
+- Push is opt-in per device. Phase 164 changed this in the iOS app: push is on by default there (see [PHASE-164-PUSHASK.md](PHASE-164-PUSHASK.md)).
 - The scope is direct messages or all messages.
 - A user gets at most one message push per channel in 60 s.
 - Guests get no push.
@@ -809,7 +809,9 @@ The page:
   The switch and the scope select use `enableNativePush`.
   The switch off uses `disablePush`, which sends `push_unsubscribe`.
 - `reconcileNativePush` runs after each welcome, beside `reconcilePush`.
-  It acts only if this session has an APNs row, and it asks the app without a prompt.
+  If this session has an APNs row, it asks the app without a prompt.
+  Phase 164 added a case for a session with no row: the page asks with a prompt, and uploads with the scope `dms`
+  (see [PHASE-164-PUSHASK.md](PHASE-164-PUSHASK.md)).
   If the token changed or `key_current` is false, it uploads again, because Apple can change the token of a device.
   Part 3 changed this: it now always uploads again (see "Result of 136-4d, part 3").
   If the user turned notifications off in the iOS Settings app, it sends `push_unsubscribe`.
