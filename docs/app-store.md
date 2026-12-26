@@ -132,6 +132,9 @@ The answers, the contents of the build, and the open questions on France and on 
 `ios/Info.plist` must not hold the key `ITSAppUsesNonExemptEncryption`.
 The first upload of version 0.12.5 failed on 2026-11-16 because the key was `true` with no compliance code. The record is in the section "First upload failure" of [phases/PHASE-136-IOS.md](phases/PHASE-136-IOS.md).
 Decision of the owner, 2026-12-25: the answer of 2026-11-16 also covers BoringSSL inside WebRTC in release builds.
+Decision of the owner, 2026-12-26: chalk is not distributed in France, so no French encryption declaration is necessary. Before France is added, a declaration must be filed. The answer is in the section "France" of the README.
+Decision of the owner, 2026-12-26: the owner accepts the open check of the United States annual self-classification report. It stays UNVERIFIED, and the owner checks it before 1 February 2027. The item is in [open-items.md](open-items.md).
+Decision of the owner, 2026-12-26: the owner is not a trader under the EU Digital Services Act. The answer is in the section "EU Digital Services Act trader status" of the README.
 
 ## Upload and release checklist
 
@@ -143,7 +146,7 @@ Decision of the owner, 2026-12-25: the answer of 2026-11-16 also covers BoringSS
 6. Check the entitlement of the archived app. `ios/chalk/chalk.entitlements` says `development` for `aps-environment`. Run `codesign -d --entitlements :- chalk.app` on the archived app and read the value. It must be `production`, because a TestFlight build or an App Store build sends to the production host of Apple (phase 136, slice 136-4a).
 7. In App Store Connect, make a new version of the app.
 8. Select the processed build.
-9. Enter the metadata from [../ios/appstore/](../ios/appstore/): the text of each field, the screenshots, the category, the URLs, the age rating, the content rights, and the privacy label. Open: the owner has not entered this material yet.
+9. Enter the metadata from [../ios/appstore/](../ios/appstore/): the text of each field, the screenshots, the category, the URLs, the age rating, the content rights, and the privacy label. France is excluded from availability (2026-12-26). Open: the owner has not entered this material yet.
 10. Enter the review information: the reviewer account and `ios/appstore/review-notes.txt` (see the next section). Put the real credentials in App Store Connect only, never in the repository.
 11. Choose the release type: manual, automatic, or phased.
 12. Submit the version for review. This is the App Review submission, and it is open.
@@ -157,5 +160,8 @@ The text for the field "Notes" of App Review Information is in [../ios/appstore/
 It has two placeholders, for the reviewer user name and the password.
 Never write the real values in the repository.
 
-Decisions that the owner makes before the submission are in the section "Reviewer instructions" of [../ios/appstore/README.md](../ios/appstore/README.md).
+Decision of the owner, 2026-12-26: the review notes give no separate account for the deletion test.
+The notes say that the deletion of the signed-in account ends the session.
+
+Other decisions that the owner makes before the submission are in the section "Reviewer instructions" of [../ios/appstore/README.md](../ios/appstore/README.md).
 The notes claim the report function (phase 162), the block function (phase 163), the account deletion (phase 161), and the native parts of the app for guideline 4.2.

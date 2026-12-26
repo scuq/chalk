@@ -1165,7 +1165,11 @@ same space.
   if App Encryption Documentation (App Information) yields an approved code, put
   `ITSAppUsesNonExemptEncryption` set to `true` and `ITSEncryptionExportComplianceCode` into `Info.plist`, and the per-build question goes away. Also check the
   annual self-classification report for mass-market encryption (what applies and when it is
-  due), and check the question about distribution in France when Apple asks. Installs that last
+  due). Decided 2026-12-26: France is excluded from availability, so no French
+  declaration is necessary. Decided 2026-12-26: the owner is not a trader (EU DSA).
+  Open, with a date: the owner checks the report before 1 February 2027. The status
+  is UNVERIFIED, because a 2021 BIS rule possibly removed it
+  (`ios/appstore/README.md`, section "United States"). Installs that last
   longer than 7 days need it too. In the Home
   Screen web app the call still pauses in the background, and the call view
   says so. In the app the call continues, and the view does not say so.

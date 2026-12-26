@@ -115,13 +115,12 @@ These facts matter for the answer:
 ### Pricing and availability
 
 - Price: free.
-- Availability: see "France" below. The owner decides.
+- Availability: all countries except France. See "France" below.
 
 ### EU Digital Services Act trader status
 
-The owner decides.
-`docs/app-store.md` records no decision.
 Apple asks for the trader status of the developer in App Store Connect when the app is available in the EU.
+Answer: the owner is not a trader. The owner decided this on 2026-12-26.
 
 ### Version and review
 
@@ -155,8 +154,10 @@ Answers for each build:
 ### France
 
 Apple requires a French encryption declaration (ANSSI) only if the app is distributed in France.
-Recommended: exclude France in the availability settings until a declaration is filed.
-The owner decides.
+Decision of the owner, 2026-12-26: chalk is not distributed in France.
+In the availability settings of App Store Connect, exclude France.
+No French encryption declaration is necessary while France is excluded.
+Before you add France, file a declaration.
 
 ### United States
 
@@ -167,7 +168,9 @@ A calendar year with no exports needs no report.
 UNVERIFIED: this text comes from the two BIS pages, and nobody checked it against the rule itself.
 A BIS rule of 2021 possibly removed the report for most mass-market end products.
 The source code of chalk is public, and this possibly matters.
+Decision of the owner, 2026-12-26: the owner accepts that this check is open, and the status stays UNVERIFIED.
 The owner must check both points before 1 February 2027.
+The date is an item in `docs/open-items.md`.
 
 ### Sources
 
@@ -189,4 +192,5 @@ Before you submit, the owner makes sure of these points:
 
 - A demo user is in a voice room, or a second device joins it, when the reviewer tests a call.
 - A message from a demo user is in the channel general. The message menu shows the item report only for a message that another user sent.
-- The reviewer account is the account that the notes tell the reviewer to sign in with. If the reviewer deletes it, the reviewer cannot sign in again. To avoid this, make a second account for the deletion test, and add its user name and password to the paragraph "Account deletion" in the notes.
+- The reviewer account is the account that the notes tell the reviewer to sign in with. If the reviewer deletes it, the reviewer cannot sign in again.
+- Decision of the owner, 2026-12-26: there is no separate account for the deletion test. The notes say that the deletion of the signed-in account ends the session.
