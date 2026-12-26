@@ -24,10 +24,12 @@ const MigrationsDir = "migrations"
 // web/index.html at the web/ root; phase 07 supersedes it with the
 // esbuild output. The Dockerfile's frontend stage produces web/dist/.
 //
-// For "go build" without a prior `npm run build`, this embed pattern
-// will fail with "pattern web/dist/*: no matching files found".
-// CI and the Dockerfile run the npm build before `go build` to satisfy
-// this. Local dev: run `cd web && npm run build` once before `go build`.
+// If web/dist does not exist, "go build", "go vet", and "go test" fail with
+// "pattern all:web/dist: no matching files found".
+// The Dockerfile and the release build run the npm build to make the bundle.
+// The CI Go jobs write a placeholder web/dist/index.html, because only the
+// embed must resolve there. Local dev: run `cd web && npm run build` once
+// before "go build".
 //
 //go:embed all:web/dist
 var Web embed.FS

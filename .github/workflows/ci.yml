@@ -29,6 +29,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # 128-6: embed.go embeds web/dist, so go vet, go test, and go build fail
+      # if the directory is missing. No Go test reads the real bundle, so a
+      # one-line index.html is enough. The unit and integration jobs do the
+      # same.
+      - name: placeholder web bundle
+        run: mkdir -p web/dist && echo '<!doctype html><title>chalk ci</title>' > web/dist/index.html
       - name: go vet
         run: go vet ./...
       - name: gofmt
@@ -46,6 +52,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: placeholder web bundle
+        run: mkdir -p web/dist && echo '<!doctype html><title>chalk ci</title>' > web/dist/index.html
       - name: unit tests
         run: go test -race -count=1 -short ./...
       # 81-5: the audit found reachable advisories in dependencies that had
@@ -79,6 +87,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: placeholder web bundle
+        run: mkdir -p web/dist && echo '<!doctype html><title>chalk ci</title>' > web/dist/index.html
       # 128-6: the integration tests need a migrated database and the fixture
       # users from users.sql. Without this step, the tests fail on the empty
       # database that the postgres service starts with.

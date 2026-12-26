@@ -351,6 +351,16 @@ failed in the `lint` job. These changes followed:
   load the fixture users". It builds `chalkd`, runs `chalkd --migrate-only
   --tls-mode=off` with a random `CHALK_TOTP_ENC_KEY`, and loads the fixtures
   with `psql -v ON_ERROR_STOP=1`. This is the procedure that passed locally.
+- The second dispatch failed in the `lint` job with `embed.go:32:12: pattern
+  all:web/dist: no matching files found`. `embed.go` has `//go:embed
+  all:web/dist`, so `go vet`, `go test`, and `go build` need `web/dist`. The
+  three Go jobs (`lint`, `unit`, `integration`) never built the web bundle.
+  Each job now has a step named "placeholder web bundle" after `setup-go`. It
+  writes a one-line `web/dist/index.html`. No Go test reads the real bundle,
+  because the SPA tests in `internal/server/spa_test.go` use an in-memory
+  `fstest.MapFS`. The Dockerfile and the release workflow still build the real
+  bundle. On a clean `git archive` export with only the placeholder, `go vet`,
+  `gofmt`, `go test -short ./...`, and the `chalkd` build passed.
 - `govulncheck ./...` (the `unit` job runs it) reports "No vulnerabilities
   found" on go1.27.5 with the updated modules. It ran in the
   `golang:1.27-alpine` container, because the build machine mixes a system Go
